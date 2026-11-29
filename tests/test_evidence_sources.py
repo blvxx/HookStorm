@@ -585,6 +585,44 @@ def test_otlp_json_source_accepts_unspecified_severity_number_with_explicit_text
     assert batch.records[0]["severity_number"] == 0
 
 
+def test_otlp_json_source_uses_numeric_severity_with_custom_text_context(
+    tmp_path,
+) -> None:
+    from hookstorm.evidence_sources import OtlpJsonEvidenceSource
+
+    record = _otel_log_record(severity_number=17, severity_text="ERR")
+    path = tmp_path / "otel-export.json"
+    path.write_text(json.dumps(_otel_export(record)), encoding="utf-8")
+    batch = OtlpJsonEvidenceSource(path.name, root=tmp_path).search(
+        EvidenceQuery(
+            event_id="evt_otel_1",
+            provider="stripe",
+            provider_delivery_id="evt_otel_1",
+        )
+    )
+    assert batch.complete is True
+    assert len(batch.records) == 1
+    assert batch.records[0]["severity"] == "error"
+    assert batch.records[0]["severity_text"] == "ERR"
+
+
+def test_otlp_json_source_rejects_non_string_severity_text(
+    tmp_path,
+) -> None:
+    from hookstorm.evidence_sources import OtlpJsonEvidenceSource
+
+    record = _otel_log_record()
+    record["severityText"] = 17
+    path = tmp_path / "otel-export.json"
+    path.write_text(json.dumps(_otel_export(record)), encoding="utf-8")
+    batch = OtlpJsonEvidenceSource(path.name, root=tmp_path).search(
+        EvidenceQuery(event_id="evt_otel_1", provider="stripe")
+    )
+    assert batch.complete is False
+    assert batch.records == ()
+    assert batch.ignored_records == 1
+
+
 def test_otlp_json_source_rejects_conflicting_identity_attributes_and_bad_trace_ids(
     tmp_path,
 ) -> None:
