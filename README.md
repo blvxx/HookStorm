@@ -51,6 +51,8 @@ external service:
 hookstorm demo
 ```
 
+For the full receiver-log-to-MCP-investigation demonstration, see the [end-to-end demo walkthrough](docs/demo-walkthrough.md).
+
 ### 1. Install from source
 
 ```bash
