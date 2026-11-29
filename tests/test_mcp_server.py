@@ -1534,3 +1534,349 @@ def test_unified_investigation_fails_closed_when_one_selected_source_is_unavaila
     assert result["receiver_evidence"]["evidence_integrity"]["complete"] is False
     assert result["receiver_evidence"]["status"] == "incomplete"
     assert result["receiver_evidence"]["root_cause"]["confirmed"] is False
+
+
+def _investigation_receiver_evidence(
+    tmp_path: Path,
+    *,
+    event_id: str,
+    provider: str,
+    provider_delivery_id: str,
+    request_id: str,
+) -> None:
+    record = {
+        "schema_version": 1,
+        "timestamp": "2026-11-28T10:15:00Z",
+        "provider": provider,
+        "provider_delivery_id": provider_delivery_id,
+        "event_id": event_id,
+        "event_type": "ping",
+        "request_id": request_id,
+        "severity": "error",
+        "outcome": "rejected",
+        "error_code": "signature_invalid",
+        "message": "private receiver message",
+    }
+    (tmp_path / "receiver.jsonl").write_text(json.dumps(record), encoding="utf-8")
+
+
+def test_unified_investigation_adds_github_delivery_attempt_to_timeline(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    scenario_path = _scenario_file(tmp_path)
+    db = tmp_path / "history.sqlite3"
+    target = "http://127.0.0.1:8000/webhook"
+    run_id = _failed_run(scenario_path, target, db)
+    _investigation_receiver_evidence(
+        tmp_path,
+        event_id="evt_replay",
+        provider="github",
+        provider_delivery_id="evt_replay",
+        request_id="req_receiver",
+    )
+    detail = _github_delivery_detail({"private_value": "payload-must-not-leak"})
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.method == "GET"
+        assert request.url.path == (
+            "/repos/octocat/hello-world/hooks/42/deliveries/12345678"
+        )
+        assert request.headers["Authorization"] == "Bearer github-token-secret"
+        return httpx.Response(200, json=detail)
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    monkeypatch.setenv("HOOKSTORM_GITHUB_TOKEN", "github-token-secret")
+    server = create_server(
+        history_db=db,
+        scenario_root=tmp_path,
+        evidence_root=tmp_path,
+        enable_replay=False,
+        github_http_client=client,
+    )
+    result = _call_tool(
+        server,
+        "hookstorm_investigate_delivery",
+        {
+            "event_id": "evt_replay",
+            "start": "2026-11-28T10:00:00Z",
+            "end": "2026-11-28T11:00:00Z",
+            "sources": ["jsonl"],
+            "evidence_path": "receiver.jsonl",
+            "provider": "github",
+            "provider_delivery_id": "evt_replay",
+            "request_id": "req_receiver",
+            "run_id": run_id,
+            "scenario_path": "scenarios/replay.yaml",
+            "provider_source": "github",
+            "github_owner": "octocat",
+            "github_repo": "hello-world",
+            "github_hook_id": 42,
+            "github_delivery_id": 12345678,
+        },
+    )
+    client.close()
+
+    evidence = result["provider_evidence"]
+    assert evidence["status"] == "observed"
+    assert evidence["identity_match"] is True
+    assert evidence["correlation"]["status"] == "confirmed"
+    attempt = next(
+        item for item in result["timeline"]
+        if item["kind"] == "provider_delivery_attempt"
+    )
+    assert attempt["provider"] == "github"
+    assert attempt["event_id"] == "evt_replay"
+    assert attempt["provider_delivery_id"] == "evt_replay"
+    assert attempt["status_code"] == 503
+    assert attempt["duration_ms"] == 270.0
+    assert result["receiver_evidence"]["root_cause"]["confirmed"] is True
+    serialized = json.dumps(result)
+    for secret in (
+        "github-token-secret",
+        "private-query",
+        "payload-must-not-leak",
+        "api-header-secret",
+        "signature-secret",
+        "internal-response-must-not-leak",
+        "private receiver message",
+    ):
+        assert secret not in serialized
+
+
+def test_unified_investigation_marks_stripe_event_as_creation_not_delivery(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("HOOKSTORM_STRIPE_API_KEY", "sk_test_private")
+    _investigation_receiver_evidence(
+        tmp_path,
+        event_id="evt_1A2B3C",
+        provider="stripe",
+        provider_delivery_id="evt_1A2B3C",
+        request_id="req_123",
+    )
+    event = {
+        "id": "evt_1A2B3C",
+        "object": "event",
+        "type": "payment_intent.succeeded",
+        "created": 1795860000,
+        "livemode": False,
+        "pending_webhooks": 2,
+        "request": {"id": "req_123"},
+        "data": {
+            "object": {
+                "id": "pi_private",
+                "metadata": {"secret": "stripe-payload-secret"},
+            }
+        },
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.method == "GET"
+        assert request.url.path == "/v1/events/evt_1A2B3C"
+        assert request.headers["Authorization"].startswith("Basic ")
+        return httpx.Response(200, json=event)
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    server = create_server(
+        scenario_root=tmp_path,
+        evidence_root=tmp_path,
+        enable_replay=False,
+        stripe_http_client=client,
+    )
+    result = _call_tool(
+        server,
+        "hookstorm_investigate_delivery",
+        {
+            "event_id": "evt_1A2B3C",
+            "start": "2026-11-28T10:00:00Z",
+            "end": "2026-11-28T11:00:00Z",
+            "sources": ["jsonl"],
+            "evidence_path": "receiver.jsonl",
+            "provider": "stripe",
+            "provider_delivery_id": "evt_1A2B3C",
+            "request_id": "req_123",
+            "provider_source": "stripe",
+        },
+    )
+    client.close()
+
+    evidence = result["provider_evidence"]
+    assert evidence["status"] == "observed"
+    assert evidence["identity_match"] is True
+    assert evidence["delivery_attempt_history_available"] is False
+    marker = next(
+        item for item in result["timeline"]
+        if item["source"] == "stripe_events_api"
+    )
+    assert marker["kind"] == "provider_event_created"
+    assert marker["delivery_attempt_history_available"] is False
+    assert marker["event_type"] == "payment_intent.succeeded"
+    assert "provider_delivery_attempt" not in {
+        item["kind"] for item in result["timeline"]
+        if item["source"] == "stripe_events_api"
+    }
+    assert result["receiver_evidence"]["root_cause"]["confirmed"] is True
+    serialized = json.dumps(result)
+    assert "sk_test_private" not in serialized
+    assert "pi_private" not in serialized
+    assert "stripe-payload-secret" not in serialized
+    assert "private receiver message" not in serialized
+
+
+def test_unified_investigation_filters_shopify_attempts_by_exact_identity(
+    tmp_path: Path,
+) -> None:
+    from types import SimpleNamespace
+
+    _investigation_receiver_evidence(
+        tmp_path,
+        event_id="evt_shopify_1",
+        provider="shopify",
+        provider_delivery_id="delivery-1",
+        request_id="req-shopify-1",
+    )
+    records = [
+        {
+            "id": "delivery-1",
+            "eventId": "evt_shopify_1",
+            "createdAt": "2026-11-28T10:20:00Z",
+            "topic": "orders/create",
+            "status": "failure",
+            "statusCode": 502,
+            "durationMs": 150,
+            "attempt": 2,
+            "requestId": "req-shopify-1",
+            "uri": "http://127.0.0.1:8000/webhook?private=must-not-leak",
+            "payload": {"order_id": 1, "secret": "shopify-payload-secret"},
+            "responseBody": "shopify-response-secret",
+        },
+        {
+            "id": "delivery-2",
+            "eventId": "evt_shopify_other",
+            "createdAt": "2026-11-28T10:21:00Z",
+            "topic": "orders/create",
+            "status": "failure",
+            "statusCode": 500,
+            "requestId": "req-shopify-other",
+            "payload": {"order_id": 2},
+        },
+    ]
+
+    def fake_runner(command: list[str], **kwargs: object) -> SimpleNamespace:
+        assert command[1:5] == ["app", "logs", "--type", "webhook"]
+        assert kwargs["shell"] is False
+        return SimpleNamespace(
+            returncode=0,
+            stdout=json.dumps(records),
+            stderr="private Shopify CLI stderr",
+        )
+
+    server = create_server(
+        scenario_root=tmp_path,
+        evidence_root=tmp_path,
+        enable_replay=False,
+        shopify_cli_runner=fake_runner,
+    )
+    result = _call_tool(
+        server,
+        "hookstorm_investigate_delivery",
+        {
+            "event_id": "evt_shopify_1",
+            "start": "2026-11-28T10:00:00Z",
+            "end": "2026-11-28T11:00:00Z",
+            "sources": ["jsonl"],
+            "evidence_path": "receiver.jsonl",
+            "provider": "shopify",
+            "provider_delivery_id": "delivery-1",
+            "request_id": "req-shopify-1",
+            "provider_source": "shopify",
+            "shopify_since": "1h",
+            "shopify_status": "failure",
+            "limit": 10,
+        },
+    )
+
+    evidence = result["provider_evidence"]
+    assert evidence["status"] == "observed"
+    assert evidence["complete"] is True
+    assert evidence["searched_count"] == 2
+    assert evidence["count"] == 1
+    assert evidence["records"][0]["delivery_id"] == "delivery-1"
+    assert evidence["records"][0]["event_id"] == "evt_shopify_1"
+    attempt = next(
+        item for item in result["timeline"]
+        if item["source"] == "shopify_cli_app_logs"
+    )
+    assert attempt["kind"] == "provider_delivery_attempt"
+    assert attempt["event_id"] == "evt_shopify_1"
+    assert attempt["request_id"] == "req-shopify-1"
+    assert attempt["status_code"] == 502
+    assert result["receiver_evidence"]["root_cause"]["confirmed"] is True
+    serialized = json.dumps(result)
+    for secret in (
+        "private=must-not-leak",
+        "shopify-payload-secret",
+        "shopify-response-secret",
+        "private Shopify CLI stderr",
+    ):
+        assert secret not in serialized
+
+
+def test_unified_investigation_does_not_expose_saved_verification_error_text(
+    tmp_path: Path,
+) -> None:
+    scenario_path = _scenario_file(tmp_path)
+    db = tmp_path / "history.sqlite3"
+    run_id = _failed_run(
+        scenario_path,
+        "http://127.0.0.1:8000/webhook",
+        db,
+    )
+    stored = get_run(run_id, db)
+    stored["verification"] = {
+        "method": "GET",
+        "target": "http://127.0.0.1:8000/state",
+        "status_code": 409,
+        "latency_ms": 2.0,
+        "passed": False,
+        "expected_status": False,
+        "expected_json": False,
+        "error": "private-verification-diagnostic-must-not-leak",
+    }
+    save_run(stored, db)
+    _investigation_receiver_evidence(
+        tmp_path,
+        event_id="evt_replay",
+        provider="github",
+        provider_delivery_id="evt_replay",
+        request_id="req_123",
+    )
+    server = create_server(
+        history_db=db,
+        scenario_root=tmp_path,
+        evidence_root=tmp_path,
+        enable_replay=False,
+    )
+
+    result = _call_tool(
+        server,
+        "hookstorm_investigate_delivery",
+        {
+            "event_id": "evt_replay",
+            "start": "2026-11-28T10:00:00Z",
+            "end": "2026-11-28T11:00:00Z",
+            "sources": ["jsonl"],
+            "evidence_path": "receiver.jsonl",
+            "run_id": run_id,
+            "scenario_path": "scenarios/replay.yaml",
+        },
+    )
+
+    verification = next(
+        item for item in result["idempotency_state_checks"]
+        if item["stage"] == "scenario_post_run_verification"
+    )
+    assert "error" not in verification
+    assert "private-verification-diagnostic-must-not-leak" not in json.dumps(result)
