@@ -205,6 +205,40 @@ def _sanitize_result(result: dict[str, Any]) -> dict[str, Any]:
         }
     else:
         sanitized["verification"] = None
+
+    guard = result.get("idempotency_guard")
+    if guard is not None:
+        probe_keys = (
+            "performed",
+            "method",
+            "target",
+            "status_code",
+            "latency_ms",
+            "expected_status",
+            "expected_json",
+            "passed",
+            "error",
+            "event_id",
+            "event_type",
+            "correlation_run_id",
+        )
+        sanitized["idempotency_guard"] = {
+            "schema_version": 1,
+            "event_id": guard["event_id"],
+            "event_type": guard["event_type"],
+            "source_run_id": guard["source_run_id"],
+            "verified": guard["verified"],
+            "pre_replay_probe": {
+                key: guard["pre_replay_probe"][key]
+                for key in probe_keys
+                if key in guard["pre_replay_probe"]
+            },
+            "post_replay_probe": {
+                key: guard["post_replay_probe"][key]
+                for key in probe_keys
+                if key in guard["post_replay_probe"]
+            },
+        }
     return sanitized
 
 
@@ -407,6 +441,44 @@ def _validate_run_result(result: dict[str, Any], label: str) -> None:
                 raise HistoryError(
                     f"{label} verification.status_code must be null or an HTTP status code"
                 )
+
+    guard = result.get("idempotency_guard")
+    if guard is not None:
+        if not isinstance(guard, dict) or guard.get("schema_version") != 1:
+            raise HistoryError(f"{label} idempotency_guard must use schema_version 1")
+        for field in ("event_id", "event_type", "source_run_id"):
+            value = guard.get(field)
+            if not isinstance(value, str) or not value.strip() or len(value) > 256:
+                raise HistoryError(f"{label} idempotency_guard.{field} must be a bounded non-empty string")
+        source_run_id = guard["source_run_id"]
+        if (
+            len(source_run_id) > 128
+            or not source_run_id.isascii()
+            or any(ord(character) < 33 or ord(character) > 126 for character in source_run_id)
+        ):
+            raise HistoryError(f"{label} idempotency_guard.source_run_id must be printable ASCII")
+        if not isinstance(guard.get("verified"), bool):
+            raise HistoryError(f"{label} idempotency_guard.verified must be a boolean")
+        for phase in ("pre_replay_probe", "post_replay_probe"):
+            probe = guard.get(phase)
+            if not isinstance(probe, dict) or not isinstance(probe.get("passed"), bool):
+                raise HistoryError(f"{label} idempotency_guard.{phase} must contain a boolean passed value")
+            for field in ("event_id", "event_type", "correlation_run_id"):
+                if probe.get(field) != guard["event_id" if field == "event_id" else "event_type" if field == "event_type" else "source_run_id"]:
+                    raise HistoryError(f"{label} idempotency_guard.{phase}.{field} does not match the guard identity")
+            if "latency_ms" in probe:
+                _require_finite_non_negative_number(
+                    probe["latency_ms"], f"{label} idempotency_guard.{phase}.latency_ms"
+                )
+            status_code = probe.get("status_code")
+            if status_code is not None and (
+                isinstance(status_code, bool)
+                or not isinstance(status_code, int)
+                or not 100 <= status_code <= 599
+            ):
+                raise HistoryError(f"{label} idempotency_guard.{phase}.status_code must be null or an HTTP status code")
+        if guard["verified"] is not guard["post_replay_probe"]["passed"]:
+            raise HistoryError(f"{label} idempotency_guard.verified must match the post-replay probe")
 
     verification_passed = verification is None or verification.get("passed") is True
     expected_success = actual_passed == len(deliveries) and verification_passed
