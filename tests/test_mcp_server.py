@@ -1480,3 +1480,57 @@ def test_datadog_receiver_evidence_tool_searches_exact_event_and_sanitizes_outpu
     assert "private datadog message" not in serialized
     assert "api-private" not in serialized
     assert "app-private" not in serialized
+
+
+def test_unified_investigation_fails_closed_when_one_selected_source_is_unavailable(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for name in (
+        "HOOKSTORM_DATADOG_API_KEY",
+        "HOOKSTORM_DATADOG_APP_KEY",
+    ):
+        monkeypatch.delenv(name, raising=False)
+
+    receiver_log = {
+        "schema_version": 1,
+        "timestamp": "2026-11-28T10:15:00Z",
+        "provider": "stripe",
+        "provider_delivery_id": "evt_replay",
+        "event_id": "evt_replay",
+        "event_type": "ping",
+        "request_id": "req_123",
+        "severity": "error",
+        "outcome": "rejected",
+        "error_code": "signature_invalid",
+    }
+    (tmp_path / "receiver.jsonl").write_text(
+        json.dumps(receiver_log),
+        encoding="utf-8",
+    )
+    server = create_server(
+        scenario_root=tmp_path,
+        evidence_root=tmp_path,
+        enable_replay=False,
+    )
+    result = _call_tool(
+        server,
+        "hookstorm_investigate_delivery",
+        {
+            "event_id": "evt_replay",
+            "start": "2026-11-28T10:00:00Z",
+            "end": "2026-11-28T11:00:00Z",
+            "sources": ["jsonl", "datadog"],
+            "evidence_path": "receiver.jsonl",
+            "provider": "stripe",
+            "provider_delivery_id": "evt_replay",
+            "request_id": "req_123",
+        },
+    )
+
+    assert result["source_reports"][0]["complete"] is True
+    assert result["source_reports"][1]["status"] == "error"
+    assert result["source_reports"][1]["complete"] is False
+    assert result["receiver_evidence"]["evidence_integrity"]["complete"] is False
+    assert result["receiver_evidence"]["status"] == "incomplete"
+    assert result["receiver_evidence"]["root_cause"]["confirmed"] is False
