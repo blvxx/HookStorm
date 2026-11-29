@@ -10,6 +10,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 import yaml
+from yaml.events import AliasEvent
 
 from hookstorm.json_safety import ensure_json_nesting_depth
 
@@ -18,8 +19,27 @@ class ScenarioError(ValueError):
     """Raised when a scenario file is invalid."""
 
 
+_MAX_SCENARIO_FILE_BYTES = 16 * 1_048_576
+_MAX_SCENARIO_PAYLOAD_BYTES = 16 * 1_048_576
+_MAX_YAML_ALIASES = 16
+
+
 class _UniqueKeySafeLoader(yaml.SafeLoader):
-    """Safe YAML loader that rejects duplicate keys before constructing mappings."""
+    """Safe YAML loader with duplicate-key and bounded-alias protections."""
+
+    def __init__(self, stream: Any) -> None:
+        self._alias_count = 0
+        super().__init__(stream)
+
+    def compose_node(self, parent: Any, index: Any) -> Any:
+        if self.check_event(AliasEvent):
+            self._alias_count += 1
+            if self._alias_count > _MAX_YAML_ALIASES:
+                raise ScenarioError(
+                    f"YAML contains more than {_MAX_YAML_ALIASES} aliases; "
+                    "reduce aliases to keep scenario loading bounded"
+                )
+        return super().compose_node(parent, index)
 
     def construct_mapping(self, node: yaml.MappingNode, deep: bool = False) -> dict:
         seen: dict[Any, Any] = {}
@@ -368,6 +388,7 @@ def validate_scenario(data: Any) -> dict[str, Any]:
 
     normalized_events: list[dict[str, Any]] = []
     seen_event_ids: set[str] = set()
+    total_payload_bytes = 0
     for index, event in enumerate(events):
         where = f"events[{index}]"
         if not isinstance(event, dict):
@@ -406,6 +427,12 @@ def validate_scenario(data: Any) -> dict[str, Any]:
             ) from exc
         if len(encoded_payload) > 1_048_576:
             raise ScenarioError(f"{where}.payload exceeds the 1 MiB limit")
+        total_payload_bytes += len(encoded_payload)
+        if total_payload_bytes > _MAX_SCENARIO_PAYLOAD_BYTES:
+            raise ScenarioError(
+                "Scenario payloads exceed the 16 MiB aggregate payload-size limit; "
+                "reduce the number or size of events"
+            )
         headers = event.get("headers", {})
         if not isinstance(headers, dict) or any(
             not isinstance(key, str) or not isinstance(value, str)
@@ -489,15 +516,13 @@ def validate_scenario(data: Any) -> dict[str, Any]:
     for event in normalized_events:
         effective_delivery = {**delivery, **event["delivery"]}
         fault_plan = effective_delivery.get("fault_injection", {})
-        for field in ("connect_error_attempts", "response_loss_attempts"):
+        for field, configured_attempts in fault_plan.items():
             invalid_attempts = [
-                number
-                for number in fault_plan.get(field, [])
-                if number > retry["max_attempts"]
+                number for number in configured_attempts if number > retry["max_attempts"]
             ]
             if invalid_attempts:
                 raise ScenarioError(
-                    f"events[].delivery.fault_injection.{field} entries must not exceed "
+                    f"fault_injection.{field} entries must not exceed "
                     f"retry.max_attempts={retry['max_attempts']}"
                 )
         signature_provider = effective_delivery.get("signature_provider", "generic")
@@ -576,15 +601,21 @@ def scenario_fingerprint(scenario: dict[str, Any]) -> str:
 
 
 def load_scenario(path: str | Path) -> dict[str, Any]:
-    """Load a scenario from a YAML file using the safe loader."""
+    """Load a bounded YAML scenario file using the duplicate-key-safe loader."""
     scenario_path = Path(path)
     try:
-        raw = yaml.load(
-            scenario_path.read_text(encoding="utf-8"),
-            Loader=_UniqueKeySafeLoader,
-        )
+        with scenario_path.open("rb") as stream:
+            serialized = stream.read(_MAX_SCENARIO_FILE_BYTES + 1)
+        if len(serialized) > _MAX_SCENARIO_FILE_BYTES:
+            raise ScenarioError(
+                f"Scenario file exceeds the {_MAX_SCENARIO_FILE_BYTES}-byte limit"
+            )
+        source = serialized.decode("utf-8")
+        raw = yaml.load(source, Loader=_UniqueKeySafeLoader)
     except FileNotFoundError as exc:
         raise ScenarioError(f"Scenario file not found: {scenario_path}") from exc
+    except UnicodeDecodeError as exc:
+        raise ScenarioError(f"Scenario file is not valid UTF-8: {scenario_path}") from exc
     except yaml.YAMLError as exc:
         raise ScenarioError(f"Invalid YAML in {scenario_path}: {exc}") from exc
     except RecursionError as exc:

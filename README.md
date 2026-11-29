@@ -132,7 +132,7 @@ hookstorm validate scenarios/order.yaml
 hookstorm run scenarios/order.yaml --target http://127.0.0.1:8000/webhook
 ```
 
-Scenario files support one to 500 events. Each payload is limited to 1 MiB. Unknown fields and duplicate YAML keys are rejected so configuration mistakes fail early.
+Scenario files support one to 500 events and are limited to 16 MiB and 16 YAML aliases. Each payload is limited to 1 MiB, with a 16 MiB aggregate payload limit across the scenario. Fault-injection attempts cannot exceed `retry.max_attempts`. Unknown fields and duplicate YAML keys are rejected so configuration mistakes fail early.
 
 See [Scenario format](docs/scenario-format.md) for every supported field and limit.
 
