@@ -15,7 +15,7 @@ A scenario is a YAML document. It describes events, delivery behavior, and expec
 | verify | no | Optional read-only GET probe for checking backend state after all deliveries. |
 | run_timeout_ms | no | Hard wall-clock budget for the entire run; defaults to 3,600,000 ms (60 minutes), range 100–86,400,000 ms (24 hours). |
 
-Unknown keys and duplicate YAML mapping keys are rejected to catch typos and ambiguous configuration early. JSON payloads and expectations are limited to 128 nested object/array levels. Scenarios can be exported with `hookstorm export-pytest`; the generated test embeds the normalized scenario and reads its endpoint from `HOOKSTORM_TARGET` at runtime.
+Unknown keys and duplicate YAML mapping keys are rejected to catch typos and ambiguous configuration early. Scenario YAML files are limited to 16 MiB and 16 aliases. Payloads are limited to 1 MiB per event and 16 MiB in total across the scenario. JSON payloads and expectations are limited to 128 nested object/array levels. Fault-injection attempt numbers must not exceed `retry.max_attempts`. Scenarios can be exported with `hookstorm export-pytest`; the generated test embeds the normalized scenario and reads its endpoint from `HOOKSTORM_TARGET` at runtime.
 
 ## Run timeout budget
 
@@ -35,8 +35,8 @@ The same deadline is enforced while the run is active. If it expires, HookStorm 
 | signature | none | none, valid, invalid, or missing. |
 | signature_provider | generic | generic, stripe, github, shopify, or standard_webhooks. |
 | signature_timestamp_offset_seconds | 0 | Stripe and Standard Webhooks; shifts the signed attempt timestamp by -86,400 to +86,400 seconds for replay-window tests. |
-| fault_injection.connect_error_attempts | [] | Attempt numbers (1–10) where HookStorm injects a connection error before the request reaches the receiver. |
-| fault_injection.response_loss_attempts | [] | Attempt numbers (1–10) where HookStorm suppresses the receiver's response after the receiver has processed the request, simulating an ambiguous acknowledgement. |
+| fault_injection.connect_error_attempts | [] | Attempt numbers (1–10, and no greater than `retry.max_attempts`) where HookStorm injects a connection error before the request reaches the receiver. |
+| fault_injection.response_loss_attempts | [] | Attempt numbers (1–10, and no greater than `retry.max_attempts`) where HookStorm suppresses the receiver's response after the receiver has processed the request, simulating an ambiguous acknowledgement. |
 
 Delivery settings may be global or defined per event. Per-event settings override global settings. The `concurrency` setting is global only. Retries and duplicate deliveries belonging to one event stay sequential; independent events may overlap. Each event's `schedule_after_ms` is measured from the beginning of the run, not from the previous event or from the completion of another request. A scheduled event waits before acquiring a concurrency slot, so a later event with an earlier offset is not blocked by it. The separate `delay_ms` setting remains a wait before every HTTP attempt. The report keeps events in scenario order even when requests finish out of order.
 
