@@ -7,7 +7,7 @@ import json
 import os
 import re
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol
 from urllib.parse import urlsplit
@@ -17,8 +17,8 @@ import httpx
 from hookstorm.receiver_evidence import (
     ReceiverEvidenceError,
     _parse_record,
-    _resolve_evidence_path,
     _required_text,
+    _resolve_evidence_path,
 )
 
 _MAX_LOKI_RESPONSE_BYTES = 2 * 1024 * 1024
@@ -120,8 +120,8 @@ def parse_rfc3339_timestamp_ns(value: str, name: str) -> int:
         ) from exc
     if parsed.tzinfo is None or parsed.utcoffset() is None:
         raise ReceiverEvidenceError(f"{name} must include an explicit timezone")
-    utc = parsed.astimezone(timezone.utc)
-    epoch = datetime(1970, 1, 1, tzinfo=timezone.utc)
+    utc = parsed.astimezone(UTC)
+    epoch = datetime(1970, 1, 1, tzinfo=UTC)
     delta = utc - epoch
     seconds = delta.days * 86_400 + delta.seconds
     return seconds * 1_000_000_000 + delta.microseconds * 1_000
