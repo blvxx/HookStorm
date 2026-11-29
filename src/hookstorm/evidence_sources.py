@@ -601,7 +601,11 @@ def _otlp_severity(log_record: dict[str, Any]) -> tuple[str, str | None, int | N
         or not 0 <= number <= 24
     ):
         return None
+    if text is not None and not isinstance(text, str):
+        return None
     normalized_text = text.strip().upper() if isinstance(text, str) else None
+    if normalized_text == "":
+        normalized_text = None
     text_map = {
         "TRACE": "debug",
         "DEBUG": "debug",
@@ -612,8 +616,6 @@ def _otlp_severity(log_record: dict[str, Any]) -> tuple[str, str | None, int | N
         "FATAL": "critical",
         "CRITICAL": "critical",
     }
-    if normalized_text is not None and normalized_text not in text_map:
-        return None
     number_map = None
     if number is not None and number > 0:
         if number <= 8:
@@ -626,10 +628,13 @@ def _otlp_severity(log_record: dict[str, Any]) -> tuple[str, str | None, int | N
             number_map = "error"
         else:
             number_map = "critical"
-    if number_map is not None and normalized_text is not None:
-        if number_map != text_map[normalized_text]:
-            return None
-    severity = number_map or (text_map[normalized_text] if normalized_text else None)
+    if (
+        number_map is not None
+        and normalized_text in text_map
+        and number_map != text_map[normalized_text]
+    ):
+        return None
+    severity = number_map or text_map.get(normalized_text or "")
     if severity is None:
         return None
     return severity, normalized_text, number
