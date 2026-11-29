@@ -17,7 +17,12 @@ from hookstorm.providers import (
     StripeEventAdapter,
     canonical_json_fingerprint,
 )
-from hookstorm.receiver_evidence import inspect_receiver_evidence
+from hookstorm.evidence_sources import (
+    EvidenceQuery,
+    LokiEvidenceSource,
+    parse_rfc3339_timestamp_ns,
+)
+from hookstorm.receiver_evidence import _build_evidence_report, inspect_receiver_evidence
 from hookstorm.runner import probe_business_state, run_scenario
 from hookstorm.safety import validate_target
 
@@ -1065,6 +1070,66 @@ def _correlate_shopify_delivery(
     }
 
 
+
+def _receiver_evidence_local_correlation(
+    event_id: str,
+    run: dict[str, Any],
+    scenario: dict[str, Any],
+) -> dict[str, Any]:
+    """Confirm only the local run link, independently from receiver root-cause evidence."""
+    scenario_matches = (
+        run.get("scenario") == scenario.get("name")
+        and isinstance(run.get("scenario_fingerprint"), str)
+        and run.get("scenario_fingerprint") == scenario_fingerprint(scenario)
+    )
+    events = [
+        item for item in scenario.get("events", [])
+        if item.get("event_id") == event_id
+    ]
+    deliveries = [
+        item for item in run.get("deliveries", [])
+        if item.get("event_id") == event_id
+    ]
+    unique_link = (
+        scenario_matches
+        and len(events) == 1
+        and len(deliveries) == 1
+        and deliveries[0].get("event_type") == events[0].get("id")
+    )
+    return {
+        "status": (
+            "confirmed"
+            if unique_link
+            else "partial"
+            if events or deliveries
+            else "unmatched"
+        ),
+        "scenario_matches_recorded_fingerprint": scenario_matches,
+        "scenario_event_found": len(events) == 1,
+        "local_delivery_found": len(deliveries) == 1,
+        "run_id": run.get("run_id"),
+        "event_id": event_id,
+        "local_event": (
+            {
+                "event_type": events[0].get("id"),
+                "passed": bool(deliveries[0].get("passed")),
+                "attempt_count": len(deliveries[0].get("attempts", [])),
+                "diagnosis": (
+                    _diagnose_delivery(deliveries[0])
+                    if not deliveries[0].get("passed")
+                    else None
+                ),
+            }
+            if unique_link
+            else None
+        ),
+        "note": (
+            "The local run link is confirmed only when the saved scenario fingerprint, "
+            "event identity, and local delivery type all agree."
+        ),
+    }
+
+
 def create_server(
     *,
     history_db: str | Path | None = None,
@@ -1074,6 +1139,7 @@ def create_server(
     stripe_http_client: Any | None = None,
     shopify_cli_runner: Any | None = None,
     evidence_root: str | Path | None = None,
+    loki_http_client: Any | None = None,
 ):
     """Create the local MCP server; injected paths make its tools testable."""
     try:
@@ -1753,57 +1819,71 @@ def create_server(
         if run_id is not None and scenario_path is not None:
             run = get_run(run_id, history_db)
             _, scenario = _load_scenario(scenario_path, root)
-            scenario_matches = (
-                run.get("scenario") == scenario.get("name")
-                and isinstance(run.get("scenario_fingerprint"), str)
-                and run.get("scenario_fingerprint") == scenario_fingerprint(scenario)
+            result["local_correlation"] = _receiver_evidence_local_correlation(
+                event_id,
+                run,
+                scenario,
             )
-            events = [
-                item for item in scenario.get("events", [])
-                if item.get("event_id") == event_id
-            ]
-            deliveries = [
-                item for item in run.get("deliveries", [])
-                if item.get("event_id") == event_id
-            ]
-            unique_link = (
-                scenario_matches
-                and len(events) == 1
-                and len(deliveries) == 1
-                and deliveries[0].get("event_type") == events[0].get("id")
+        return result
+
+
+
+    @server.tool()
+    def hookstorm_search_loki_receiver_evidence(
+        event_id: str,
+        start: str,
+        end: str,
+        provider: str | None = None,
+        provider_delivery_id: str | None = None,
+        request_id: str | None = None,
+        limit: int = 100,
+        run_id: str | None = None,
+        scenario_path: str | None = None,
+    ) -> dict[str, Any]:
+        """Search a configured Loki receiver-log stream for one exact event in a bounded time window."""
+        if (run_id is None) != (scenario_path is None):
+            raise ValueError("run_id and scenario_path must be supplied together")
+        start_ns = parse_rfc3339_timestamp_ns(start, "start")
+        end_ns = parse_rfc3339_timestamp_ns(end, "end")
+        query = EvidenceQuery(
+            event_id=event_id,
+            provider=provider,
+            provider_delivery_id=provider_delivery_id,
+            request_id=request_id,
+            start_ns=start_ns,
+            end_ns=end_ns,
+            limit=limit,
+        )
+        with LokiEvidenceSource(client=loki_http_client) as source:
+            batch = source.search(query)
+        result = _build_evidence_report(
+            records=list(batch.records),
+            event_id=event_id,
+            provider=provider.lower() if isinstance(provider, str) else None,
+            provider_delivery_id=provider_delivery_id,
+            request_id=request_id,
+            source=batch.source,
+            matching_record_count=int(
+                batch.metadata.get("matching_record_count", len(batch.records))
+            ),
+            ignored_records=batch.ignored_records,
+            truncated=batch.truncated,
+            complete=batch.complete,
+            metadata=batch.metadata,
+        )
+        result["read_only"] = True
+        if run_id is not None and scenario_path is not None:
+            run = get_run(run_id, history_db)
+            _, scenario = _load_scenario(scenario_path, root)
+            result["local_correlation"] = _receiver_evidence_local_correlation(
+                event_id,
+                run,
+                scenario,
             )
-            result["local_correlation"] = {
-                "status": (
-                    "confirmed"
-                    if unique_link
-                    else "partial"
-                    if events or deliveries
-                    else "unmatched"
-                ),
-                "scenario_matches_recorded_fingerprint": scenario_matches,
-                "scenario_event_found": len(events) == 1,
-                "local_delivery_found": len(deliveries) == 1,
-                "run_id": run_id,
-                "event_id": event_id,
-                "local_event": (
-                    {
-                        "event_type": events[0].get("id"),
-                        "passed": bool(deliveries[0].get("passed")),
-                        "attempt_count": len(deliveries[0].get("attempts", [])),
-                        "diagnosis": (
-                            _diagnose_delivery(deliveries[0])
-                            if not deliveries[0].get("passed")
-                            else None
-                        ),
-                    }
-                    if unique_link
-                    else None
-                ),
-                "note": (
-                    "The local run link is confirmed only when the saved scenario fingerprint, "
-                    "event identity, and local delivery type all agree."
-                ),
-            }
+        result["limitations"].append(
+            "A Loki range query that reaches its configured result limit is treated as incomplete; "
+            "narrow the time window or increase the limit before relying on root-cause confirmation."
+        )
         return result
 
 
