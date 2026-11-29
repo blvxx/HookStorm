@@ -217,6 +217,8 @@ def test_ci_validates_distribution_metadata_before_clean_install_smoke() -> None
 
 
 def test_changelog_has_one_unreleased_placeholder_and_versioned_alpha_notes() -> None:
+    import tomllib
+
     project_path = Path(__file__).resolve().parents[1] / "pyproject.toml"
     changelog_path = Path(__file__).resolve().parents[1] / "CHANGELOG.md"
     project = tomllib.loads(project_path.read_text(encoding="utf-8"))
