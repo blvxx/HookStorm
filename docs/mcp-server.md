@@ -122,6 +122,21 @@ A receiver-source disagreement on confirmed allowlisted failure codes blocks a s
 
 The explanation is rule-based and deterministic; it does not parse free-form log messages, payloads, stack traces, or arbitrary provider response text. Provider responses and Stripe Event creation are not promoted into receiver root-cause claims.
 
+### Unified Investigation Report
+
+Every `hookstorm_investigate_delivery` response now includes an additive, versioned `investigation_report` object (`schema_version: 1`). It is a compact incident summary built only from the existing receiver-evidence, evidence-consistency, root-cause, replay-recommendation, local-history, and timeline results; the detailed sections remain available unchanged for inspection.
+
+The report groups its output into:
+
+- `status`, `headline`, and `summary`: whether the receiver cause is confirmed, conflicted, incomplete, unconfirmed, or supported by insufficient evidence.
+- `root_cause`: the cause only when the existing receiver-side confirmation rules passed, plus supporting facts and conflicts. Qualitative confidence is `high` only for a confirmed structured receiver cause; otherwise it is `not_assigned`. No numeric confidence or severity is invented.
+- `evidence` and `findings`: bounded source completeness, provider observations, local-history context, contradictions, and divergent observations.
+- `timeline`: entry count, truncation flag, and bounded query window. The detailed timeline remains in the existing top-level `timeline` field.
+- `replay` and `actions`: eligibility and reason codes, any durable attempt state, recommended manual next steps, and actions that this report explicitly does not perform.
+- `proof_boundaries` and `limitations`: what each source can and cannot establish.
+
+The report is additive and does not replace the existing response fields. It is strictly read-only: `execution_started` is always false, it never requests provider redelivery, and a `ready_for_review` replay candidate still requires the separate guarded replay tool, its preflight, explicit confirmation, and before/after idempotency assertions. Payloads, request headers, response bodies, secret values, and raw provider messages are not copied into the summary.
+
 ### Guarded replay recommendation
 
 The same investigation response includes `replay_recommendation`. It is advisory only: it never sends a webhook request and does not call the replay tool.
