@@ -909,3 +909,58 @@ def test_datadog_source_uses_supported_regional_sites_and_pagination_cursor() ->
     client.close()
     assert captured[0].url.host == "api.us3.datadoghq.com"
     assert batch.complete is True
+
+
+def test_datadog_source_does_not_confirm_from_a_continuation_page() -> None:
+    from hookstorm.evidence_sources import DatadogEvidenceSource
+    from hookstorm.receiver_evidence import _build_evidence_report
+
+    start = parse_rfc3339_timestamp_ns("2026-11-28T10:00:00Z", "start")
+    end = parse_rfc3339_timestamp_ns("2026-11-28T10:30:00Z", "end")
+    captured: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.append(request)
+        body = json.loads(request.content)
+        assert body["page"] == {"limit": 20, "cursor": "cursor-from-first-page"}
+        return httpx.Response(
+            200,
+            json={"data": [_datadog_log()], "meta": {"status": "done", "page": {}}},
+        )
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    with DatadogEvidenceSource(
+        api_key="api-private",
+        app_key="app-private",
+        client=client,
+    ) as source:
+        batch = source.search(
+            EvidenceQuery(
+                event_id="evt_datadog_1",
+                provider="stripe",
+                start_ns=start,
+                end_ns=end,
+                limit=20,
+                cursor="cursor-from-first-page",
+            )
+        )
+    client.close()
+
+    assert len(captured) == 1
+    assert batch.truncated is True
+    assert batch.complete is False
+    report = _build_evidence_report(
+        records=list(batch.records),
+        event_id="evt_datadog_1",
+        provider="stripe",
+        provider_delivery_id=None,
+        request_id=None,
+        source=batch.source,
+        matching_record_count=batch.metadata["matching_record_count"],
+        ignored_records=batch.ignored_records,
+        truncated=batch.truncated,
+        complete=batch.complete,
+        metadata=batch.metadata,
+    )
+    assert report["status"] == "incomplete"
+    assert report["root_cause"]["confirmed"] is False
