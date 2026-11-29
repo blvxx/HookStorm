@@ -97,8 +97,6 @@ def test_jsonl_source_implements_shared_contract_and_preserves_file_inspection(
 
 def test_loki_source_queries_exact_event_and_sanitizes_records() -> None:
     record = _record()
-    start = parse_rfc3339_timestamp_ns("2026-11-29T10:00:00Z", "start")
-    end = parse_rfc3339_timestamp_ns("2026-11-29T10:30:00Z", "end")
     captured: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -1528,3 +1526,85 @@ def test_tempo_source_does_not_follow_redirects_or_exceed_response_cap() -> None
         with pytest.raises(ReceiverEvidenceError, match="2 MiB"):
             source.search(trace_id, query)
     huge_client.close()
+
+
+def test_tempo_source_accepts_legacy_batches_and_returns_not_found_as_empty() -> None:
+    trace_id = "0123456789abcdef0123456789abcdef"
+    modern = _tempo_trace_payload()
+    resource_span = modern["trace"]["resourceSpans"][0]
+    scope_span = resource_span["scopeSpans"][0]
+    legacy = {
+        "batches": [
+            {
+                "resource": resource_span["resource"],
+                "instrumentationLibrary": scope_span["scope"],
+                "spans": scope_span["spans"],
+            }
+        ]
+    }
+    client = httpx.Client(
+        transport=httpx.MockTransport(lambda request: httpx.Response(200, json=legacy))
+    )
+    with TempoTraceEvidenceSource(base_url="https://tempo.example.test", client=client) as source:
+        batch = source.search(
+            trace_id,
+            EvidenceQuery(
+                event_id="evt_tempo_1",
+                provider="stripe",
+                provider_delivery_id="evt_tempo_1",
+            ),
+        )
+    client.close()
+    assert batch.complete is True
+    assert len(batch.records) == 1
+    assert batch.records[0]["component"] == "webhook-handler"
+
+    not_found_client = httpx.Client(
+        transport=httpx.MockTransport(lambda request: httpx.Response(404))
+    )
+    with TempoTraceEvidenceSource(
+        base_url="https://tempo.example.test",
+        client=not_found_client,
+    ) as source:
+        missing = source.search(
+            trace_id,
+            EvidenceQuery(event_id="evt_tempo_1", provider="stripe"),
+        )
+    not_found_client.close()
+    assert missing.complete is True
+    assert missing.records == ()
+    assert missing.metadata["trace_id"] == trace_id
+
+
+def test_tempo_source_rejects_unknown_status_and_mismatched_trace_ids() -> None:
+    from hookstorm.receiver_evidence import ReceiverEvidenceError
+
+    trace_id = "0123456789abcdef0123456789abcdef"
+    payload = _tempo_trace_payload()
+    payload["trace"]["resourceSpans"][0]["scopeSpans"][0]["spans"][0]["status"]["code"] = "STATUS_CODE_FUTURE"
+    client = httpx.Client(
+        transport=httpx.MockTransport(lambda request: httpx.Response(200, json=payload))
+    )
+    with TempoTraceEvidenceSource(base_url="https://tempo.example.test", client=client) as source:
+        malformed_status = source.search(
+            trace_id,
+            EvidenceQuery(event_id="evt_tempo_1", provider="stripe"),
+        )
+    client.close()
+    assert malformed_status.complete is False
+    assert malformed_status.records == ()
+
+    payload = _tempo_trace_payload()
+    wrong_id = "abcdef0123456789abcdef0123456789"
+    payload["trace"]["resourceSpans"][0]["scopeSpans"][0]["spans"][0]["traceId"] = _tempo_base64_id(wrong_id)
+    client = httpx.Client(
+        transport=httpx.MockTransport(lambda request: httpx.Response(200, json=payload))
+    )
+    with TempoTraceEvidenceSource(base_url="https://tempo.example.test", client=client) as source:
+        mismatched = source.search(
+            trace_id,
+            EvidenceQuery(event_id="evt_tempo_1", provider="stripe"),
+        )
+    client.close()
+    assert mismatched.complete is False
+    assert mismatched.records == ()
