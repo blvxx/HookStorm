@@ -255,6 +255,25 @@ def test_update_workflow_install_ref_changes_only_the_hookstorm_pin(tmp_path) ->
     assert update_workflow_install_ref(workflow_path, install_ref=new_ref) is False
 
 
+def test_update_workflow_install_ref_supports_legacy_single_pin(tmp_path) -> None:
+    from hookstorm.scaffold import update_workflow_install_ref
+
+    initialize_project(root=tmp_path)
+    workflow_path = tmp_path / ".github" / "workflows" / "webhook-regression.yml"
+    url = f"git+https://github.com/blvxx/HookStorm.git@{HOOKSTORM_INSTALL_REF}"
+    original = workflow_path.read_text(encoding="utf-8")
+    # Older generated workflows had a single staging job and therefore one install pin.
+    single_pin = original.replace(url, "# validation job omitted", 1)
+    assert single_pin.count(url) == 1
+    workflow_path.write_text(single_pin, encoding="utf-8")
+
+    new_ref = "c" * 40
+    assert update_workflow_install_ref(workflow_path, install_ref=new_ref) is True
+    updated = workflow_path.read_text(encoding="utf-8")
+    assert updated.count(f"git+https://github.com/blvxx/HookStorm.git@{new_ref}") == 1
+    assert "# validation job omitted" in updated
+
+
 def test_update_workflow_install_ref_rejects_unrecognized_workflows(tmp_path) -> None:
     from hookstorm.scaffold import update_workflow_install_ref
 
