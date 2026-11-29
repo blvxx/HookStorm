@@ -497,3 +497,12 @@ def test_replay_recommendation_blocks_replay_run_as_new_source() -> None:
 
     assert recommendation["status"] == "blocked"
     assert recommendation["reason_codes"] == ["selected_run_is_replay"]
+
+
+def test_replay_recommendation_blocks_when_local_history_is_incomplete() -> None:
+    history = _replay_candidate_history()
+    history["lookback_may_be_incomplete"] = True
+    recommendation = _recommend_replay(history)
+
+    assert recommendation["status"] == "blocked"
+    assert recommendation["reason_codes"] == ["local_history_incomplete"]
