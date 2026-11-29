@@ -1145,6 +1145,7 @@ def create_server(
     evidence_root: str | Path | None = None,
     loki_http_client: Any | None = None,
     datadog_http_client: Any | None = None,
+    tempo_http_client: Any | None = None,
 ):
     """Create the local MCP server; injected paths make its tools testable."""
     try:
@@ -1933,7 +1934,7 @@ def create_server(
                 limit=limit,
             )
         )
-        with TempoTraceEvidenceSource() as source:
+        with TempoTraceEvidenceSource(client=tempo_http_client) as source:
             batch = source.search(trace_id, query)
         result = _build_evidence_report(
             records=list(batch.records),
