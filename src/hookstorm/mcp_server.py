@@ -2191,6 +2191,40 @@ def create_server(
             safe_target,
             correlation_run_id=run_id,
         )
+        after = await probe_business_state(
+            verify_config,
+            run_id,
+            event_id=event_id,
+            event_type=event["id"],
+            expected_json=expected_processed_json,
+        )
+        probe_fields = (
+            "performed",
+            "method",
+            "target",
+            "status_code",
+            "latency_ms",
+            "expected_status",
+            "expected_json",
+            "passed",
+            "error",
+            "event_id",
+            "event_type",
+            "correlation_run_id",
+        )
+        result["idempotency_guard"] = {
+            "schema_version": 1,
+            "event_id": event_id,
+            "event_type": event["id"],
+            "source_run_id": run_id,
+            "verified": bool(after["passed"]),
+            "pre_replay_probe": {
+                key: before[key] for key in probe_fields if key in before
+            },
+            "post_replay_probe": {
+                key: after[key] for key in probe_fields if key in after
+            },
+        }
         try:
             save_run(result, history_db)
             history_saved = True
@@ -2199,13 +2233,6 @@ def create_server(
             history_saved = False
             history_warning = str(exc)
 
-        after = await probe_business_state(
-            verify_config,
-            run_id,
-            event_id=event_id,
-            event_type=event["id"],
-            expected_json=expected_processed_json,
-        )
         return {
             "executed": True,
             "replay_enabled": True,
