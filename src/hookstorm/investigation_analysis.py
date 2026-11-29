@@ -916,7 +916,7 @@ def build_unified_investigation_report(
     provider_attempts = _list(provider.get("records"))
 
     status = root.get("status")
-    if status not in {"confirmed", "conflicted", "incomplete", "unconfirmed"}:
+    if status not in {"confirmed", "conflicted", "incomplete"}:
         if consistency.get("status") == "insufficient_evidence":
             status = "insufficient_evidence"
         elif consistency.get("status") == "conflicting":
