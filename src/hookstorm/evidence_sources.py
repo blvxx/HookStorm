@@ -19,6 +19,7 @@ from hookstorm.receiver_evidence import (
     _parse_record,
     _required_text,
     _resolve_evidence_path,
+    _safe_text,
 )
 
 _MAX_LOKI_RESPONSE_BYTES = 2 * 1024 * 1024
@@ -817,7 +818,7 @@ class OtlpJsonEvidenceSource:
         try:
             content = raw.decode("utf-8")
         except UnicodeDecodeError as exc:
-            raise ReceiverEvidenceError("OTLP export file must be UTF-8 JSON")
+            raise ReceiverEvidenceError("OTLP export file must be UTF-8 JSON") from exc
         documents: list[Any] = []
         malformed = 0
         if self._path.suffix.lower() == ".json":
