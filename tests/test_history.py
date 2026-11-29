@@ -130,7 +130,7 @@ def test_history_persists_only_sanitized_idempotency_guard_evidence(tmp_path) ->
         "event_type": "payment.succeeded",
         "source_run_id": "run_source_0",
         "verified": True,
-        "pre_replay_probe": {**probe, "expected_json": False, "passed": True},
+        "pre_replay_probe": {**probe, "expected_json": True, "passed": True},
         "post_replay_probe": probe,
     }
 
