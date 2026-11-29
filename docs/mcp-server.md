@@ -67,6 +67,7 @@ Scenario paths must resolve inside HOOKSTORM_MCP_SCENARIO_ROOT. The server accep
 | hookstorm_list_shopify_deliveries | Read Shopify webhook delivery logs through an authenticated Shopify CLI session; optionally correlate them with a local run |
 | hookstorm_inspect_receiver_evidence | Match trusted structured receiver JSONL/NDJSON logs to an exact event and confirm only a consistent allowlisted failure code |
 | hookstorm_inspect_otel_evidence | Normalize a trusted OpenTelemetry OTLP JSON export and inspect exact webhook identity attributes, trace/span context, and receiver errors |
+| hookstorm_inspect_otel_evidence | Normalize a trusted OpenTelemetry OTLP JSON export and inspect exact webhook identity attributes, trace/span context, and receiver errors |
 | hookstorm_search_loki_receiver_evidence | Search a configured Loki stream for an exact event in a bounded time window; optionally link evidence to a local run |
 
 ### Search recent deliveries
