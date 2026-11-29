@@ -1821,7 +1821,7 @@ def create_server(
             run = get_run(run_id, history_db)
             _, scenario = _load_scenario(scenario_path, root)
             result["local_correlation"] = _receiver_evidence_local_correlation(
-                event_id,
+                result["event_id"],
                 run,
                 scenario,
             )
@@ -1880,7 +1880,7 @@ def create_server(
             run = get_run(run_id, history_db)
             _, scenario = _load_scenario(scenario_path, root)
             result["local_correlation"] = _receiver_evidence_local_correlation(
-                event_id,
+                query.event_id,
                 run,
                 scenario,
             )
