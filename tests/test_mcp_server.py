@@ -1032,7 +1032,11 @@ def test_guarded_replay_checks_state_before_and_after_and_preserves_idempotency(
         "source_run",
         "replay",
     }
-    assert investigation["local_history"]["runs"][0]["local_correlation"]["status"] == "confirmed"
+    source_history_run = next(
+        item for item in investigation["local_history"]["runs"]
+        if item["run_id"] == run_id
+    )
+    assert source_history_run["local_correlation"]["status"] == "confirmed"
     assert {item["stage"] for item in investigation["idempotency_state_checks"]} == {
         "before_replay",
         "after_replay",
