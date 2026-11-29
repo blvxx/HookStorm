@@ -61,7 +61,7 @@ def _write_receiver_evidence(
     path = Path(raw_path).expanduser()
     path.parent.mkdir(parents=True, exist_ok=True)
     with EVIDENCE_LOCK, path.open("a", encoding="utf-8") as stream:
-        stream.write(json.dumps(record, separators=(",", ":")) + "\\n")
+        stream.write(json.dumps(record, separators=(",", ":")) + "\n")
 
 
 BUSINESS_LOCK = threading.Lock()
