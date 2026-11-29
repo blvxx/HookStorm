@@ -1886,7 +1886,6 @@ def test_unified_investigation_does_not_expose_saved_verification_error_text(
     assert "private-verification-diagnostic-must-not-leak" not in json.dumps(result)
 
 
-
 def test_auto_receiver_source_selection_requires_complete_configuration() -> None:
     selected, report = _auto_select_receiver_sources(
         ["auto"],
@@ -2031,7 +2030,18 @@ def test_unified_investigation_auto_selects_configured_stripe_and_receiver_sourc
 
 def test_unified_investigation_with_no_auto_sources_fails_closed(
     tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    for name in (
+        "HOOKSTORM_GITHUB_TOKEN",
+        "HOOKSTORM_STRIPE_API_KEY",
+        "HOOKSTORM_LOKI_URL",
+        "HOOKSTORM_LOKI_SELECTOR",
+        "HOOKSTORM_DATADOG_API_KEY",
+        "HOOKSTORM_DATADOG_APP_KEY",
+        "HOOKSTORM_SHOPIFY_CLI",
+    ):
+        monkeypatch.delenv(name, raising=False)
     server = create_server(
         scenario_root=tmp_path,
         evidence_root=tmp_path,
@@ -2055,3 +2065,23 @@ def test_unified_investigation_with_no_auto_sources_fails_closed(
     assert result["provider_selection"]["status"] == "not_configured"
     assert result["receiver_evidence"]["evidence_integrity"]["complete"] is False
     assert result["receiver_evidence"]["root_cause"]["confirmed"] is False
+
+
+def test_auto_provider_selection_requires_complete_github_delivery_identity() -> None:
+    selected, report = _auto_select_provider_source(
+        "auto",
+        provider="github",
+        event_id="evt_replay",
+        github_owner="octocat",
+        github_repo="hello-world",
+        github_hook_id=42,
+        github_delivery_id=12345678,
+        shopify_store=None,
+        shopify_cli_runner=None,
+        environment={"HOOKSTORM_GITHUB_TOKEN": "github-read-secret"},
+    )
+
+    assert selected == "github"
+    assert report["status"] == "selected"
+    assert report["candidates"] == ["github"]
+    assert "github-read-secret" not in json.dumps(report)
