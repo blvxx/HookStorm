@@ -10,7 +10,11 @@ import pytest
 
 from hookstorm.config import load_scenario, scenario_fingerprint
 from hookstorm.history import get_run, save_run
-from hookstorm.mcp_server import create_server
+from hookstorm.mcp_server import (
+    _auto_select_provider_source,
+    _auto_select_receiver_sources,
+    create_server,
+)
 
 try:
     Client = import_module("mcp").Client
@@ -1880,3 +1884,204 @@ def test_unified_investigation_does_not_expose_saved_verification_error_text(
     )
     assert "error" not in verification
     assert "private-verification-diagnostic-must-not-leak" not in json.dumps(result)
+
+
+def test_auto_receiver_source_selection_requires_complete_configuration() -> None:
+    selected, report = _auto_select_receiver_sources(
+        ["auto"],
+        evidence_path="receiver.jsonl",
+        otel_evidence_path="otel.json",
+        environment={
+            "HOOKSTORM_LOKI_URL": "https://loki.example.test",
+            "HOOKSTORM_DATADOG_API_KEY": "dd-api-key",
+        },
+    )
+
+    assert selected == ["jsonl", "otel"]
+    assert report["mode"] == "auto"
+    assert report["selected"] == ["jsonl", "otel"]
+    skipped = {item["source"]: item["reason"] for item in report["skipped"]}
+    assert "HOOKSTORM_LOKI_SELECTOR" in skipped["loki"]
+    assert "HOOKSTORM_DATADOG_APP_KEY" in skipped["datadog"]
+    serialized = json.dumps(report)
+    assert "dd-api-key" not in serialized
+    assert "loki.example.test" not in serialized
+
+
+def test_auto_provider_selection_skips_ambiguous_candidates() -> None:
+    selected, report = _auto_select_provider_source(
+        "auto",
+        provider=None,
+        event_id="evt_1A2B3C",
+        github_owner=None,
+        github_repo=None,
+        github_hook_id=None,
+        github_delivery_id=None,
+        shopify_store="store.myshopify.com",
+        shopify_cli_runner=lambda *args, **kwargs: None,
+        environment={
+            "HOOKSTORM_STRIPE_API_KEY": "sk_test_private",
+            "HOOKSTORM_SHOPIFY_CLI": "shopify",
+        },
+    )
+
+    assert selected is None
+    assert report["status"] == "ambiguous"
+    assert report["selected"] is None
+    assert set(report["candidates"]) == {"stripe", "shopify"}
+    assert "explicitly" in report["reason"]
+    assert "sk_test_private" not in json.dumps(report)
+
+
+def test_auto_provider_selection_uses_explicit_provider_hint() -> None:
+    selected, report = _auto_select_provider_source(
+        "auto",
+        provider="shopify",
+        event_id="evt_1A2B3C",
+        github_owner=None,
+        github_repo=None,
+        github_hook_id=None,
+        github_delivery_id=None,
+        shopify_store="store.myshopify.com",
+        shopify_cli_runner=lambda *args, **kwargs: None,
+        environment={
+            "HOOKSTORM_STRIPE_API_KEY": "sk_test_private",
+            "HOOKSTORM_SHOPIFY_CLI": "shopify",
+        },
+    )
+
+    assert selected == "shopify"
+    assert report["status"] == "selected"
+    assert report["candidates"] == ["shopify"]
+
+
+def test_unified_investigation_auto_selects_configured_stripe_and_receiver_source(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for name in (
+        "HOOKSTORM_GITHUB_TOKEN",
+        "HOOKSTORM_LOKI_URL",
+        "HOOKSTORM_LOKI_SELECTOR",
+        "HOOKSTORM_DATADOG_API_KEY",
+        "HOOKSTORM_DATADOG_APP_KEY",
+        "HOOKSTORM_SHOPIFY_CLI",
+    ):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("HOOKSTORM_STRIPE_API_KEY", "sk_test_private")
+    _investigation_receiver_evidence(
+        tmp_path,
+        event_id="evt_1A2B3C",
+        provider="stripe",
+        provider_delivery_id="evt_1A2B3C",
+        request_id="req_123",
+    )
+    event = {
+        "id": "evt_1A2B3C",
+        "object": "event",
+        "type": "payment_intent.succeeded",
+        "created": 1795860000,
+        "livemode": False,
+        "pending_webhooks": 1,
+        "request": {"id": "req_123"},
+        "data": {"object": {"id": "pi_private", "metadata": {"secret": "hidden"}}},
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.method == "GET"
+        assert request.url.path == "/v1/events/evt_1A2B3C"
+        return httpx.Response(200, json=event)
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    server = create_server(
+        scenario_root=tmp_path,
+        evidence_root=tmp_path,
+        enable_replay=False,
+        stripe_http_client=client,
+    )
+    result = _call_tool(
+        server,
+        "hookstorm_investigate_delivery",
+        {
+            "event_id": "evt_1A2B3C",
+            "start": "2026-11-28T10:00:00Z",
+            "end": "2026-11-28T11:00:00Z",
+            "sources": ["auto"],
+            "evidence_path": "receiver.jsonl",
+            "provider": "stripe",
+            "request_id": "req_123",
+            "provider_delivery_id": "evt_1A2B3C",
+            "provider_source": "auto",
+        },
+    )
+    client.close()
+
+    assert result["source_selection"]["mode"] == "auto"
+    assert result["source_selection"]["selected"] == ["jsonl"]
+    assert result["provider_selection"]["mode"] == "auto"
+    assert result["provider_selection"]["selected"] == "stripe"
+    assert result["provider_evidence"]["status"] == "observed"
+    assert result["receiver_evidence"]["root_cause"]["confirmed"] is True
+    serialized = json.dumps(result)
+    assert "sk_test_private" not in serialized
+    assert "pi_private" not in serialized
+    assert "hidden" not in serialized
+
+
+def test_unified_investigation_with_no_auto_sources_fails_closed(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for name in (
+        "HOOKSTORM_GITHUB_TOKEN",
+        "HOOKSTORM_STRIPE_API_KEY",
+        "HOOKSTORM_LOKI_URL",
+        "HOOKSTORM_LOKI_SELECTOR",
+        "HOOKSTORM_DATADOG_API_KEY",
+        "HOOKSTORM_DATADOG_APP_KEY",
+        "HOOKSTORM_SHOPIFY_CLI",
+    ):
+        monkeypatch.delenv(name, raising=False)
+    server = create_server(
+        scenario_root=tmp_path,
+        evidence_root=tmp_path,
+        enable_replay=False,
+    )
+    result = _call_tool(
+        server,
+        "hookstorm_investigate_delivery",
+        {
+            "event_id": "evt_unconfigured",
+            "start": "2026-11-28T10:00:00Z",
+            "end": "2026-11-28T11:00:00Z",
+            "sources": ["auto"],
+            "provider_source": "auto",
+        },
+    )
+
+    assert result["source_selection"]["selected"] == []
+    assert result["source_selection"]["status"] == "no_configured_sources"
+    assert result["provider_selection"]["selected"] is None
+    assert result["provider_selection"]["status"] == "not_configured"
+    assert result["receiver_evidence"]["evidence_integrity"]["complete"] is False
+    assert result["receiver_evidence"]["root_cause"]["confirmed"] is False
+
+
+def test_auto_provider_selection_requires_complete_github_delivery_identity() -> None:
+    selected, report = _auto_select_provider_source(
+        "auto",
+        provider="github",
+        event_id="evt_replay",
+        github_owner="octocat",
+        github_repo="hello-world",
+        github_hook_id=42,
+        github_delivery_id=12345678,
+        shopify_store=None,
+        shopify_cli_runner=None,
+        environment={"HOOKSTORM_GITHUB_TOKEN": "github-read-secret"},
+    )
+
+    assert selected == "github"
+    assert report["status"] == "selected"
+    assert report["candidates"] == ["github"]
+    assert "github-read-secret" not in json.dumps(report)
