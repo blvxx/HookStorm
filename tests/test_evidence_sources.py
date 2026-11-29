@@ -10,6 +10,7 @@ from hookstorm.evidence_sources import (
     JsonlEvidenceSource,
     LokiEvidenceSource,
     OtlpJsonEvidenceSource,
+    TempoTraceEvidenceSource,
     parse_rfc3339_timestamp_ns,
 )
 from hookstorm.receiver_evidence import ReceiverEvidenceError, inspect_receiver_evidence
@@ -1253,3 +1254,277 @@ def test_otlp_export_confirms_using_all_matches_when_report_caps_returned_record
     assert report["returned_record_count"] == 100
     assert report["matches_truncated"] is True
     assert report["evidence_integrity"]["complete"] is True
+
+
+def _tempo_base64_id(hex_value: str) -> str:
+    import base64
+
+    return base64.b64encode(bytes.fromhex(hex_value)).decode("ascii")
+
+
+def _tempo_trace_payload(
+    *,
+    status_code: str = "STATUS_CODE_ERROR",
+    error_code: str = "database_unavailable",
+    event_id: str = "evt_tempo_1",
+    span_id: str = "0123456789abcdef",
+) -> dict:
+    trace_id = "0123456789abcdef0123456789abcdef"
+    span = {
+        "traceId": _tempo_base64_id(trace_id),
+        "spanId": _tempo_base64_id(span_id),
+        "name": "POST /webhook",
+        "startTimeUnixNano": "1795860900123456789",
+        "endTimeUnixNano": "1795860901123456789",
+        "status": {
+            "code": status_code,
+            "message": "private status message must not be returned",
+        },
+        "attributes": [
+            {"key": "hookstorm.event_id", "value": {"stringValue": event_id}},
+            {"key": "hookstorm.provider", "value": {"stringValue": "stripe"}},
+            {"key": "hookstorm.provider_delivery_id", "value": {"stringValue": event_id}},
+            {"key": "hookstorm.event_type", "value": {"stringValue": "payment_intent.succeeded"}},
+            {"key": "hookstorm.request_id", "value": {"stringValue": "req_tempo_1"}},
+            {"key": "hookstorm.outcome", "value": {"stringValue": "rejected"}},
+            {"key": "hookstorm.error_code", "value": {"stringValue": error_code}},
+            {"key": "hookstorm.component", "value": {"stringValue": "webhook-handler"}},
+        ],
+        "events": [
+            {
+                "name": "exception",
+                "attributes": [
+                    {"key": "exception.message", "value": {"stringValue": "private payload exception"}},
+                    {"key": "exception.stacktrace", "value": {"stringValue": "private stack frame"}},
+                ],
+            }
+        ],
+    }
+    return {
+        "trace": {
+            "resourceSpans": [
+                {
+                    "resource": {
+                        "attributes": [
+                            {"key": "service.name", "value": {"stringValue": "payments-api"}}
+                        ]
+                    },
+                    "scopeSpans": [
+                        {
+                            "scope": {"name": "com.example.webhooks", "version": "1.0"},
+                            "spans": [span],
+                        }
+                    ],
+                }
+            ]
+        }
+    }
+
+
+def test_tempo_source_reads_one_trace_by_hex_id_and_normalizes_base64_span_ids() -> None:
+    trace_id = "0123456789abcdef0123456789abcdef"
+    start = parse_rfc3339_timestamp_ns("2026-11-29T10:00:00Z", "start")
+    end = parse_rfc3339_timestamp_ns("2026-11-29T10:30:00Z", "end")
+    captured: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.append(request)
+        assert request.method == "GET"
+        assert request.url.path == f"/tempo/api/v2/traces/{trace_id}"
+        assert request.headers["Accept"] == "application/json"
+        assert request.headers["X-Scope-OrgID"] == "tenant-1"
+        assert request.headers["Authorization"].startswith("Basic ")
+        return httpx.Response(200, json=_tempo_trace_payload())
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    query = EvidenceQuery(
+        event_id="evt_tempo_1",
+        provider="stripe",
+        provider_delivery_id="evt_tempo_1",
+        request_id="req_tempo_1",
+    )
+    with TempoTraceEvidenceSource(
+        base_url="https://tempo.example.test/tempo",
+        username="tempo-user",
+        api_token="tempo-private-token",
+        tenant_id="tenant-1",
+        client=client,
+    ) as source:
+        batch = source.search(trace_id, query)
+    client.close()
+
+    assert len(captured) == 1
+    assert batch.source == "tempo_trace_by_id_api"
+    assert batch.complete is True
+    assert batch.metadata["trace_id"] == trace_id
+    assert batch.metadata["span_count"] == 1
+    assert batch.metadata["matching_record_count"] == 1
+    record = batch.records[0]
+    assert record["trace_id"] == trace_id
+    assert record["span_id"] == "0123456789abcdef"
+    assert record["event_name"] == "POST /webhook"
+    assert record["component"] == "webhook-handler"
+    assert record["severity"] == "error"
+    assert record["severity_text"] == "STATUS_CODE_ERROR"
+    assert record["error_code"] == "database_unavailable"
+    serialized = json.dumps(batch.records)
+    for secret in ("private status message", "private payload exception", "private stack frame", "tempo-private-token"):
+        assert secret not in serialized
+
+
+def test_tempo_trace_confirmation_requires_explicit_error_outcome_and_identity() -> None:
+    from hookstorm.receiver_evidence import _build_evidence_report
+
+    trace_id = "0123456789abcdef0123456789abcdef"
+    query = EvidenceQuery(
+        event_id="evt_tempo_1",
+        provider="stripe",
+        provider_delivery_id="evt_tempo_1",
+    )
+    client = httpx.Client(
+        transport=httpx.MockTransport(
+            lambda request: httpx.Response(200, json=_tempo_trace_payload())
+        )
+    )
+    with TempoTraceEvidenceSource(
+        base_url="https://tempo.example.test",
+        client=client,
+    ) as source:
+        batch = source.search(trace_id, query)
+    client.close()
+
+    report = _build_evidence_report(
+        records=list(batch.records),
+        event_id=query.event_id,
+        provider=query.provider,
+        provider_delivery_id=query.provider_delivery_id,
+        request_id=query.request_id,
+        source=batch.source,
+        matching_record_count=batch.metadata["matching_record_count"],
+        ignored_records=batch.ignored_records,
+        truncated=batch.truncated,
+        complete=batch.complete,
+        metadata=batch.metadata,
+    )
+    assert report["status"] == "confirmed"
+    assert report["root_cause"]["confirmed"] is True
+    assert report["root_cause"]["code"] == "database_unavailable"
+
+    non_error_payload = _tempo_trace_payload(status_code="STATUS_CODE_OK")
+    client = httpx.Client(
+        transport=httpx.MockTransport(
+            lambda request: httpx.Response(200, json=non_error_payload)
+        )
+    )
+    with TempoTraceEvidenceSource(base_url="https://tempo.example.test", client=client) as source:
+        non_error = source.search(trace_id, query)
+    client.close()
+    non_error_report = _build_evidence_report(
+        records=list(non_error.records),
+        event_id=query.event_id,
+        provider=query.provider,
+        provider_delivery_id=query.provider_delivery_id,
+        request_id=query.request_id,
+        source=non_error.source,
+        matching_record_count=non_error.metadata["matching_record_count"],
+        ignored_records=non_error.ignored_records,
+        truncated=non_error.truncated,
+        complete=non_error.complete,
+        metadata=non_error.metadata,
+    )
+    assert non_error_report["status"] == "unconfirmed"
+    assert non_error_report["root_cause"]["confirmed"] is False
+
+
+def test_tempo_source_marks_partial_and_malformed_trace_responses_incomplete() -> None:
+    trace_id = "0123456789abcdef0123456789abcdef"
+    payload = _tempo_trace_payload()
+    payload["status"] = "PARTIAL"
+    client = httpx.Client(
+        transport=httpx.MockTransport(lambda request: httpx.Response(200, json=payload))
+    )
+    with TempoTraceEvidenceSource(base_url="https://tempo.example.test", client=client) as source:
+        partial = source.search(
+            trace_id,
+            EvidenceQuery(
+                event_id="evt_tempo_1",
+                provider="stripe",
+                provider_delivery_id="evt_tempo_1",
+            ),
+        )
+    client.close()
+    assert partial.complete is False
+    assert len(partial.records) == 1
+
+    payload = _tempo_trace_payload()
+    span = payload["trace"]["resourceSpans"][0]["scopeSpans"][0]["spans"][0]
+    span["spanId"] = "not-valid-base64"
+    client = httpx.Client(
+        transport=httpx.MockTransport(lambda request: httpx.Response(200, json=payload))
+    )
+    with TempoTraceEvidenceSource(base_url="https://tempo.example.test", client=client) as source:
+        malformed = source.search(
+            trace_id,
+            EvidenceQuery(
+                event_id="evt_tempo_1",
+                provider="stripe",
+                provider_delivery_id="evt_tempo_1",
+            ),
+        )
+    client.close()
+    assert malformed.complete is False
+    assert malformed.ignored_records == 1
+    assert malformed.records == ()
+
+
+def test_tempo_source_rejects_unsafe_urls_and_invalid_trace_ids() -> None:
+    from hookstorm.receiver_evidence import ReceiverEvidenceError
+
+    with pytest.raises(ReceiverEvidenceError, match="HTTPS"):
+        TempoTraceEvidenceSource(
+            base_url="http://tempo.example.test",
+        )
+    with pytest.raises(ReceiverEvidenceError, match="credentials"):
+        TempoTraceEvidenceSource(
+            base_url="https://user:password@tempo.example.test",
+        )
+    client = httpx.Client(
+        transport=httpx.MockTransport(lambda request: httpx.Response(200, json=_tempo_trace_payload()))
+    )
+    with TempoTraceEvidenceSource(base_url="https://tempo.example.test", client=client) as source:
+        with pytest.raises(ReceiverEvidenceError, match="trace_id"):
+            source.search(
+                "00000000000000000000000000000000",
+                EvidenceQuery(event_id="evt_tempo_1", provider="stripe"),
+            )
+    client.close()
+
+
+def test_tempo_source_does_not_follow_redirects_or_exceed_response_cap() -> None:
+    from hookstorm.receiver_evidence import ReceiverEvidenceError
+
+    trace_id = "0123456789abcdef0123456789abcdef"
+    query = EvidenceQuery(event_id="evt_tempo_1", provider="stripe")
+    redirect_client = httpx.Client(
+        transport=httpx.MockTransport(
+            lambda request: httpx.Response(302, headers={"Location": "https://other.example.test"})
+        ),
+        follow_redirects=True,
+    )
+    with TempoTraceEvidenceSource(base_url="https://tempo.example.test", client=redirect_client) as source:
+        with pytest.raises(ReceiverEvidenceError, match="HTTP 302"):
+            source.search(trace_id, query)
+    redirect_client.close()
+
+    huge_client = httpx.Client(
+        transport=httpx.MockTransport(
+            lambda request: httpx.Response(
+                200,
+                content=b" " * (2 * 1024 * 1024 + 1),
+            )
+        )
+    )
+    with TempoTraceEvidenceSource(base_url="https://tempo.example.test", client=huge_client) as source:
+        with pytest.raises(ReceiverEvidenceError, match="2 MiB"):
+            source.search(trace_id, query)
+    huge_client.close()
