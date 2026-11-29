@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
@@ -22,6 +23,7 @@ from hookstorm.evidence_sources import (
 from hookstorm.history import HistoryError, get_run, list_runs, save_run
 from hookstorm.providers import (
     GitHubWebhookAdapter,
+    ProviderSourceError,
     ShopifyAppLogsAdapter,
     StripeEventAdapter,
     canonical_json_fingerprint,
@@ -2108,8 +2110,18 @@ def create_server(
         run_id: str | None = None,
         scenario_path: str | None = None,
         lookback_runs: int = 100,
+        provider_source: str | None = None,
+        github_owner: str | None = None,
+        github_repo: str | None = None,
+        github_hook_id: int | None = None,
+        github_delivery_id: int | None = None,
+        shopify_since: str = "1h",
+        shopify_until: str | None = None,
+        shopify_status: str | None = "failure",
+        shopify_store: str | None = None,
+        shopify_client_id: str | None = None,
     ) -> dict[str, Any]:
-        """Build one evidence-bounded receiver/local-run timeline for an exact event."""
+        """Build one evidence-bounded receiver, provider, and local-run timeline."""
         if (run_id is None) != (scenario_path is None):
             raise ValueError("run_id and scenario_path must be supplied together")
         if (
@@ -2123,6 +2135,18 @@ def create_server(
             raise ValueError("sources must contain unique values from jsonl, otel, loki, datadog")
         if isinstance(lookback_runs, bool) or not isinstance(lookback_runs, int) or not 1 <= lookback_runs <= 500:
             raise ValueError("lookback_runs must be an integer between 1 and 500")
+        if provider_source not in {None, "github", "stripe", "shopify"}:
+            raise ValueError("provider_source must be github, stripe, shopify, or omitted")
+        if provider_source is not None and provider is not None and provider != provider_source:
+            raise ValueError("provider must match provider_source when both are supplied")
+        github_arguments = (github_owner, github_repo, github_hook_id, github_delivery_id)
+        if provider_source == "github" and any(value is None for value in github_arguments):
+            raise ValueError(
+                "github_owner, github_repo, github_hook_id, and github_delivery_id are required "
+                "when provider_source is github"
+            )
+        if provider_source != "github" and any(value is not None for value in github_arguments):
+            raise ValueError("GitHub delivery parameters require provider_source=github")
 
         start_ns = parse_rfc3339_timestamp_ns(start, "start")
         end_ns = parse_rfc3339_timestamp_ns(end, "end")
@@ -2405,6 +2429,252 @@ def create_server(
                     }
                 )
 
+        provider_evidence: dict[str, Any] | None = None
+        provider_timeline: list[dict[str, Any]] = []
+        if provider_source is not None:
+            try:
+                if provider_source == "github":
+                    with GitHubWebhookAdapter(client=github_http_client) as adapter:
+                        external = adapter.get_delivery(
+                            github_owner,
+                            github_repo,
+                            github_hook_id,
+                            github_delivery_id,
+                        )
+                    request_headers = external.get("request", {}).get("headers", {})
+                    requested_delivery_id_matches = (
+                        provider_delivery_id is None
+                        or (
+                            external.get("guid") == provider_delivery_id
+                            and request_headers.get("x-github-delivery") == provider_delivery_id
+                        )
+                    )
+                    correlation = (
+                        _correlate_github_delivery(external, requested_run, scenario)
+                        if requested_run is not None and scenario is not None
+                        else None
+                    )
+                    if correlation is not None and not requested_delivery_id_matches:
+                        correlation = {
+                            **correlation,
+                            "status": "partial",
+                            "provider_delivery_id_matches_requested": False,
+                        }
+                    elif correlation is not None:
+                        correlation = {
+                            **correlation,
+                            "provider_delivery_id_matches_requested": True,
+                        }
+                    provider_evidence = {
+                        "provider": "github",
+                        "source": "github_repository_webhook_delivery_api",
+                        "status": "observed",
+                        "complete": True,
+                        "count": 1,
+                        "identity_match": requested_delivery_id_matches,
+                        "records": [external],
+                        "correlation": correlation,
+                        "limitations": [
+                            "This is one repository webhook delivery attempt, not receiver-side application evidence.",
+                            "The GUID and allowlisted request header are checked against provider_delivery_id when supplied.",
+                            "A provider HTTP status records the observed response; it does not prove an internal receiver root cause.",
+                        ],
+                    }
+                    provider_timeline.append(
+                        {
+                            "timestamp": external.get("delivered_at"),
+                            "timestamp_basis": "github_delivered_at",
+                            "kind": "provider_delivery_attempt",
+                            "source": "github_repository_webhook_delivery_api",
+                            "provider": "github",
+                            "provider_delivery_id": external.get("guid"),
+                            "provider_record_id": external.get("delivery_id"),
+                            "event_id": external.get("guid"),
+                            "event_type": (
+                                ".".join(
+                                    value for value in (external.get("event"), external.get("action"))
+                                    if isinstance(value, str) and value
+                                )
+                                or external.get("event")
+                            ),
+                            "status": external.get("status"),
+                            "status_code": external.get("status_code"),
+                            "duration_ms": (
+                                round(float(external["duration_seconds"]) * 1000, 2)
+                                if isinstance(external.get("duration_seconds"), (int, float))
+                                and not isinstance(external.get("duration_seconds"), bool)
+                                and external["duration_seconds"] >= 0
+                                else None
+                            ),
+                            "redelivery": external.get("redelivery"),
+                            "correlation_status": (
+                                correlation.get("status") if correlation is not None else "not_requested"
+                            ),
+                        }
+                    )
+
+                elif provider_source == "stripe":
+                    with StripeEventAdapter(client=stripe_http_client) as adapter:
+                        external = adapter.get_event(query.event_id)
+                    request_id_matches = (
+                        request_id is None or external.get("request_id") == request_id
+                    )
+                    delivery_id_matches = (
+                        provider_delivery_id is None
+                        or external.get("event_id") == provider_delivery_id
+                    )
+                    correlation = (
+                        _correlate_stripe_event(external, requested_run, scenario)
+                        if requested_run is not None and scenario is not None
+                        else None
+                    )
+                    identity_match = request_id_matches and delivery_id_matches
+                    if correlation is not None and not identity_match:
+                        correlation = {
+                            **correlation,
+                            "status": "partial",
+                            "requested_identity_matches": False,
+                        }
+                    elif correlation is not None:
+                        correlation = {
+                            **correlation,
+                            "requested_identity_matches": True,
+                        }
+                    created = external.get("created")
+                    try:
+                        created_at = (
+                            datetime.fromtimestamp(created, tz=UTC).isoformat().replace("+00:00", "Z")
+                            if isinstance(created, int) and not isinstance(created, bool)
+                            else None
+                        )
+                    except (OverflowError, OSError, ValueError):
+                        created_at = None
+                    provider_evidence = {
+                        "provider": "stripe",
+                        "source": "stripe_events_api",
+                        "status": "observed",
+                        "complete": True,
+                        "count": 1,
+                        "identity_match": identity_match,
+                        "records": [external],
+                        "correlation": correlation,
+                        "delivery_attempt_history_available": False,
+                        "limitations": [
+                            "The Stripe Events API returns a canonical Event object, not an endpoint delivery attempt.",
+                            "pending_webhooks is account-wide and is not evidence that a particular endpoint failed.",
+                            "This event-created marker must not be interpreted as a provider delivery or receiver response.",
+                        ],
+                    }
+                    provider_timeline.append(
+                        {
+                            "timestamp": created_at,
+                            "timestamp_basis": "stripe_event_created_epoch_seconds",
+                            "kind": "provider_event_created",
+                            "source": "stripe_events_api",
+                            "provider": "stripe",
+                            "event_id": external.get("event_id"),
+                            "event_type": external.get("event_type"),
+                            "pending_webhooks": external.get("pending_webhooks"),
+                            "livemode": external.get("livemode"),
+                            "delivery_attempt_history_available": False,
+                            "correlation_status": (
+                                correlation.get("status") if correlation is not None else "not_requested"
+                            ),
+                        }
+                    )
+
+                else:
+                    with ShopifyAppLogsAdapter(runner=shopify_cli_runner) as adapter:
+                        external_records = adapter.list_webhook_deliveries(
+                            since=shopify_since,
+                            until=shopify_until,
+                            limit=query.limit,
+                            status=shopify_status,
+                            store=shopify_store,
+                            client_id=shopify_client_id,
+                            cwd=str(root),
+                        )
+                    matched_records = [
+                        record
+                        for record in external_records
+                        if record.get("event_id") == query.event_id
+                        and (request_id is None or record.get("request_id") == request_id)
+                        and (
+                            provider_delivery_id is None
+                            or record.get("delivery_id") == provider_delivery_id
+                        )
+                    ]
+                    if requested_run is not None and scenario is not None:
+                        matched_records = [
+                            {
+                                **record,
+                                "correlation": _correlate_shopify_delivery(
+                                    record,
+                                    requested_run,
+                                    scenario,
+                                ),
+                            }
+                            for record in matched_records
+                        ]
+                    shopify_complete = len(external_records) < query.limit
+                    provider_evidence = {
+                        "provider": "shopify",
+                        "source": "shopify_cli_app_logs",
+                        "status": "observed" if matched_records else "no_match",
+                        "complete": shopify_complete,
+                        "count": len(matched_records),
+                        "searched_count": len(external_records),
+                        "records": matched_records,
+                        "query": {
+                            "since": shopify_since,
+                            "until": shopify_until,
+                            "status": shopify_status,
+                            "store": shopify_store,
+                            "client_id": shopify_client_id,
+                            "event_id": query.event_id,
+                            "request_id": request_id,
+                            "provider_delivery_id": provider_delivery_id,
+                        },
+                        "limitations": [
+                            "Shopify CLI logs are provider-side webhook delivery records; the bounded CLI query may omit older attempts.",
+                            "A result count equal to the requested limit is treated as incomplete because additional records may exist.",
+                            "Provider status codes describe the HTTP boundary and do not establish a receiver-side root cause.",
+                        ],
+                    }
+                    for record in matched_records:
+                        correlation = record.get("correlation")
+                        provider_timeline.append(
+                            {
+                                "timestamp": record.get("timestamp"),
+                                "timestamp_basis": "shopify_delivery_timestamp",
+                                "kind": "provider_delivery_attempt",
+                                "source": "shopify_cli_app_logs",
+                                "provider": "shopify",
+                                "provider_delivery_id": record.get("delivery_id"),
+                                "event_id": record.get("event_id"),
+                                "event_type": record.get("topic"),
+                                "request_id": record.get("request_id"),
+                                "status": record.get("status"),
+                                "status_code": record.get("status_code"),
+                                "duration_ms": record.get("duration_ms"),
+                                "attempt": record.get("attempt"),
+                                "correlation_status": (
+                                    correlation.get("status")
+                                    if isinstance(correlation, dict)
+                                    else "not_requested"
+                                ),
+                            }
+                        )
+            except ProviderSourceError as exc:
+                provider_evidence = {
+                    "provider": provider_source,
+                    "status": "error",
+                    "complete": False,
+                    "count": 0,
+                    "error": str(exc),
+                    "records": [],
+                }
+
         receiver_timeline = [
             {
                 "timestamp": record.get("timestamp"),
@@ -2425,7 +2695,7 @@ def create_server(
             }
             for source, record in source_records
         ]
-        timeline = receiver_timeline + timeline
+        timeline = receiver_timeline + timeline + provider_timeline
 
         def _timeline_sort_key(item: dict[str, Any]) -> tuple[int, str, str]:
             raw_timestamp = item.get("timestamp")
@@ -2468,8 +2738,14 @@ def create_server(
             "timeline": timeline,
             "timeline_truncated": timeline_truncated,
             "idempotency_state_checks": state_checks,
+            "provider_evidence": provider_evidence,
             "proof_boundaries": {
                 "receiver_root_cause": evidence_report["root_cause"],
+                "provider_evidence": (
+                    "Provider records are shown as separate observations. GitHub and Shopify records represent "
+                    "provider delivery attempts; Stripe Events represent canonical event creation only and never "
+                    "stand in for endpoint delivery-attempt history."
+                ),
                 "local_run_link": (
                     "confirmed_only_with_run_id_and_matching_scenario_fingerprint"
                     if run_id is not None
