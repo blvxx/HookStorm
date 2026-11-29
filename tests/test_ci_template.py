@@ -54,6 +54,7 @@ def test_external_workflow_template_has_safe_triggers_and_permissions() -> None:
     assert len(HOOKSTORM_INSTALL_REF) == 40
     assert all(character in "0123456789abcdef" for character in HOOKSTORM_INSTALL_REF)
     assert f"git+https://github.com/blvxx/HookStorm.git@{HOOKSTORM_INSTALL_REF}" in workflow_text
+    assert workflow_text.count(f"git+https://github.com/blvxx/HookStorm.git@{HOOKSTORM_INSTALL_REF}") == 2
     assert "7ab9ffb6ab510b4067916a83068bf60f8c010a70" not in workflow_text
 
     all_jobs = workflow["jobs"].values()
