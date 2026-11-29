@@ -138,7 +138,7 @@ def test_unified_report_preserves_conflicts_without_inventing_a_cause():
 
     assert report["status"] == "conflicted"
     assert report["root_cause"]["cause"] is None
-    assert any(item["status"] == "conflicted" for item in report["findings"]) is False
+    assert any(item["status"] == "conflicted" for item in report["findings"])
     assert report["root_cause"]["conflicts"][0]["id"] == "receiver_sources_disagree"
 
 
