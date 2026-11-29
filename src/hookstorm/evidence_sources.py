@@ -1278,3 +1278,439 @@ class DatadogEvidenceSource:
                 "pagination_metadata_complete": metadata_complete,
             },
         )
+
+
+_MAX_TEMPO_RESPONSE_BYTES = 2 * 1024 * 1024
+_MAX_TEMPO_SPANS = 10_000
+_TRACE_ID_HEX_RE = re.compile(r"^[0-9a-fA-F]{32}$")
+_SPAN_ID_HEX_RE = re.compile(r"^[0-9a-fA-F]{16}$")
+
+
+def _tempo_decode_id(value: Any, expected_bytes: int) -> str | None:
+    """Decode an OTel bytes field represented as hex or OTLP-JSON base64."""
+    if not isinstance(value, str) or not value or len(value) > 128:
+        return None
+    if expected_bytes == 16 and _TRACE_ID_HEX_RE.fullmatch(value):
+        decoded = bytes.fromhex(value)
+    elif expected_bytes == 8 and _SPAN_ID_HEX_RE.fullmatch(value):
+        decoded = bytes.fromhex(value)
+    else:
+        try:
+            decoded = base64.b64decode(value, validate=True)
+        except (ValueError, base64.binascii.Error):
+            return None
+    if len(decoded) != expected_bytes or not any(decoded):
+        return None
+    return decoded.hex()
+
+
+def _tempo_status_code(span: dict[str, Any]) -> tuple[int, str] | None:
+    status = span.get("status")
+    if status is None:
+        return 0, "STATUS_CODE_UNSET"
+    if not isinstance(status, dict):
+        return None
+    code = status.get("code", 0)
+    mapping = {
+        0: "STATUS_CODE_UNSET",
+        1: "STATUS_CODE_OK",
+        2: "STATUS_CODE_ERROR",
+        "STATUS_CODE_UNSET": "STATUS_CODE_UNSET",
+        "STATUS_CODE_OK": "STATUS_CODE_OK",
+        "STATUS_CODE_ERROR": "STATUS_CODE_ERROR",
+        "UNSET": "STATUS_CODE_UNSET",
+        "OK": "STATUS_CODE_OK",
+        "ERROR": "STATUS_CODE_ERROR",
+    }
+    if isinstance(code, bool) or code not in mapping:
+        return None
+    mapped = mapping[code]
+    return {
+        "STATUS_CODE_UNSET": 0,
+        "STATUS_CODE_OK": 1,
+        "STATUS_CODE_ERROR": 2,
+    }[mapped], mapped
+
+
+def _iter_tempo_trace_spans(
+    document: Any,
+) -> tuple[
+    list[tuple[dict[str, Any], dict[str, str], str | None]],
+    int,
+    bool,
+]:
+    """Flatten Tempo's OTLP-JSON trace wrappers and its documented batches response."""
+    if not isinstance(document, dict):
+        return [], 1, False
+    trace = document.get("trace", document)
+    if isinstance(trace, dict):
+        resource_spans = _mapping_value(trace, "resourceSpans", "resource_spans")
+        if isinstance(resource_spans, list):
+            flattened: list[tuple[dict[str, Any], dict[str, str], str | None]] = []
+            malformed = 0
+            for resource_span in resource_spans:
+                if not isinstance(resource_span, dict):
+                    malformed += 1
+                    continue
+                resource = resource_span.get("resource")
+                resource_attributes, resource_bad = _otlp_string_attributes(
+                    resource.get("attributes", [])
+                    if isinstance(resource, dict)
+                    else []
+                )
+                malformed += int(resource_bad)
+                scopes = _mapping_value(resource_span, "scopeSpans", "scope_spans")
+                if scopes is None:
+                    scopes = _mapping_value(
+                        resource_span,
+                        "instrumentationLibrarySpans",
+                        "instrumentation_library_spans",
+                    )
+                if not isinstance(scopes, list):
+                    malformed += 1
+                    continue
+                for scope in scopes:
+                    if not isinstance(scope, dict):
+                        malformed += 1
+                        continue
+                    scope_info = scope.get("scope", scope.get("instrumentationLibrary"))
+                    scope_name = (
+                        _safe_text(scope_info.get("name"), 100)
+                        if isinstance(scope_info, dict)
+                        else None
+                    )
+                    spans = scope.get("spans")
+                    if not isinstance(spans, list):
+                        malformed += 1
+                        continue
+                    for span in spans:
+                        if not isinstance(span, dict):
+                            malformed += 1
+                            continue
+                        if len(flattened) >= _MAX_TEMPO_SPANS:
+                            return flattened, malformed, True
+                        flattened.append((span, resource_attributes, scope_name))
+            return flattened, malformed, False
+
+    # Older Tempo trace-by-ID JSON has a top-level "batches" wrapper:
+    # [{resource, instrumentationLibrary, spans}, ...].
+    batches = document.get("batches")
+    if isinstance(batches, list):
+        flattened = []
+        malformed = 0
+        for batch in batches:
+            if not isinstance(batch, dict):
+                malformed += 1
+                continue
+            resource = batch.get("resource")
+            resource_attributes, resource_bad = _otlp_string_attributes(
+                resource.get("attributes", [])
+                if isinstance(resource, dict)
+                else []
+            )
+            malformed += int(resource_bad)
+            scope_info = batch.get("instrumentationLibrary", batch.get("scope"))
+            scope_name = (
+                _safe_text(scope_info.get("name"), 100)
+                if isinstance(scope_info, dict)
+                else None
+            )
+            spans = batch.get("spans")
+            if not isinstance(spans, list):
+                malformed += 1
+                continue
+            for span in spans:
+                if not isinstance(span, dict):
+                    malformed += 1
+                    continue
+                if len(flattened) >= _MAX_TEMPO_SPANS:
+                    return flattened, malformed, True
+                flattened.append((span, resource_attributes, scope_name))
+        return flattened, malformed, False
+    return [], 1, False
+
+
+def _normalize_tempo_span(
+    span: dict[str, Any],
+    *,
+    resource_attributes: dict[str, str],
+    scope_name: str | None,
+    requested_trace_id: str,
+) -> tuple[dict[str, Any] | None, bool]:
+    """Normalize a trace span only from explicit HookStorm identity and outcome attributes."""
+    attributes, malformed_attributes = _otlp_string_attributes(span.get("attributes", []))
+    event_id = attributes.get("hookstorm.event_id")
+    if event_id is None:
+        return None, malformed_attributes
+    if malformed_attributes:
+        return None, True
+
+    trace_id = _tempo_decode_id(span.get("traceId", span.get("trace_id")), 16)
+    span_id = _tempo_decode_id(span.get("spanId", span.get("span_id")), 8)
+    if trace_id is None or span_id is None or trace_id != requested_trace_id:
+        return None, True
+    timestamp = _otlp_timestamp(
+        span.get("startTimeUnixNano", span.get("start_time_unix_nano"))
+    )
+    status = _tempo_status_code(span)
+    outcome = attributes.get("hookstorm.outcome")
+    span_name = _safe_text(span.get("name"), 256)
+    if timestamp is None or status is None or outcome is None or span_name is None:
+        return None, True
+
+    status_code, status_name = status
+    severity = "error" if status_code == 2 else "info"
+    request_id = attributes.get("hookstorm.request_id") or attributes.get("http.request.id")
+    component = (
+        attributes.get("hookstorm.component")
+        or resource_attributes.get("service.name")
+        or scope_name
+    )
+    normalized = {
+        "schema_version": 1,
+        "timestamp": timestamp,
+        "provider": attributes.get("hookstorm.provider"),
+        "provider_delivery_id": attributes.get("hookstorm.provider_delivery_id"),
+        "event_id": event_id,
+        "event_type": attributes.get("hookstorm.event_type"),
+        "event_name": span_name,
+        "request_id": request_id,
+        "trace_id": trace_id,
+        "span_id": span_id,
+        "component": component,
+        "severity": severity,
+        "severity_text": status_name,
+        "severity_number": None,
+        "outcome": outcome,
+        "error_code": attributes.get("hookstorm.error_code"),
+    }
+    from hookstorm.receiver_evidence import _parse_record
+
+    parsed = _parse_record(normalized)
+    return parsed, parsed is None
+
+
+def _validate_tempo_base_url(value: Any) -> str:
+    if (
+        not isinstance(value, str)
+        or not value
+        or len(value) > 2048
+        or any(ord(char) < 32 for char in value)
+    ):
+        raise ReceiverEvidenceError("HOOKSTORM_TEMPO_URL must be a valid HTTP(S) base URL")
+    try:
+        parsed = urlsplit(value)
+        hostname = parsed.hostname
+        port = parsed.port
+    except ValueError as exc:
+        raise ReceiverEvidenceError("HOOKSTORM_TEMPO_URL is invalid") from exc
+    if (
+        parsed.scheme.lower() not in {"http", "https"}
+        or not hostname
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise ReceiverEvidenceError(
+            "HOOKSTORM_TEMPO_URL must not contain credentials, query parameters, or fragments"
+        )
+    if parsed.scheme.lower() != "https":
+        loopback = hostname.lower() == "localhost"
+        try:
+            loopback = loopback or ipaddress.ip_address(hostname).is_loopback
+        except ValueError:
+            pass
+        if not loopback:
+            raise ReceiverEvidenceError("Remote Tempo endpoints must use HTTPS")
+    if port is not None and not 1 <= port <= 65535:
+        raise ReceiverEvidenceError("HOOKSTORM_TEMPO_URL port is invalid")
+    return value.rstrip("/")
+
+
+class TempoTraceEvidenceSource:
+    """Read one exact trace by ID from Grafana Tempo's read-only Query V2 API."""
+
+    def __init__(
+        self,
+        *,
+        base_url: str | None = None,
+        username: str | None = None,
+        api_token: str | None = None,
+        bearer_token: str | None = None,
+        tenant_id: str | None = None,
+        client: httpx.Client | None = None,
+    ) -> None:
+        configured_url = (
+            base_url if base_url is not None else os.getenv("HOOKSTORM_TEMPO_URL")
+        )
+        if not configured_url:
+            raise ReceiverEvidenceError("Tempo is not configured; set HOOKSTORM_TEMPO_URL")
+        self._base_url = _validate_tempo_base_url(configured_url)
+        self._username = (
+            username if username is not None else os.getenv("HOOKSTORM_TEMPO_USERNAME")
+        )
+        self._api_token = (
+            api_token if api_token is not None else os.getenv("HOOKSTORM_TEMPO_API_TOKEN")
+        )
+        self._bearer_token = (
+            bearer_token if bearer_token is not None else os.getenv("HOOKSTORM_TEMPO_BEARER_TOKEN")
+        )
+        self._tenant_id = (
+            tenant_id if tenant_id is not None else os.getenv("HOOKSTORM_TEMPO_TENANT")
+        )
+        if (self._username is None) != (self._api_token is None):
+            raise ReceiverEvidenceError(
+                "Configure both HOOKSTORM_TEMPO_USERNAME and HOOKSTORM_TEMPO_API_TOKEN for Basic authentication"
+            )
+        if self._bearer_token is not None and (
+            self._username is not None or self._api_token is not None
+        ):
+            raise ReceiverEvidenceError(
+                "Configure Tempo Basic authentication or bearer authentication, not both"
+            )
+        for name, value in (
+            ("HOOKSTORM_TEMPO_USERNAME", self._username),
+            ("HOOKSTORM_TEMPO_API_TOKEN", self._api_token),
+            ("HOOKSTORM_TEMPO_BEARER_TOKEN", self._bearer_token),
+        ):
+            if value is not None and (
+                not isinstance(value, str)
+                or not value
+                or len(value) > 8192
+                or any(char.isspace() or ord(char) < 32 for char in value)
+            ):
+                raise ReceiverEvidenceError(f"{name} contains invalid characters")
+        if self._tenant_id is not None and (
+            not isinstance(self._tenant_id, str)
+            or not re.fullmatch(r"[A-Za-z0-9._-]{1,150}", self._tenant_id)
+        ):
+            raise ReceiverEvidenceError("HOOKSTORM_TEMPO_TENANT contains invalid characters")
+
+        self._owns_client = client is None
+        self._client = client or httpx.Client(
+            timeout=httpx.Timeout(10.0, connect=4.0),
+            follow_redirects=False,
+            trust_env=False,
+        )
+
+    def __enter__(self) -> TempoTraceEvidenceSource:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.close()
+
+    def close(self) -> None:
+        if self._owns_client:
+            self._client.close()
+
+    def search(self, trace_id: str, query: EvidenceQuery) -> EvidenceBatch:
+        query = validate_evidence_query(query)
+        if (
+            not isinstance(trace_id, str)
+            or not _TRACE_ID_HEX_RE.fullmatch(trace_id)
+            or set(trace_id) == {"0"}
+        ):
+            raise ReceiverEvidenceError("trace_id must be a non-zero 32-character hexadecimal ID")
+        trace_id = trace_id.lower()
+        headers = {"Accept": "application/json", "User-Agent": "HookStorm-MCP"}
+        if self._tenant_id is not None:
+            headers["X-Scope-OrgID"] = self._tenant_id
+        if self._bearer_token is not None:
+            headers["Authorization"] = f"Bearer {self._bearer_token}"
+        auth = (
+            (self._username, self._api_token)
+            if self._username is not None and self._api_token is not None
+            else None
+        )
+        endpoint = f"{self._base_url}/api/v2/traces/{trace_id}"
+        try:
+            with self._client.stream(
+                "GET",
+                endpoint,
+                headers=headers,
+                auth=auth,
+                follow_redirects=False,
+            ) as response:
+                body = bytearray()
+                for chunk in response.iter_bytes():
+                    if len(body) + len(chunk) > _MAX_TEMPO_RESPONSE_BYTES:
+                        raise ReceiverEvidenceError(
+                            "Tempo trace response exceeds the 2 MiB inspection limit"
+                        )
+                    body.extend(chunk)
+                status_code = response.status_code
+        except ReceiverEvidenceError:
+            raise
+        except httpx.TimeoutException as exc:
+            raise ReceiverEvidenceError("Tempo trace query timed out") from exc
+        except httpx.HTTPError as exc:
+            raise ReceiverEvidenceError("Tempo trace query failed before a response was received") from exc
+
+        if status_code == 404:
+            return EvidenceBatch(
+                source="tempo_trace_by_id_api",
+                records=(),
+                complete=True,
+                metadata={"trace_id": trace_id, "span_count": 0, "matching_record_count": 0},
+            )
+        if not 200 <= status_code < 300:
+            if status_code in {401, 403}:
+                raise ReceiverEvidenceError(
+                    f"Tempo denied the trace query (HTTP {status_code}); verify credentials and tenant configuration"
+                )
+            if status_code == 429:
+                raise ReceiverEvidenceError("Tempo rate-limited the trace query (HTTP 429)")
+            raise ReceiverEvidenceError(f"Tempo trace API returned HTTP {status_code}")
+
+        try:
+            payload = json.loads(body)
+        except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
+            raise ReceiverEvidenceError("Tempo returned invalid JSON") from exc
+        if not isinstance(payload, dict):
+            raise ReceiverEvidenceError("Tempo returned an unsupported trace response")
+        if payload.get("status") == "PARTIAL" or payload.get("partial") is True:
+            source_partial = True
+        else:
+            source_partial = False
+        warnings = payload.get("warnings", [])
+        if warnings:
+            source_partial = True
+        flattened, malformed, source_truncated = _iter_tempo_trace_spans(payload)
+        records: list[dict[str, Any]] = []
+        candidate_spans = 0
+        for span, resource_attributes, scope_name in flattened:
+            normalized, invalid = _normalize_tempo_span(
+                span,
+                resource_attributes=resource_attributes,
+                scope_name=scope_name,
+                requested_trace_id=trace_id,
+            )
+            if invalid:
+                malformed += 1
+                continue
+            if normalized is None:
+                continue
+            if normalized["event_id"] != query.event_id:
+                continue
+            candidate_spans += 1
+            if not _matches_record(normalized, query):
+                continue
+            records.append(normalized)
+
+        records.sort(key=lambda item: item["timestamp"])
+        truncated = source_truncated or len(records) > query.limit
+        return EvidenceBatch(
+            source="tempo_trace_by_id_api",
+            records=tuple(records[-query.limit :]),
+            complete=malformed == 0 and not truncated and not source_partial,
+            ignored_records=malformed,
+            truncated=truncated,
+            metadata={
+                "trace_id": trace_id,
+                "span_count": len(flattened),
+                "candidate_span_count": candidate_spans,
+                "matching_record_count": len(records),
+                "source_partial": source_partial,
+            },
+        )
