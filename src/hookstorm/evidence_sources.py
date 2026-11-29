@@ -595,7 +595,7 @@ def _otlp_severity(log_record: dict[str, Any]) -> tuple[str, str | None, int | N
     if number is not None and (
         isinstance(number, bool)
         or not isinstance(number, int)
-        or not 1 <= number <= 24
+        or not 0 <= number <= 24
     ):
         return None
     normalized_text = text.strip().upper() if isinstance(text, str) else None
@@ -685,11 +685,19 @@ def _normalize_otlp_log_record(
     trace_id = _mapping_value(log_record, "traceId", "trace_id")
     span_id = _mapping_value(log_record, "spanId", "span_id")
     if trace_id is not None:
-        if not isinstance(trace_id, str) or not _OTEL_TRACE_ID_RE.fullmatch(trace_id):
+        if (
+            not isinstance(trace_id, str)
+            or not _OTEL_TRACE_ID_RE.fullmatch(trace_id)
+            or set(trace_id) == {"0"}
+        ):
             return None, True
         trace_id = trace_id.lower()
     if span_id is not None:
-        if not isinstance(span_id, str) or not _OTEL_SPAN_ID_RE.fullmatch(span_id):
+        if (
+            not isinstance(span_id, str)
+            or not _OTEL_SPAN_ID_RE.fullmatch(span_id)
+            or set(span_id) == {"0"}
+        ):
             return None, True
         span_id = span_id.lower()
     severity, severity_text, severity_number = severity_result
@@ -711,8 +719,6 @@ def _normalize_otlp_log_record(
         "outcome": outcome,
         "error_code": attributes.get("hookstorm.error_code"),
     }
-    from hookstorm.receiver_evidence import _parse_record
-
     parsed = _parse_record(normalized)
     return parsed, parsed is None
 
@@ -761,11 +767,12 @@ def _iter_otlp_log_records(
                 malformed += 1
                 continue
             for record in log_records:
-                if not isinstance(record, dict):
-                    malformed += 1
-                    continue
                 if len(flattened) >= max_records:
                     return flattened, malformed, True
+                if not isinstance(record, dict):
+                    malformed += 1
+                    flattened.append(({}, resource_attributes, scope_name))
+                    continue
                 flattened.append((record, resource_attributes, scope_name))
     return flattened, malformed, False
 
