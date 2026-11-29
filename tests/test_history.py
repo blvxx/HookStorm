@@ -146,6 +146,38 @@ def test_history_persists_only_sanitized_idempotency_guard_evidence(tmp_path) ->
     assert "must not be persisted" not in serialized
 
 
+def test_history_requires_failed_idempotency_guard_to_mark_run_unsuccessful(tmp_path) -> None:
+    result = make_result("run_guarded2")
+    probe = {
+        "performed": True,
+        "method": "GET",
+        "status_code": 200,
+        "latency_ms": 1.0,
+        "expected_status": True,
+        "expected_json": False,
+        "passed": False,
+        "error": "assertion mismatch at $.processed",
+        "event_id": "evt_payment_001",
+        "event_type": "payment.succeeded",
+        "correlation_run_id": "run_source_2",
+    }
+    result["summary"]["success"] = False
+    result["idempotency_guard"] = {
+        "schema_version": 1,
+        "event_id": "evt_payment_001",
+        "event_type": "payment.succeeded",
+        "source_run_id": "run_source_2",
+        "verified": False,
+        "pre_replay_probe": {**probe, "expected_json": True, "passed": True, "error": None},
+        "post_replay_probe": probe,
+    }
+    database = tmp_path / "guard-failed.sqlite3"
+    save_run(result, database)
+    loaded = get_run("run_guarded2", database)
+    assert loaded["summary"]["success"] is False
+    assert loaded["idempotency_guard"]["verified"] is False
+
+
 def test_history_rejects_idempotency_guard_probe_for_another_event(tmp_path) -> None:
     result = make_result("run_guarded1")
     probe = {
