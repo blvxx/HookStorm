@@ -42,7 +42,7 @@ jobs:
       - name: Install HookStorm
         run: >-
           python -m pip install
-          "git+https://github.com/blvxx/HookStorm.git@356364c4978a6f06b1c1a1b6b206c156e6576248"
+          "git+https://github.com/blvxx/HookStorm.git@90454183f795194c190b4d52bab578fd75e52427"
 
       - name: Validate scenario without staging access
         run: hookstorm validate "scenarios/webhook.yaml"
@@ -76,7 +76,7 @@ jobs:
       - name: Install HookStorm
         run: >-
           python -m pip install
-          "git+https://github.com/blvxx/HookStorm.git@356364c4978a6f06b1c1a1b6b206c156e6576248"
+          "git+https://github.com/blvxx/HookStorm.git@90454183f795194c190b4d52bab578fd75e52427"
 
       - name: Preflight staging endpoint
         shell: bash
