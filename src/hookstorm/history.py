@@ -1293,3 +1293,58 @@ def get_replay_attempt(
         raise HistoryError(f"Cannot read guarded replay attempt: {exc}") from exc
     finally:
         connection.close()
+
+
+def find_linked_replay_runs(
+    source_run_id: str,
+    event_id: str,
+    path: str | Path | None = None,
+    *,
+    limit: int = 10_000,
+) -> dict[str, Any]:
+    """Find legacy replay runs before reservation support was introduced.
+
+    The scan is bounded. If the bound is reached, callers must fail closed because
+    an older matching replay may exist beyond the inspected history window.
+    """
+    _validate_replay_identity(source_run_id, event_id)
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 50_000:
+        raise HistoryError("Replay history scan limit must be between 1 and 50000")
+
+    connection = _connect(path)
+    try:
+        _initialize(connection)
+        rows = connection.execute(
+            """
+            SELECT run_id, result_json
+            FROM runs
+            WHERE run_id != ?
+            ORDER BY rowid DESC
+            LIMIT ?
+            """,
+            (source_run_id, limit + 1),
+        ).fetchall()
+        complete = len(rows) <= limit
+        matches: list[str] = []
+        for row in rows[:limit]:
+            stored_json = row["result_json"]
+            ensure_json_nesting_depth(stored_json, label="Stored run JSON")
+            result = json.loads(stored_json)
+            _validate_run_result(result, "Stored run")
+            _validate_stored_row_metadata(row, result)
+            if result.get("correlation_run_id") != source_run_id:
+                continue
+            if any(
+                isinstance(item, dict) and item.get("event_id") == event_id
+                for item in result.get("deliveries", [])
+            ):
+                matches.append(str(row["run_id"]))
+        return {
+            "matching_run_ids": matches,
+            "complete": complete,
+            "inspected_runs": min(len(rows), limit),
+        }
+    except (JSONNestingError, RecursionError, sqlite3.Error, json.JSONDecodeError) as exc:
+        raise HistoryError(f"Cannot inspect linked replay history: {exc}") from exc
+    finally:
+        connection.close()
