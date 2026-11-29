@@ -55,13 +55,13 @@ def test_initialize_project_creates_valid_scenario_and_workflow(tmp_path) -> Non
         "${{ vars.HOOKSTORM_ALLOW_INSECURE_HTTP || '0' }}"
     )
     workflow_text = workflow_path.read_text(encoding="utf-8")
-    steps = workflow["jobs"]["webhook-regression"]["steps"]
-    for step in steps:
-        action = step.get("uses")
-        if action is not None and not action.startswith("./"):
-            reference = action.rsplit("@", 1)[-1].split()[0]
-            assert len(reference) == 40
-            assert all(character in "0123456789abcdef" for character in reference)
+    for candidate in workflow["jobs"].values():
+        for step in candidate["steps"]:
+            action = step.get("uses")
+            if action is not None and not action.startswith("./"):
+                reference = action.rsplit("@", 1)[-1].split()[0]
+                assert len(reference) == 40
+                assert all(character in "0123456789abcdef" for character in reference)
     preflight = next(step for step in steps if step.get("name") == "Preflight staging endpoint")
     assert "hookstorm doctor" in preflight["run"]
     assert "--connect" in preflight["run"]
@@ -75,6 +75,23 @@ def test_initialize_project_creates_valid_scenario_and_workflow(tmp_path) -> Non
     assert "7ab9ffb6ab510b4067916a83068bf60f8c010a70" not in workflow_text
     assert "8755dc158c732a420e09b83d8bae0e29a10e9206" not in workflow_text
     assert "https://example" not in workflow_text
+
+
+def test_pull_request_validation_uses_custom_scenario_path(tmp_path) -> None:
+    initialize_project(root=tmp_path, scenario_path="hooks/payment-event.yaml")
+    workflow = yaml.load(
+        (tmp_path / ".github/workflows/webhook-regression.yml").read_text(encoding="utf-8"),
+        Loader=yaml.BaseLoader,
+    )
+
+    validation = workflow["jobs"]["validate-scenario"]
+    step = next(
+        item for item in validation["steps"]
+        if item.get("name") == "Validate scenario without staging access"
+    )
+    assert step["run"] == 'hookstorm validate "hooks/payment-event.yaml"'
+    assert "environment" not in validation
+    assert "secrets." not in str(validation)
 
 
 def test_initialize_project_supports_standard_webhooks(tmp_path) -> None:
