@@ -111,6 +111,17 @@ The tool returns:
 - Replay runs linked through the source run's `correlation_run_id`, when they remain inside the configured history lookback.
 - A timeline combining receiver-log timestamps with local run start times, plus a separate `idempotency_state_checks` section for ordered pre/post probes.
 
+### Evidence consistency and root-cause explanation
+
+The unified report also includes two deterministic analysis sections:
+
+- `evidence_consistency` compares each receiver source independently, provider identity/correlation checks, local reproduction observations, and saved business-state probes. It reports `consistent`, `conflicting`, `incomplete`, or `insufficient_evidence`.
+- `root_cause_explanation` provides a bounded narrative with a status of `confirmed`, `conflicted`, `incomplete`, or `unconfirmed`, the cause (when confirmed), supporting facts, limitations, and recommended next steps.
+
+A receiver-source disagreement on confirmed allowlisted failure codes blocks a single root-cause conclusion. A provider/local identity or fingerprint mismatch is reported as a linkage conflict, but does not erase an independently confirmed receiver-side cause. Different provider and local HTTP status codes are shown as divergent observations, not automatically as a contradiction, because they may describe separate attempts or environments. A failed idempotency probe is an observed business-state mismatch, not proof of which component caused it.
+
+The explanation is rule-based and deterministic; it does not parse free-form log messages, payloads, stack traces, or arbitrary provider response text. Provider responses and Stripe Event creation are not promoted into receiver root-cause claims.
+
 The tool reads only the receiver sources listed in `sources` and local HookStorm history by default. Use `sources=["auto"]` to select configured sources and inspect the returned `source_selection` report. It does not silently contact provider APIs. To add one explicit provider source, set `provider_source` to `github`, `stripe`, or `shopify`:
 
 | Provider source | Required / relevant arguments | Timeline meaning |
