@@ -1824,7 +1824,6 @@ def test_unified_investigation_filters_shopify_attempts_by_exact_identity(
         assert secret not in serialized
 
 
-
 def test_unified_investigation_does_not_expose_saved_verification_error_text(
     tmp_path: Path,
 ) -> None:
