@@ -232,12 +232,12 @@ def _build_evidence_report(
         code = None
         stage = None
         explanation = None
-        if not matches:
-            status = "unmatched"
-            reason = "No structured receiver log record matched the exact event and supplied filters."
-        elif ignored_records or truncated or not complete:
+        if ignored_records or truncated or not complete:
             status = "incomplete"
             reason = "Some records were skipped or the source query was incomplete/truncated; a root cause cannot be confirmed safely."
+        elif not matches:
+            status = "unmatched"
+            reason = "No structured receiver log record matched the exact event and supplied filters."
         elif len(codes) > 1:
             status = "conflicting"
             reason = "Matching receiver records report different failure codes."
