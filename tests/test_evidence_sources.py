@@ -644,7 +644,6 @@ def test_otlp_export_record_count_cap_marks_evidence_incomplete(tmp_path) -> Non
         "attributes": [
             {"key": "hookstorm.event_id", "value": {"stringValue": "evt_otel_1"}},
             {"key": "hookstorm.provider", "value": {"stringValue": "stripe"}},
-            {"key": "hookstorm.provider_delivery_id", "value": {"stringValue": "evt_otel_1"}},
             {"key": "hookstorm.outcome", "value": {"stringValue": "rejected"}},
             {"key": "hookstorm.error_code", "value": {"stringValue": "signature_invalid"}},
         ],
@@ -666,7 +665,6 @@ def test_otlp_export_record_count_cap_marks_evidence_incomplete(tmp_path) -> Non
         EvidenceQuery(
             event_id="evt_otel_1",
             provider="stripe",
-            provider_delivery_id="evt_otel_1",
             limit=25,
         )
     )
