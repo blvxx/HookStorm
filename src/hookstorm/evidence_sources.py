@@ -974,7 +974,9 @@ def _normalize_datadog_log(log: Any) -> tuple[dict[str, Any] | None, bool]:
         return None, True
     event_id = _datadog_attribute(attributes, "hookstorm.event_id")
     if event_id is None:
-        return None, False
+        # The API query is already scoped to this exact field; absence means
+        # the returned record cannot be safely reconciled with the requested event.
+        return None, True
     if not isinstance(event_id, str) or not _DATADOG_ID_RE.fullmatch(event_id):
         return None, True
 
@@ -1227,8 +1229,10 @@ class DatadogEvidenceSource:
                 continue
             if normalized is None:
                 continue
-            if _matches_record(normalized, query):
-                records.append(normalized)
+            if not _matches_record(normalized, query):
+                ignored_records += 1
+                continue
+            records.append(normalized)
         records.sort(key=lambda item: item["timestamp"])
         truncated = (
             next_cursor is not None
