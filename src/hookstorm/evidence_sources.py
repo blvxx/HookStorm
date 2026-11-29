@@ -1229,7 +1229,11 @@ class DatadogEvidenceSource:
             if _matches_record(normalized, query):
                 records.append(normalized)
         records.sort(key=lambda item: item["timestamp"])
-        truncated = next_cursor is not None or len(data) >= query.limit
+        truncated = (
+            next_cursor is not None
+            or len(data) >= query.limit
+            or query.cursor is not None
+        )
         return EvidenceBatch(
             source="datadog_logs_search_api",
             records=tuple(records[-query.limit :]),
