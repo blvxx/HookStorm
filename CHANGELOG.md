@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### MCP investigation
+
+- Add a versioned Unified Investigation Report that summarizes evidence status, confirmed cause, findings, timeline completeness, replay state, manual next steps, and proof boundaries without executing actions or exposing payloads.
+
+
 ### MCP provider integrations
 
 - Add `hookstorm_investigate_delivery` to combine selected JSONL, OTLP, Loki, and Datadog receiver evidence with bounded local run/replay history into one exact-event timeline.
