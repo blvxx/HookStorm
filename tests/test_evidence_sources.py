@@ -270,6 +270,15 @@ def test_loki_source_rejects_oversized_time_windows_and_redirects() -> None:
     redirect_client.close()
 
 
+def test_rfc3339_query_timestamp_parser_preserves_nine_fractional_digits() -> None:
+    start = parse_rfc3339_timestamp_ns("2026-11-29T12:00:00.123456789+02:00", "start")
+    assert start == parse_rfc3339_timestamp_ns("2026-11-29T10:00:00.123456789Z", "start")
+    assert start + 1 == parse_rfc3339_timestamp_ns(
+        "2026-11-29T10:00:00.123456790Z",
+        "end",
+    )
+
+
 def test_loki_time_parser_requires_explicit_timezone_and_valid_range() -> None:
     with pytest.raises(ReceiverEvidenceError, match="timezone"):
         parse_rfc3339_timestamp_ns("2026-11-29T10:00:00", "start")
