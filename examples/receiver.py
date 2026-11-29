@@ -11,10 +11,10 @@ import socket
 import sqlite3
 import threading
 import time
-from datetime import UTC, datetime
-from pathlib import Path
 from collections import defaultdict
+from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from urllib.parse import urlsplit
 
 SEEN: set[tuple[str, str]] = set()
