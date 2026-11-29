@@ -366,7 +366,7 @@ def build_evidence_consistency_report(
     ):
         status = "insufficient_evidence"
         limitations.append(
-            "No receiver delivery record, GitHub/Shopify delivery attempt, or matching local delivery supplied comparable delivery-level evidence. A Stripe Event-created marker alone is not delivery history."
+            "No receiver delivery record, GitHub/Shopify delivery attempt, or matching local delivery supplied comparable delivery-level evidence. A Stripe Event alone is not delivery history."
         )
     elif not observations:
         status = "insufficient_evidence"
@@ -416,12 +416,31 @@ def build_root_cause_explanation(
     ]
     consistency_observations = _list(consistency.get("observations"))
 
+    receiver_source_reports = _list(receiver.get("source_evidence"))
+    receiver_integrity = _dict(receiver.get("evidence_integrity"))
+    receiver_evidence_incomplete = bool(receiver_source_reports) and (
+        receiver_integrity.get("complete") is not True
+        or any(
+            _dict(item).get("status") != "queried"
+            or _dict(item).get("complete") is not True
+            for item in receiver_source_reports
+        )
+    )
+
     if receiver_conflicts:
         status = "conflicted"
         headline = "Receiver sources disagree; no single root cause can be asserted."
         explanation = (
             "Complete receiver sources report different allowlisted failure codes for this event. "
             "The records must be reconciled before selecting one cause."
+        )
+        cause = None
+    elif receiver_evidence_incomplete:
+        status = "incomplete"
+        headline = "Receiver evidence is incomplete; the root cause remains unconfirmed."
+        explanation = (
+            root.get("reason_unconfirmed")
+            or "One or more selected receiver sources are incomplete, so a receiver cause cannot be confirmed safely."
         )
         cause = None
     elif root.get("confirmed") is True:
