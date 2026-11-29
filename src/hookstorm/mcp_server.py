@@ -2116,6 +2116,7 @@ def create_server(
             not isinstance(sources, list)
             or not sources
             or len(sources) > 4
+            or any(not isinstance(item, str) for item in sources)
             or len(set(sources)) != len(sources)
             or any(item not in {"jsonl", "otel", "loki", "datadog"} for item in sources)
         ):
@@ -2255,13 +2256,16 @@ def create_server(
                 for item in stored.get("deliveries", [])
             )
         }
-        source_run_ids = {
-            key
-            for key, stored in matching_runs.items()
-            if stored.get("correlation_run_id") is None
-        }
+        source_run_ids = (
+            {
+                key
+                for key, stored in matching_runs.items()
+                if stored.get("correlation_run_id") is None
+            }
+            if requested_run is None
+            else {requested_run["run_id"]}
+        )
         if requested_run is not None:
-            source_run_ids.add(requested_run["run_id"])
             parent_id = requested_run.get("correlation_run_id")
             if parent_id:
                 source_run_ids.add(parent_id)
