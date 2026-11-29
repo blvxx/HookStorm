@@ -1,7 +1,5 @@
 """Deterministic consistency checks and evidence-bounded incident explanations."""
 
-import typing
-
 
 _CORRELATION_CONFLICT_FIELDS = {
     "provider_guid_matches_request_header": "GitHub delivery GUID and X-GitHub-Delivery header disagree.",
@@ -23,23 +21,23 @@ _STATUS_NAMES = {
 }
 
 
-def _dict(value: typing.Any) -> dict[str, typing.Any]:
+def _dict(value: object) -> dict[str, object]:
     return value if isinstance(value, dict) else {}
 
 
-def _list(value: typing.Any) -> list[typing.Any]:
+def _list(value: object) -> list[object]:
     return value if isinstance(value, list) else []
 
 
-def _safe_bool(value: typing.Any) -> bool | None:
+def _safe_bool(value: object) -> bool | None:
     return value if isinstance(value, bool) else None
 
 
 def _source_summaries(
-    receiver_evidence: dict[str, typing.Any],
-) -> tuple[list[dict[str, typing.Any]], set[str], bool]:
+    receiver_evidence: dict[str, object],
+) -> tuple[list[dict[str, object]], set[str], bool]:
     source_evidence = _list(receiver_evidence.get("source_evidence"))
-    summaries: list[dict[str, typing.Any]] = []
+    summaries: list[dict[str, object]] = []
     confirmed_codes: set[str] = set()
     incomplete = False
 
@@ -72,11 +70,11 @@ def _source_summaries(
 def build_evidence_consistency_report(
     *,
     event_id: str,
-    receiver_evidence: dict[str, typing.Any],
-    provider_evidence: dict[str, typing.Any] | None,
-    local_history: dict[str, typing.Any],
-    idempotency_state_checks: list[dict[str, typing.Any]],
-) -> dict[str, typing.Any]:
+    receiver_evidence: dict[str, object],
+    provider_evidence: dict[str, object] | None,
+    local_history: dict[str, object],
+    idempotency_state_checks: list[dict[str, object]],
+) -> dict[str, object]:
     """Compare only evidence with an explicit identity or proof relationship.
 
     HTTP responses from different attempts are observations, not contradictions.
@@ -87,9 +85,9 @@ def build_evidence_consistency_report(
     history = _dict(local_history)
     source_summaries, confirmed_codes, source_incomplete = _source_summaries(receiver)
 
-    contradictions: list[dict[str, typing.Any]] = []
-    divergences: list[dict[str, typing.Any]] = []
-    observations: list[dict[str, typing.Any]] = []
+    contradictions: list[dict[str, object]] = []
+    divergences: list[dict[str, object]] = []
+    observations: list[dict[str, object]] = []
     limitations: list[str] = []
 
     if len(confirmed_codes) > 1:
@@ -205,7 +203,7 @@ def build_evidence_consistency_report(
                     "Stripe Events API proves canonical Event creation only; it does not provide endpoint delivery-attempt history."
                 )
 
-        correlations: list[tuple[str, dict[str, typing.Any]]] = []
+        correlations: list[tuple[str, dict[str, object]]] = []
         direct = _dict(provider.get("correlation"))
         if direct:
             correlations.append(("provider_local_correlation", direct))
@@ -396,11 +394,11 @@ def build_evidence_consistency_report(
 def build_root_cause_explanation(
     *,
     event_id: str,
-    receiver_evidence: dict[str, typing.Any],
-    provider_evidence: dict[str, typing.Any] | None,
-    local_history: dict[str, typing.Any],
-    consistency_report: dict[str, typing.Any],
-) -> dict[str, typing.Any]:
+    receiver_evidence: dict[str, object],
+    provider_evidence: dict[str, object] | None,
+    local_history: dict[str, object],
+    consistency_report: dict[str, object],
+) -> dict[str, object]:
     """Produce a deterministic explanation without promoting correlations into causes."""
     receiver = _dict(receiver_evidence)
     root = _dict(receiver.get("root_cause"))
@@ -465,7 +463,7 @@ def build_root_cause_explanation(
         )
         cause = None
 
-    confirmed_facts: list[dict[str, typing.Any]] = []
+    confirmed_facts: list[dict[str, object]] = []
     if root.get("confirmed") is True and cause is not None:
         confirmed_facts.append(
             {
