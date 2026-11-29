@@ -3192,6 +3192,7 @@ def create_server(
             "expected_json",
             "passed",
             "error",
+            "state",
             "event_id",
             "event_type",
             "correlation_run_id",
@@ -3371,6 +3372,7 @@ def create_server(
         # Persist the replay result before performing the post-replay state probe.
         # If the process stops during verification, the run and reservation remain visible.
         preview_probe = _probe_summary(before)
+        result["summary"]["success"] = False
         result["idempotency_guard"] = {
             "schema_version": 1,
             "event_id": event_id,
@@ -3378,7 +3380,11 @@ def create_server(
             "source_run_id": run_id,
             "verified": False,
             "pre_replay_probe": preview_probe,
-            "post_replay_probe": {},
+            "post_replay_probe": {
+                "performed": False,
+                "passed": False,
+                "state": "pending",
+            },
         }
         try:
             reservation = update_replay_attempt(
@@ -3415,7 +3421,7 @@ def create_server(
             # The request has already run. A failed verification transport is not a reason to
             # issue another delivery; preserve an explicit unverified state.
             post_probe_error_type = type(exc).__name__
-            after = {"performed": False, "passed": False}
+            after = {"performed": False, "passed": False, "state": "unavailable"}
 
         verified = after.get("passed") is True
         result["summary"]["success"] = bool(result["summary"]["success"] and verified)
