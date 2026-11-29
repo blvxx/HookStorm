@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import importlib.util
 import json
 from pathlib import Path
 
@@ -218,3 +219,46 @@ def test_receiver_evidence_requires_provider_or_request_scope_to_confirm(
     )
     assert scoped["root_cause"]["confirmed"] is False
     assert scoped["status"] == "unmatched"
+
+
+def test_demo_receiver_emits_sanitized_jsonl_for_invalid_signature(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    receiver_path = Path(__file__).resolve().parents[1] / "examples" / "receiver.py"
+    spec = importlib.util.spec_from_file_location("hookstorm_demo_receiver", receiver_path)
+    assert spec is not None and spec.loader is not None
+    demo_receiver = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(demo_receiver)
+
+    evidence_path = tmp_path / "nested" / "receiver.jsonl"
+    monkeypatch.setenv("HOOKSTORM_DEMO_EVIDENCE_PATH", str(evidence_path))
+    demo_receiver._write_receiver_evidence(
+        provider="generic",
+        provider_delivery_id="evt_demo_signature_001",
+        event_id="evt_demo_signature_001",
+        event_type="invoice.paid",
+        error_code="signature_invalid",
+    )
+
+    record = json.loads(evidence_path.read_text(encoding="utf-8").strip())
+    assert record["schema_version"] == 1
+    assert record["provider"] == "generic"
+    assert record["provider_delivery_id"] == "evt_demo_signature_001"
+    assert record["event_id"] == "evt_demo_signature_001"
+    assert record["outcome"] == "rejected"
+    assert record["severity"] == "error"
+    assert record["error_code"] == "signature_invalid"
+    assert "payload" not in record
+    assert "headers" not in record
+    assert "secret" not in record
+
+    result = inspect_receiver_evidence(
+        evidence_path.name,
+        root=tmp_path / "nested",
+        event_id="evt_demo_signature_001",
+        provider="generic",
+        provider_delivery_id="evt_demo_signature_001",
+    )
+    assert result["status"] == "confirmed"
+    assert result["root_cause"]["code"] == "signature_invalid"

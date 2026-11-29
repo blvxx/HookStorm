@@ -2130,6 +2130,11 @@ def test_unified_investigation_exposes_evidence_consistency_and_root_cause_expla
     assert explanation["cause"]["code"] == "signature_invalid"
     assert explanation["cause"]["stage"] == "authentication"
     assert explanation["confirmed_facts"]
+    unified = result["investigation_report"]
+    assert unified["schema_version"] == 1
+    assert unified["status"] == "confirmed"
+    assert unified["root_cause"]["cause"]["code"] == "signature_invalid"
+    assert unified["replay"]["execution_started"] is False
     serialized = json.dumps(result)
     assert "private receiver message" not in serialized
 

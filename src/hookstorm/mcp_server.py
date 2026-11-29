@@ -37,6 +37,7 @@ from hookstorm.investigation_analysis import (
     build_evidence_consistency_report,
     build_replay_recommendation,
     build_root_cause_explanation,
+    build_unified_investigation_report,
 )
 from hookstorm.providers import (
     GitHubWebhookAdapter,
@@ -3107,6 +3108,45 @@ def create_server(
             idempotency_state_checks=state_checks,
         )
 
+        proof_boundaries = {
+            "receiver_root_cause": evidence_report["root_cause"],
+            "provider_evidence": (
+                "Provider records are shown as separate observations. GitHub and Shopify records represent "
+                "provider delivery attempts; Stripe Events represent canonical event creation only and never "
+                "stand in for endpoint delivery-attempt history."
+            ),
+            "local_run_link": (
+                "confirmed_only_with_run_id_and_matching_scenario_fingerprint"
+                if run_id is not None
+                else "observed_event_id_match_only"
+            ),
+            "provider_delivery_logs": (
+                "Provider-side GitHub/Shopify records are included only when provider_source is explicitly "
+                "selected. Stripe contributes a canonical Event-created marker, not an endpoint delivery attempt."
+            ),
+            "state_checks": (
+                "Pre/post idempotency probe results are shown only when the guarded replay "
+                "stored them in local history. Probe assertions and response bodies are never persisted."
+            ),
+        }
+        unified_report = build_unified_investigation_report(
+            event_id=query.event_id,
+            receiver_evidence=evidence_report,
+            provider_evidence=provider_evidence,
+            local_history=local_history_report,
+            consistency_report=consistency_report,
+            root_cause_explanation=root_cause_explanation,
+            replay_recommendation=replay_recommendation,
+            timeline=timeline,
+            timeline_truncated=timeline_truncated,
+            query_window={
+                "start": start,
+                "end": end,
+                "max_hours": 24,
+                "limit_per_source": query.limit,
+            },
+            proof_boundaries=proof_boundaries,
+        )
         return {
             "event_id": query.event_id,
             "query_window": {
@@ -3131,27 +3171,8 @@ def create_server(
             "evidence_consistency": consistency_report,
             "root_cause_explanation": root_cause_explanation,
             "replay_recommendation": replay_recommendation,
-            "proof_boundaries": {
-                "receiver_root_cause": evidence_report["root_cause"],
-                "provider_evidence": (
-                    "Provider records are shown as separate observations. GitHub and Shopify records represent "
-                    "provider delivery attempts; Stripe Events represent canonical event creation only and never "
-                    "stand in for endpoint delivery-attempt history."
-                ),
-                "local_run_link": (
-                    "confirmed_only_with_run_id_and_matching_scenario_fingerprint"
-                    if run_id is not None
-                    else "observed_event_id_match_only"
-                ),
-                "provider_delivery_logs": (
-                    "Provider-side GitHub/Shopify records are included only when provider_source is explicitly "
-                    "selected. Stripe contributes a canonical Event-created marker, not an endpoint delivery attempt."
-                ),
-                "state_checks": (
-                    "Pre/post idempotency probe results are shown only when the guarded replay "
-                    "stored them in local history. Probe assertions and response bodies are never persisted."
-                ),
-            },
+            "investigation_report": unified_report,
+            "proof_boundaries": proof_boundaries,
             "read_only": True,
         }
 
