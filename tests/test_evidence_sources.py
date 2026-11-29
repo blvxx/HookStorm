@@ -606,13 +606,15 @@ def test_otlp_json_source_uses_numeric_severity_with_custom_text_context(
     assert batch.records[0]["severity_text"] == "ERR"
 
 
-def test_otlp_json_source_rejects_non_string_severity_text(
+@pytest.mark.parametrize("severity_text", [17, "ERROR customer-id=secret"])
+def test_otlp_json_source_rejects_invalid_severity_text(
     tmp_path,
+    severity_text: object,
 ) -> None:
     from hookstorm.evidence_sources import OtlpJsonEvidenceSource
 
     record = _otel_log_record()
-    record["severityText"] = 17
+    record["severityText"] = severity_text
     path = tmp_path / "otel-export.json"
     path.write_text(json.dumps(_otel_export(record)), encoding="utf-8")
     batch = OtlpJsonEvidenceSource(path.name, root=tmp_path).search(
