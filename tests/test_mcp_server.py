@@ -2085,3 +2085,49 @@ def test_auto_provider_selection_requires_complete_github_delivery_identity() ->
     assert report["status"] == "selected"
     assert report["candidates"] == ["github"]
     assert "github-read-secret" not in json.dumps(report)
+
+
+
+def test_unified_investigation_exposes_evidence_consistency_and_root_cause_explanation(
+    tmp_path: Path,
+) -> None:
+    _investigation_receiver_evidence(
+        tmp_path,
+        event_id="evt_reasoning_1",
+        provider="github",
+        provider_delivery_id="delivery-42",
+        request_id="req-42",
+    )
+    server = create_server(
+        history_db=tmp_path / "history.sqlite3",
+        scenario_root=tmp_path,
+        evidence_root=tmp_path,
+        enable_replay=False,
+    )
+
+    result = _call_tool(
+        server,
+        "hookstorm_investigate_delivery",
+        {
+            "event_id": "evt_reasoning_1",
+            "start": "2026-11-28T10:00:00Z",
+            "end": "2026-11-28T11:00:00Z",
+            "sources": ["jsonl"],
+            "evidence_path": "receiver.jsonl",
+            "provider": "github",
+            "provider_delivery_id": "delivery-42",
+            "request_id": "req-42",
+        },
+    )
+
+    consistency = result["evidence_consistency"]
+    explanation = result["root_cause_explanation"]
+    assert consistency["status"] == "consistent"
+    assert consistency["receiver_sources"][0]["source"] == "jsonl"
+    assert consistency["receiver_sources"][0]["confirmed_receiver_code"] == "signature_invalid"
+    assert explanation["status"] == "confirmed"
+    assert explanation["cause"]["code"] == "signature_invalid"
+    assert explanation["cause"]["stage"] == "authentication"
+    assert explanation["confirmed_facts"]
+    serialized = json.dumps(result)
+    assert "private receiver message" not in serialized
