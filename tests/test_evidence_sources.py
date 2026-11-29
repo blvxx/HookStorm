@@ -681,3 +681,406 @@ def test_otlp_export_record_count_cap_marks_evidence_incomplete(tmp_path) -> Non
     assert batch.complete is False
     assert len(batch.records) == 25
     assert batch.metadata["candidate_record_count"] == 10_000
+
+
+def _datadog_log(
+    *,
+    event_id: str = "evt_datadog_1",
+    status: str = "error",
+    request_id_key: str = "http.request.id",
+) -> dict:
+    return {
+        "id": "log_123",
+        "type": "log",
+        "attributes": {
+            "timestamp": "2026-11-28T10:15:00.123456789Z",
+            "status": status,
+            "service": "orders-api",
+            "message": "private message and raw payload must not be returned",
+            "attributes": {
+                "hookstorm.event_id": event_id,
+                "hookstorm.provider": "stripe",
+                "hookstorm.provider_delivery_id": event_id,
+                "hookstorm.outcome": "rejected",
+                "hookstorm.error_code": "signature_invalid",
+                request_id_key: "req_datadog_1",
+                "trace_id": "0123456789abcdef0123456789abcdef",
+                "span_id": "0123456789abcdef",
+            },
+        },
+    }
+
+
+def test_datadog_source_builds_exact_read_only_search_and_sanitizes_results() -> None:
+    from hookstorm.evidence_sources import DatadogEvidenceSource
+
+    start = parse_rfc3339_timestamp_ns("2026-11-28T10:00:00.000000000Z", "start")
+    end = parse_rfc3339_timestamp_ns("2026-11-28T10:30:00.000000000Z", "end")
+    captured: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.append(request)
+        assert request.method == "POST"
+        assert request.url == "https://api.datadoghq.com/api/v2/logs/events/search"
+        assert request.headers["DD-API-KEY"] == "api-private"
+        assert request.headers["DD-APPLICATION-KEY"] == "app-private"
+        body = json.loads(request.content)
+        query = body["filter"]["query"]
+        assert '@hookstorm.event_id:"evt_datadog_1"' in query
+        assert '@hookstorm.provider:"stripe"' in query
+        assert '@hookstorm.provider_delivery_id:"evt_datadog_1"' in query
+        assert '(@hookstorm.request_id:"req_datadog_1" OR @http.request.id:"req_datadog_1")' in query
+        assert body["filter"]["from"] == "2026-11-28T10:00:00.000000000Z"
+        assert body["filter"]["to"] == "2026-11-28T10:30:00.000000000Z"
+        assert body["filter"]["indexes"] == ["webhooks"]
+        assert body["page"] == {"limit": 20}
+        assert body["sort"] == "timestamp"
+        return httpx.Response(
+            200,
+            json={
+                "data": [_datadog_log()],
+                "meta": {"status": "done", "page": {}},
+            },
+        )
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    with DatadogEvidenceSource(
+        site="datadoghq.com",
+        api_key="api-private",
+        app_key="app-private",
+        index="webhooks",
+        client=client,
+    ) as source:
+        batch = source.search(
+            EvidenceQuery(
+                event_id="evt_datadog_1",
+                provider="stripe",
+                provider_delivery_id="evt_datadog_1",
+                request_id="req_datadog_1",
+                start_ns=start,
+                end_ns=end,
+                limit=20,
+            )
+        )
+    client.close()
+
+    assert len(captured) == 1
+    assert batch.source == "datadog_logs_search_api"
+    assert batch.complete is True
+    assert len(batch.records) == 1
+    record = batch.records[0]
+    assert record["event_id"] == "evt_datadog_1"
+    assert record["timestamp"] == "2026-11-28T10:15:00.123456789Z"
+    assert record["component"] == "orders-api"
+    assert record["trace_id"] == "0123456789abcdef0123456789abcdef"
+    assert record["span_id"] == "0123456789abcdef"
+    serialized = json.dumps(batch.records)
+    assert "private message" not in serialized
+    assert "raw payload" not in serialized
+    assert "api-private" not in serialized
+
+
+def test_datadog_source_marks_cursor_warnings_and_timeout_as_incomplete() -> None:
+    from hookstorm.evidence_sources import DatadogEvidenceSource
+    from hookstorm.receiver_evidence import _build_evidence_report
+
+    start = parse_rfc3339_timestamp_ns("2026-11-28T10:00:00Z", "start")
+    end = parse_rfc3339_timestamp_ns("2026-11-28T10:30:00Z", "end")
+    responses = [
+        {
+            "data": [_datadog_log()],
+            "meta": {"status": "done", "page": {"after": "cursor-next"}},
+        },
+        {
+            "data": [_datadog_log()],
+            "meta": {"status": "done", "page": {}, "warnings": [{"code": "partial", "detail": "partial"}]},
+        },
+        {
+            "data": [_datadog_log()],
+            "meta": {"status": "timeout", "page": {}},
+        },
+    ]
+    for response in responses:
+        client = httpx.Client(
+            transport=httpx.MockTransport(
+                lambda request, payload=response: httpx.Response(200, json=payload)
+            )
+        )
+        with DatadogEvidenceSource(
+            api_key="api-private",
+            app_key="app-private",
+            client=client,
+        ) as source:
+            batch = source.search(
+                EvidenceQuery(
+                    event_id="evt_datadog_1",
+                    provider="stripe",
+                    start_ns=start,
+                    end_ns=end,
+                    limit=20,
+                )
+            )
+        client.close()
+        assert batch.complete is False
+        report = _build_evidence_report(
+            records=list(batch.records),
+            event_id="evt_datadog_1",
+            provider="stripe",
+            provider_delivery_id=None,
+            request_id=None,
+            source=batch.source,
+            matching_record_count=batch.metadata["matching_record_count"],
+            ignored_records=batch.ignored_records,
+            truncated=batch.truncated,
+            complete=batch.complete,
+            metadata=batch.metadata,
+        )
+        assert report["root_cause"]["confirmed"] is False
+        assert report["status"] == "incomplete"
+
+
+def test_datadog_source_requires_supported_site_credentials_and_safe_identifiers() -> None:
+    from hookstorm.evidence_sources import DatadogEvidenceSource
+    from hookstorm.receiver_evidence import ReceiverEvidenceError
+
+    with pytest.raises(ReceiverEvidenceError, match="site"):
+        DatadogEvidenceSource(
+            site="attacker.example",
+            api_key="api",
+            app_key="app",
+        )
+    with pytest.raises(ReceiverEvidenceError, match="read credential"):
+        DatadogEvidenceSource(
+            site="datadoghq.com",
+            api_key="",
+            app_key="app",
+        )
+
+    start = parse_rfc3339_timestamp_ns("2026-11-28T10:00:00Z", "start")
+    end = parse_rfc3339_timestamp_ns("2026-11-28T10:30:00Z", "end")
+    client = httpx.Client(
+        transport=httpx.MockTransport(lambda request: httpx.Response(200, json={"data": []}))
+    )
+    with DatadogEvidenceSource(
+        api_key="api",
+        app_key="app",
+        client=client,
+    ) as source:
+        with pytest.raises(ReceiverEvidenceError, match="event_id"):
+            source.search(
+                EvidenceQuery(
+                    event_id='evt_1" OR *',
+                    start_ns=start,
+                    end_ns=end,
+                )
+            )
+    client.close()
+
+
+def test_datadog_source_uses_supported_regional_sites_and_pagination_cursor() -> None:
+    from hookstorm.evidence_sources import DatadogEvidenceSource
+
+    captured: list[httpx.Request] = []
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.append(request)
+        body = json.loads(request.content)
+        assert body["page"] == {"limit": 10, "cursor": "opaque-cursor"}
+        return httpx.Response(
+            200,
+            json={"data": [], "meta": {"status": "done", "page": {}}},
+        )
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    with DatadogEvidenceSource(
+        site="us3.datadoghq.com",
+        api_key="api",
+        app_key="app",
+        client=client,
+    ) as source:
+        batch = source.search(
+            EvidenceQuery(
+                event_id="evt_datadog_1",
+                start_ns=parse_rfc3339_timestamp_ns("2026-11-28T10:00:00Z", "start"),
+                end_ns=parse_rfc3339_timestamp_ns("2026-11-28T10:30:00Z", "end"),
+                limit=10,
+                cursor="opaque-cursor",
+            )
+        )
+    client.close()
+    assert captured[0].url.host == "api.us3.datadoghq.com"
+    assert batch.complete is False
+    assert batch.truncated is True
+
+
+def test_datadog_source_does_not_confirm_from_a_continuation_page() -> None:
+    from hookstorm.evidence_sources import DatadogEvidenceSource
+    from hookstorm.receiver_evidence import _build_evidence_report
+
+    start = parse_rfc3339_timestamp_ns("2026-11-28T10:00:00Z", "start")
+    end = parse_rfc3339_timestamp_ns("2026-11-28T10:30:00Z", "end")
+    captured: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.append(request)
+        body = json.loads(request.content)
+        assert body["page"] == {"limit": 20, "cursor": "cursor-from-first-page"}
+        return httpx.Response(
+            200,
+            json={"data": [_datadog_log()], "meta": {"status": "done", "page": {}}},
+        )
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    with DatadogEvidenceSource(
+        api_key="api-private",
+        app_key="app-private",
+        client=client,
+    ) as source:
+        batch = source.search(
+            EvidenceQuery(
+                event_id="evt_datadog_1",
+                provider="stripe",
+                start_ns=start,
+                end_ns=end,
+                limit=20,
+                cursor="cursor-from-first-page",
+            )
+        )
+    client.close()
+
+    assert len(captured) == 1
+    assert batch.truncated is True
+    assert batch.complete is False
+    report = _build_evidence_report(
+        records=list(batch.records),
+        event_id="evt_datadog_1",
+        provider="stripe",
+        provider_delivery_id=None,
+        request_id=None,
+        source=batch.source,
+        matching_record_count=batch.metadata["matching_record_count"],
+        ignored_records=batch.ignored_records,
+        truncated=batch.truncated,
+        complete=batch.complete,
+        metadata=batch.metadata,
+    )
+    assert report["status"] == "incomplete"
+    assert report["root_cause"]["confirmed"] is False
+
+
+def test_datadog_source_requires_pagination_metadata_and_caps_response_size() -> None:
+    from hookstorm.evidence_sources import DatadogEvidenceSource
+    from hookstorm.receiver_evidence import ReceiverEvidenceError
+
+    start = parse_rfc3339_timestamp_ns("2026-11-28T10:00:00Z", "start")
+    end = parse_rfc3339_timestamp_ns("2026-11-28T10:30:00Z", "end")
+    client = httpx.Client(
+        transport=httpx.MockTransport(
+            lambda request: httpx.Response(
+                200,
+                json={"data": [_datadog_log()], "meta": {"status": "done"}},
+            )
+        )
+    )
+    with DatadogEvidenceSource(
+        api_key="api-private",
+        app_key="app-private",
+        client=client,
+    ) as source:
+        batch = source.search(
+            EvidenceQuery(
+                event_id="evt_datadog_1",
+                provider="stripe",
+                start_ns=start,
+                end_ns=end,
+                limit=20,
+            )
+        )
+    client.close()
+    assert batch.complete is False
+    assert batch.metadata["pagination_metadata_complete"] is False
+
+    large_client = httpx.Client(
+        transport=httpx.MockTransport(
+            lambda request: httpx.Response(
+                200,
+                content=b" " * (2 * 1024 * 1024 + 1),
+            )
+        )
+    )
+    with DatadogEvidenceSource(
+        api_key="api-private",
+        app_key="app-private",
+        client=large_client,
+    ) as source:
+        with pytest.raises(ReceiverEvidenceError, match="2 MiB"):
+            source.search(
+                EvidenceQuery(
+                    event_id="evt_datadog_1",
+                    start_ns=start,
+                    end_ns=end,
+                    limit=20,
+                )
+            )
+    large_client.close()
+
+
+def test_datadog_source_sanitizes_provider_errors_without_echoing_response_body() -> None:
+    from hookstorm.evidence_sources import DatadogEvidenceSource
+    from hookstorm.receiver_evidence import ReceiverEvidenceError
+
+    client = httpx.Client(
+        transport=httpx.MockTransport(
+            lambda request: httpx.Response(
+                403,
+                content=b"private api key rejected; do not echo this body",
+            )
+        )
+    )
+    with DatadogEvidenceSource(
+        api_key="api-private",
+        app_key="app-private",
+        client=client,
+    ) as source:
+        with pytest.raises(ReceiverEvidenceError, match="logs_read_data"):
+            source.search(
+                EvidenceQuery(
+                    event_id="evt_datadog_1",
+                    start_ns=parse_rfc3339_timestamp_ns("2026-11-28T10:00:00Z", "start"),
+                    end_ns=parse_rfc3339_timestamp_ns("2026-11-28T10:30:00Z", "end"),
+                )
+            )
+    client.close()
+
+
+def test_datadog_source_marks_returned_identity_mismatch_as_incomplete() -> None:
+    from hookstorm.evidence_sources import DatadogEvidenceSource
+
+    start = parse_rfc3339_timestamp_ns("2026-11-28T10:00:00Z", "start")
+    end = parse_rfc3339_timestamp_ns("2026-11-28T10:30:00Z", "end")
+    mismatched = _datadog_log(event_id="evt_another_delivery")
+    client = httpx.Client(
+        transport=httpx.MockTransport(
+            lambda request: httpx.Response(
+                200,
+                json={"data": [mismatched], "meta": {"status": "done", "page": {}}},
+            )
+        )
+    )
+    with DatadogEvidenceSource(
+        api_key="api-private",
+        app_key="app-private",
+        client=client,
+    ) as source:
+        batch = source.search(
+            EvidenceQuery(
+                event_id="evt_datadog_1",
+                provider="stripe",
+                start_ns=start,
+                end_ns=end,
+            )
+        )
+    client.close()
+
+    assert batch.records == ()
+    assert batch.ignored_records == 1
+    assert batch.complete is False

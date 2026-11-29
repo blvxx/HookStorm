@@ -1332,3 +1332,89 @@ def test_otel_evidence_tool_confirms_receiver_failure_and_links_local_run(
     serialized = json.dumps(result)
     assert "private raw body" not in serialized
     assert "stack trace must not be returned" not in serialized
+
+
+def test_datadog_receiver_evidence_tool_searches_exact_event_and_sanitizes_output(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("HOOKSTORM_DATADOG_SITE", "datadoghq.com")
+    monkeypatch.setenv("HOOKSTORM_DATADOG_API_KEY", "api-private")
+    monkeypatch.setenv("HOOKSTORM_DATADOG_APP_KEY", "app-private")
+    scenario_path = _scenario_file(tmp_path)
+    db = tmp_path / "history.sqlite3"
+    run_id = _failed_run(
+        scenario_path,
+        "http://127.0.0.1:8000/webhook",
+        db,
+    )
+    datadog_log = {
+        "id": "log_123",
+        "type": "log",
+        "attributes": {
+            "timestamp": "2026-11-28T10:15:00.123Z",
+            "status": "error",
+            "service": "orders-api",
+            "message": "private datadog message",
+            "attributes": {
+                "hookstorm.event_id": "evt_replay",
+                "hookstorm.provider": "stripe",
+                "hookstorm.provider_delivery_id": "evt_replay",
+                "hookstorm.outcome": "rejected",
+                "hookstorm.error_code": "signature_invalid",
+                "http.request.id": "req_datadog",
+                "trace_id": "0123456789abcdef0123456789abcdef",
+                "span_id": "0123456789abcdef",
+            },
+        },
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.host == "api.datadoghq.com"
+        assert request.headers["DD-API-KEY"] == "api-private"
+        body = json.loads(request.content)
+        assert '@hookstorm.event_id:"evt_replay"' in body["filter"]["query"]
+        assert body["filter"]["from"] == "2026-11-28T10:00:00.000000000Z"
+        return httpx.Response(
+            200,
+            json={
+                "data": [datadog_log],
+                "meta": {"status": "done", "page": {}},
+            },
+        )
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    server = create_server(
+        history_db=db,
+        scenario_root=tmp_path,
+        evidence_root=tmp_path,
+        enable_replay=False,
+        datadog_http_client=client,
+    )
+    result = _call_tool(
+        server,
+        "hookstorm_search_datadog_receiver_evidence",
+        {
+            "event_id": "evt_replay",
+            "start": "2026-11-28T10:00:00Z",
+            "end": "2026-11-28T10:30:00Z",
+            "provider": "stripe",
+            "provider_delivery_id": "evt_replay",
+            "request_id": "req_datadog",
+            "run_id": run_id,
+            "scenario_path": "scenarios/replay.yaml",
+        },
+    )
+    client.close()
+
+    assert result["source"] == "datadog_logs_search_api"
+    assert result["status"] == "confirmed"
+    assert result["root_cause"]["confirmed"] is True
+    assert result["root_cause"]["code"] == "signature_invalid"
+    assert result["local_correlation"]["status"] == "confirmed"
+    assert result["read_only"] is True
+    assert result["pagination"]["has_more"] is False
+    serialized = json.dumps(result)
+    assert "private datadog message" not in serialized
+    assert "api-private" not in serialized
+    assert "app-private" not in serialized

@@ -19,6 +19,8 @@
 - Expose `hookstorm_search_loki_receiver_evidence` with optional exact local-run correlation; arbitrary LogQL and caller-supplied Loki URLs are not accepted.
 - Add an OpenTelemetry OTLP JSON export reader that normalizes resource/scope/log records into the shared receiver evidence contract, preserving trace ID, span ID, service, event name, and severity.
 - Expose `hookstorm_inspect_otel_evidence` with strict `hookstorm.*` identity/outcome/error-code attributes; free-form LogRecord Body and arbitrary attributes are not used to infer causes.
+- Add a read-only Datadog Logs Search API v2 evidence source with exact `hookstorm.*` filters, bounded 24-hour windows, site/index configuration, and cursor pagination.
+- Expose `hookstorm_search_datadog_receiver_evidence` with local-run correlation; incomplete, timed-out, warned, limited, or continuation-page results never confirm root cause.
 - Add nanosecond-precise OTLP timestamp parsing, severity-range normalization, and incomplete-source safeguards for malformed identity-bearing records.
 - Keep provider adapters read-only; retain explicit opt-in and loopback-only replay, and document the remaining receiver-side atomic-deduplication requirement.
 

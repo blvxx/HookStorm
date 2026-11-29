@@ -11,6 +11,7 @@ from urllib.parse import urlsplit, urlunsplit
 from hookstorm import __version__
 from hookstorm.config import load_scenario, scenario_fingerprint
 from hookstorm.evidence_sources import (
+    DatadogEvidenceSource,
     EvidenceQuery,
     LokiEvidenceSource,
     OtlpJsonEvidenceSource,
@@ -1142,6 +1143,7 @@ def create_server(
     shopify_cli_runner: Any | None = None,
     evidence_root: str | Path | None = None,
     loki_http_client: Any | None = None,
+    datadog_http_client: Any | None = None,
 ):
     """Create the local MCP server; injected paths make its tools testable."""
     try:
@@ -1180,9 +1182,10 @@ def create_server(
             "of an internal root cause. Structured receiver JSONL and OpenTelemetry OTLP JSON exports "
             "can confirm only an explicit, allowlisted receiver error code for an exact event identity. "
             "OTLP inspection uses hookstorm.* attributes and never derives causes from LogRecord Body. "
-            "If Loki is configured, "
+            "If Loki or Datadog is configured, "
             "read-only receiver log searches require an exact event ID and a bounded 24-hour time window; "
-            "the server uses a fixed operator-configured label selector and never accepts arbitrary LogQL. "
+            "Loki uses a fixed operator-configured label selector and Datadog queries are constructed from exact "
+            "hookstorm identity fields. Neither tool accepts caller-supplied query language or a host. "
             "Stripe Events API search is not a per-endpoint delivery-attempt log. Use the guarded replay tool when a scenario has a read-only "
             "verify endpoint; it requires pre- and post-replay state assertions and keeps the same "
             "event ID and source-run correlation value."
@@ -1833,6 +1836,76 @@ def create_server(
         return result
 
 
+
+
+
+    @server.tool()
+    def hookstorm_search_datadog_receiver_evidence(
+        event_id: str,
+        start: str,
+        end: str,
+        provider: str | None = None,
+        provider_delivery_id: str | None = None,
+        request_id: str | None = None,
+        limit: int = 100,
+        cursor: str | None = None,
+        run_id: str | None = None,
+        scenario_path: str | None = None,
+    ) -> dict[str, Any]:
+        """Search Datadog receiver logs for one exact event in a bounded time window."""
+        if (run_id is None) != (scenario_path is None):
+            raise ValueError("run_id and scenario_path must be supplied together")
+        start_ns = parse_rfc3339_timestamp_ns(start, "start")
+        end_ns = parse_rfc3339_timestamp_ns(end, "end")
+        query = validate_evidence_query(
+            EvidenceQuery(
+                event_id=event_id,
+                provider=provider,
+                provider_delivery_id=provider_delivery_id,
+                request_id=request_id,
+                start_ns=start_ns,
+                end_ns=end_ns,
+                limit=limit,
+                cursor=cursor,
+            ),
+            require_window=True,
+        )
+        with DatadogEvidenceSource(client=datadog_http_client) as source:
+            batch = source.search(query)
+        result = _build_evidence_report(
+            records=list(batch.records),
+            event_id=query.event_id,
+            provider=query.provider,
+            provider_delivery_id=query.provider_delivery_id,
+            request_id=query.request_id,
+            source=batch.source,
+            matching_record_count=int(
+                batch.metadata.get("matching_record_count", len(batch.records))
+            ),
+            ignored_records=batch.ignored_records,
+            truncated=batch.truncated,
+            complete=batch.complete,
+            metadata=batch.metadata,
+        )
+        result["pagination"] = {
+            "next_cursor": batch.metadata.get("next_cursor"),
+            "has_more": batch.metadata.get("next_cursor") is not None,
+            "page_limit": query.limit,
+        }
+        if run_id is not None and scenario_path is not None:
+            run = get_run(run_id, history_db)
+            _, scenario = _load_scenario(scenario_path, root)
+            result["local_correlation"] = _receiver_evidence_local_correlation(
+                query.event_id,
+                run,
+                scenario,
+            )
+        result["read_only"] = True
+        result["limitations"].append(
+            "Datadog messages and arbitrary log attributes are never returned; the API request is built "
+            "only from exact hookstorm identity filters and the configured site/index."
+        )
+        return result
 
 
     @server.tool()
