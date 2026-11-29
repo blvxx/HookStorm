@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 from importlib import import_module
 from pathlib import Path
@@ -1418,3 +1419,114 @@ def test_datadog_receiver_evidence_tool_searches_exact_event_and_sanitizes_outpu
     assert "private datadog message" not in serialized
     assert "api-private" not in serialized
     assert "app-private" not in serialized
+
+
+def test_tempo_trace_mcp_tool_correlates_exact_receiver_span_with_local_run(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("HOOKSTORM_TEMPO_URL", "https://tempo.example.test")
+    monkeypatch.setenv("HOOKSTORM_TEMPO_TENANT", "tenant-1")
+    monkeypatch.setenv("HOOKSTORM_TEMPO_BEARER_TOKEN", "tempo-private-token")
+
+    scenario_path = _scenario_file(tmp_path)
+    db = tmp_path / "history.sqlite3"
+    run_id = _failed_run(
+        scenario_path,
+        "http://127.0.0.1:8000/webhook",
+        db,
+    )
+    trace_id = "0123456789abcdef0123456789abcdef"
+    span_id = "0123456789abcdef"
+    trace_id_b64 = base64.b64encode(bytes.fromhex(trace_id)).decode("ascii")
+    span_id_b64 = base64.b64encode(bytes.fromhex(span_id)).decode("ascii")
+    payload = {
+        "trace": {
+            "resourceSpans": [
+                {
+                    "resource": {
+                        "attributes": [
+                            {"key": "service.name", "value": {"stringValue": "receiver-api"}}
+                        ]
+                    },
+                    "scopeSpans": [
+                        {
+                            "scope": {"name": "webhook-handler"},
+                            "spans": [
+                                {
+                                    "traceId": trace_id_b64,
+                                    "spanId": span_id_b64,
+                                    "name": "POST /webhook",
+                                    "startTimeUnixNano": "1795860900123456789",
+                                    "status": {
+                                        "code": "STATUS_CODE_ERROR",
+                                        "message": "private error message",
+                                    },
+                                    "attributes": [
+                                        {"key": "hookstorm.event_id", "value": {"stringValue": "evt_replay"}},
+                                        {"key": "hookstorm.provider", "value": {"stringValue": "stripe"}},
+                                        {"key": "hookstorm.provider_delivery_id", "value": {"stringValue": "evt_replay"}},
+                                        {"key": "hookstorm.event_type", "value": {"stringValue": "ping"}},
+                                        {"key": "hookstorm.request_id", "value": {"stringValue": "req_tempo"}},
+                                        {"key": "hookstorm.outcome", "value": {"stringValue": "rejected"}},
+                                        {"key": "hookstorm.error_code", "value": {"stringValue": "database_unavailable"}},
+                                    ],
+                                    "events": [
+                                        {
+                                            "name": "exception",
+                                            "attributes": [
+                                                {"key": "exception.message", "value": {"stringValue": "private span event secret"}}
+                                            ],
+                                        }
+                                    ],
+                                }
+                            ],
+                        }
+                    ],
+                }
+            ]
+        }
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.method == "GET"
+        assert request.url.path == f"/api/v2/traces/{trace_id}"
+        assert request.headers["X-Scope-OrgID"] == "tenant-1"
+        assert request.headers["Authorization"] == "Bearer tempo-private-token"
+        return httpx.Response(200, json=payload)
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    server = create_server(
+        history_db=db,
+        scenario_root=tmp_path,
+        evidence_root=tmp_path,
+        enable_replay=False,
+        tempo_http_client=client,
+    )
+    result = _call_tool(
+        server,
+        "hookstorm_inspect_tempo_trace",
+        {
+            "trace_id": trace_id,
+            "event_id": "evt_replay",
+            "provider": "stripe",
+            "provider_delivery_id": "evt_replay",
+            "request_id": "req_tempo",
+            "run_id": run_id,
+            "scenario_path": "scenarios/replay.yaml",
+        },
+    )
+    client.close()
+
+    assert result["source"] == "tempo_trace_by_id_api"
+    assert result["status"] == "confirmed"
+    assert result["root_cause"]["confirmed"] is True
+    assert result["root_cause"]["code"] == "database_unavailable"
+    assert result["trace"]["trace_id"] == trace_id
+    assert result["trace"]["span_count"] == 1
+    assert result["local_correlation"]["status"] == "confirmed"
+    assert result["matches"][0]["span_id"] == span_id
+    serialized = json.dumps(result)
+    assert "private error message" not in serialized
+    assert "private span event secret" not in serialized
+    assert "tempo-private-token" not in serialized
