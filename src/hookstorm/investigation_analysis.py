@@ -887,3 +887,311 @@ def build_replay_recommendation(
         "reason_codes": ["failed_local_delivery", "verified_local_link", "loopback_target", "idempotency_guard_available"],
         "context": context,
     }
+
+
+def build_unified_investigation_report(
+    *,
+    event_id: str,
+    receiver_evidence: dict[str, object],
+    provider_evidence: dict[str, object] | None,
+    local_history: dict[str, object],
+    consistency_report: dict[str, object],
+    root_cause_explanation: dict[str, object],
+    replay_recommendation: dict[str, object],
+    timeline: list[dict[str, object]],
+    timeline_truncated: bool,
+    query_window: dict[str, object],
+    proof_boundaries: dict[str, object],
+) -> dict[str, object]:
+    """Build a bounded, versioned incident summary from existing deterministic evidence.
+
+    This is a presentation layer only: it does not infer new causes, alter source
+    evidence, execute replay, or expose payloads, headers, response bodies, or secrets.
+    """
+    receiver = _dict(receiver_evidence)
+    provider = _dict(provider_evidence)
+    history = _dict(local_history)
+    consistency = _dict(consistency_report)
+    root = _dict(root_cause_explanation)
+    replay = _dict(replay_recommendation)
+    provider_attempts = _list(provider.get("records"))
+
+    status = root.get("status")
+    if status not in {"confirmed", "conflicted", "incomplete", "unconfirmed"}:
+        if consistency.get("status") == "insufficient_evidence":
+            status = "insufficient_evidence"
+        elif consistency.get("status") == "conflicting":
+            status = "conflicted"
+        elif consistency.get("status") == "incomplete":
+            status = "incomplete"
+        else:
+            status = "unconfirmed"
+
+    source_summaries = [
+        {
+            "source": _dict(item).get("source"),
+            "status": _dict(item).get("status"),
+            "complete": _dict(item).get("complete") is True,
+            "matching_record_count": (
+                _dict(item).get("matching_record_count")
+                if isinstance(_dict(item).get("matching_record_count"), int)
+                and not isinstance(_dict(item).get("matching_record_count"), bool)
+                else 0
+            ),
+        }
+        for item in _list(consistency.get("receiver_sources"))
+    ]
+    provider_summary = None
+    if provider:
+        provider_summary = {
+            "source": provider.get("source"),
+            "provider": provider.get("provider"),
+            "status": provider.get("status"),
+            "record_count": (
+                provider.get("count")
+                if isinstance(provider.get("count"), int)
+                and not isinstance(provider.get("count"), bool)
+                else len(provider_attempts)
+            ),
+            "delivery_attempt_history_available": provider.get(
+                "delivery_attempt_history_available"
+            ),
+        }
+
+    contradictions = [
+        _dict(item) for item in _list(consistency.get("contradictions"))
+    ][:50]
+    divergences = [
+        _dict(item) for item in _list(consistency.get("divergences"))
+    ][:50]
+    limitations = list(dict.fromkeys(
+        str(item)
+        for item in (
+            _list(consistency.get("limitations"))
+            + _list(root.get("limitations"))
+        )
+        if isinstance(item, str) and item
+    ))[:50]
+    if timeline_truncated:
+        limitations.append(
+            "The combined timeline was capped at 400 entries; older or additional entries may be omitted."
+        )
+
+    findings: list[dict[str, object]] = []
+    cause = _dict(root.get("cause"))
+    if status == "confirmed" and cause:
+        findings.append(
+            {
+                "id": "receiver_root_cause",
+                "category": "receiver_failure",
+                "status": "confirmed",
+                "title": "Receiver-side failure code confirmed",
+                "detail": (
+                    f"Structured receiver evidence records {cause.get('code')} "
+                    f"at the {cause.get('stage')} stage."
+                ),
+                "evidence_refs": ["receiver_evidence.root_cause"],
+            }
+        )
+    elif status == "conflicted":
+        findings.append(
+            {
+                "id": "receiver_cause_conflicted",
+                "category": "evidence_conflict",
+                "status": "conflicted",
+                "title": "Evidence does not support one unambiguous cause",
+                "detail": root.get("explanation")
+                or "Conflicting evidence prevents a single cause from being asserted.",
+                "evidence_refs": ["evidence_consistency.contradictions"],
+            }
+        )
+    elif status in {"incomplete", "insufficient_evidence", "unconfirmed"}:
+        findings.append(
+            {
+                "id": "receiver_cause_unconfirmed",
+                "category": "evidence_gap",
+                "status": status,
+                "title": "Receiver root cause is not confirmed",
+                "detail": root.get("explanation")
+                or "The available evidence does not meet the receiver-cause confirmation rules.",
+                "evidence_refs": ["receiver_evidence.evidence_integrity"],
+            }
+        )
+
+    for item in contradictions:
+        item_id = item.get("id")
+        findings.append(
+            {
+                "id": f"contradiction:{item_id}" if isinstance(item_id, str) else "evidence_contradiction",
+                "category": "evidence_conflict",
+                "status": "conflicted",
+                "title": "Evidence relationship conflict",
+                "detail": item.get("detail") or "Comparable evidence contains a contradiction.",
+                "evidence_refs": ["evidence_consistency.contradictions"],
+            }
+        )
+    for item in divergences:
+        findings.append(
+            {
+                "id": f"divergence:{item.get('id', 'http_status')}",
+                "category": "observation_divergence",
+                "status": "observed",
+                "title": "Separate attempts report different outcomes",
+                "detail": item.get("detail")
+                or "The observations differ and are retained separately.",
+                "evidence_refs": ["evidence_consistency.divergences"],
+            }
+        )
+
+    for item in _list(consistency.get("observations")):
+        observation = _dict(item)
+        observation_id = observation.get("id")
+        if observation_id in {
+            "provider_record_observed",
+            "provider_local_link_confirmed",
+            "provider_local_link_not_confirmed",
+            "guarded_replay_attempt_recorded",
+            "idempotency_probe_passed",
+            "idempotency_probe_failed",
+            "local_delivery_observed",
+        }:
+            findings.append(
+                {
+                    "id": f"observation:{observation_id}",
+                    "category": observation.get("kind") or "evidence_observation",
+                    "status": "observed",
+                    "title": {
+                        "provider_record_observed": "Provider-side record retrieved",
+                        "provider_local_link_confirmed": "Provider record linked to local evidence",
+                        "provider_local_link_not_confirmed": "Provider-to-local link is not confirmed",
+                        "guarded_replay_attempt_recorded": "Guarded replay attempt is recorded",
+                        "idempotency_probe_passed": "Business-state assertion passed",
+                        "idempotency_probe_failed": "Business-state assertion did not match",
+                        "local_delivery_observed": "Local reproduction is recorded",
+                    }.get(observation_id, "Evidence observation"),
+                    "detail": observation.get("detail")
+                    or "A structured observation is available in the detailed evidence sections.",
+                    "evidence_refs": ["evidence_consistency.observations"],
+                }
+            )
+
+    for source in source_summaries:
+        if source["status"] != "queried" or source["complete"] is not True:
+            findings.append(
+                {
+                    "id": f"source:{source.get('source', 'unknown')}:incomplete",
+                    "category": "evidence_gap",
+                    "status": "incomplete",
+                    "title": "Receiver evidence source is incomplete",
+                    "detail": (
+                        f"{source.get('source') or 'A selected source'} did not return a complete, "
+                        "successful evidence set."
+                    ),
+                    "evidence_refs": ["evidence_consistency.receiver_sources"],
+                }
+            )
+
+    if not findings:
+        findings.append(
+            {
+                "id": "evidence_observed",
+                "category": "evidence_summary",
+                "status": "observed",
+                "title": "Investigation evidence collected",
+                "detail": "Review the source observations and limitations before drawing a conclusion.",
+                "evidence_refs": ["receiver_evidence", "local_history", "timeline"],
+            }
+        )
+
+    replay_attempt = _dict(history.get("replay_attempt"))
+    replay_status = replay.get("status", "not_evaluated")
+    replay_summary = {
+        "status": replay_status,
+        "eligible_for_guarded_replay": replay.get("eligible_for_guarded_replay") is True,
+        "execution_started": False,
+        "requires_confirmation": True,
+        "provider_redelivery": False,
+        "reason_codes": [
+            item for item in _list(replay.get("reason_codes"))
+            if isinstance(item, str)
+        ][:20],
+        "attempt_state": replay_attempt.get("state"),
+    }
+
+    recommended_steps = [
+        item for item in _list(root.get("recommended_next_steps"))
+        if isinstance(item, str) and item
+    ][:10]
+    if not recommended_steps:
+        recommended_steps = [
+            "Review the detailed receiver, provider, and local-history observations.",
+            "Resolve the listed evidence gaps before treating this finding as a confirmed root cause.",
+        ]
+
+    return {
+        "schema_version": 1,
+        "event_id": event_id,
+        "status": status,
+        "headline": root.get("headline")
+        or "Webhook investigation assembled from available evidence.",
+        "summary": root.get("explanation")
+        or "This report summarizes the selected evidence without inferring beyond its proof boundaries.",
+        "root_cause": {
+            "status": root.get("status", status),
+            "confidence": "high" if status == "confirmed" and cause else "not_assigned",
+            "cause": cause or None,
+            "confirmed_facts": [
+                _dict(item) for item in _list(root.get("confirmed_facts"))
+            ][:50],
+            "conflicts": contradictions,
+        },
+        "evidence": {
+            "consistency_status": consistency.get("status", "insufficient_evidence"),
+            "receiver_sources": source_summaries,
+            "provider": provider_summary,
+            "contradiction_count": len(contradictions),
+            "divergence_count": len(divergences),
+            "local_history": {
+                "matching_runs": history.get("matching_runs", 0),
+                "matching_event_deliveries": _dict(consistency.get("local_history")).get(
+                    "matching_event_deliveries", 0
+                ),
+                "lookback_may_be_incomplete": history.get("lookback_may_be_incomplete") is True,
+                "warnings_present": bool(_list(history.get("warnings"))),
+            },
+        },
+        "timeline": {
+            "entry_count": len(timeline),
+            "truncated": timeline_truncated is True,
+            "query_window": {
+                key: query_window.get(key)
+                for key in ("start", "end", "max_hours", "limit_per_source")
+            },
+        },
+        "replay": replay_summary,
+        "actions": {
+            "recommended_next_steps": recommended_steps,
+            "blocked": [
+                {
+                    "id": "automatic_replay",
+                    "reason": (
+                        "This report is read-only. A separate guarded replay call requires "
+                        "its own preflight, explicit operator confirmation, and idempotency assertions."
+                    ),
+                },
+                {
+                    "id": "provider_redelivery",
+                    "reason": "Provider adapters in this investigation are read-only and never request redelivery.",
+                },
+            ],
+        },
+        "proof_boundaries": {
+            "receiver_root_cause": root.get("scope"),
+            "provider_evidence": proof_boundaries.get("provider_evidence"),
+            "local_run_link": proof_boundaries.get("local_run_link"),
+            "provider_delivery_logs": proof_boundaries.get("provider_delivery_logs"),
+            "state_checks": proof_boundaries.get("state_checks"),
+        },
+        "limitations": limitations,
+        "read_only": True,
+    }
