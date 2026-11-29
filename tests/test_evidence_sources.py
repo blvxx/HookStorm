@@ -8,6 +8,7 @@ import pytest
 from hookstorm.evidence_sources import (
     EvidenceQuery,
     JsonlEvidenceSource,
+    OtlpJsonEvidenceSource,
     LokiEvidenceSource,
     parse_rfc3339_timestamp_ns,
 )
