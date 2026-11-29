@@ -681,3 +681,100 @@ def test_otlp_export_record_count_cap_marks_evidence_incomplete(tmp_path) -> Non
     assert batch.complete is False
     assert len(batch.records) == 25
     assert batch.metadata["candidate_record_count"] == 10_000
+
+
+def test_otlp_json_source_marks_malformed_candidate_identity_incomplete(
+    tmp_path,
+) -> None:
+    from hookstorm.evidence_sources import OtlpJsonEvidenceSource
+
+    valid = _otel_log_record()
+    malformed = _otel_log_record()
+    malformed["attributes"] = [
+        item
+        for item in malformed["attributes"]
+        if item["key"] != "hookstorm.event_id"
+    ]
+    malformed["attributes"].append(
+        {"key": "hookstorm.event_id", "value": {"boolValue": True}}
+    )
+    export = _otel_export(valid)
+    export["resourceLogs"][0]["scopeLogs"][0]["logRecords"].append(malformed)
+    path = tmp_path / "otel-export.json"
+    path.write_text(json.dumps(export), encoding="utf-8")
+
+    batch = OtlpJsonEvidenceSource(path.name, root=tmp_path).search(
+        EvidenceQuery(
+            event_id="evt_otel_1",
+            provider="stripe",
+            provider_delivery_id="evt_otel_1",
+        )
+    )
+    assert len(batch.records) == 1
+    assert batch.complete is False
+    assert batch.ignored_records == 1
+
+    from hookstorm.receiver_evidence import _build_evidence_report
+
+    report = _build_evidence_report(
+        records=list(batch.records),
+        event_id="evt_otel_1",
+        provider="stripe",
+        provider_delivery_id="evt_otel_1",
+        request_id=None,
+        source=batch.source,
+        matching_record_count=batch.metadata["matching_record_count"],
+        ignored_records=batch.ignored_records,
+        truncated=batch.truncated,
+        complete=batch.complete,
+        metadata=batch.metadata,
+    )
+    assert report["status"] == "incomplete"
+    assert report["root_cause"]["confirmed"] is False
+
+
+@pytest.mark.parametrize(
+    ("field", "invalid_value"),
+    [
+        ("traceId", "00000000000000000000000000000000"),
+        ("spanId", "0000000000000000"),
+    ],
+)
+def test_otlp_json_source_rejects_all_zero_trace_context_ids(
+    tmp_path,
+    field: str,
+    invalid_value: str,
+) -> None:
+    from hookstorm.evidence_sources import OtlpJsonEvidenceSource
+
+    record = _otel_log_record()
+    record[field] = invalid_value
+    path = tmp_path / "otel-export.json"
+    path.write_text(json.dumps(_otel_export(record)), encoding="utf-8")
+    batch = OtlpJsonEvidenceSource(path.name, root=tmp_path).search(
+        EvidenceQuery(
+            event_id="evt_otel_1",
+            provider="stripe",
+            provider_delivery_id="evt_otel_1",
+        )
+    )
+    assert batch.records == ()
+    assert batch.complete is False
+    assert batch.ignored_records == 1
+
+
+def test_otlp_json_source_marks_non_list_identity_attributes_as_incomplete(
+    tmp_path,
+) -> None:
+    from hookstorm.evidence_sources import OtlpJsonEvidenceSource
+
+    record = _otel_log_record()
+    record["attributes"] = {"hookstorm.event_id": "evt_otel_1"}
+    path = tmp_path / "otel-export.json"
+    path.write_text(json.dumps(_otel_export(record)), encoding="utf-8")
+    batch = OtlpJsonEvidenceSource(path.name, root=tmp_path).search(
+        EvidenceQuery(event_id="evt_otel_1", provider="stripe")
+    )
+    assert batch.records == ()
+    assert batch.complete is False
+    assert batch.ignored_records == 1
