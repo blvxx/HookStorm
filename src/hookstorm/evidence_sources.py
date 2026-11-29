@@ -1199,6 +1199,7 @@ class DatadogEvidenceSource:
         if not isinstance(data, list) or len(data) > query.limit:
             raise ReceiverEvidenceError("Datadog returned an unexpected log result list")
         meta = payload.get("meta")
+        metadata_complete = isinstance(meta, dict) and isinstance(meta.get("page"), dict)
         if not isinstance(meta, dict):
             meta = {}
         page = meta.get("page")
@@ -1237,7 +1238,12 @@ class DatadogEvidenceSource:
         return EvidenceBatch(
             source="datadog_logs_search_api",
             records=tuple(records[-query.limit :]),
-            complete=ignored_records == 0 and not truncated and not partial_response,
+            complete=(
+                ignored_records == 0
+                and not truncated
+                and not partial_response
+                and metadata_complete
+            ),
             ignored_records=ignored_records,
             truncated=truncated,
             metadata={
@@ -1249,5 +1255,6 @@ class DatadogEvidenceSource:
                 "index": self._index,
                 "has_warnings": bool(warnings),
                 "query_status": query_status,
+                "pagination_metadata_complete": metadata_complete,
             },
         )
