@@ -284,3 +284,98 @@ def test_loki_time_parser_requires_explicit_timezone_and_valid_range() -> None:
                 end_ns=100,
             )
         )
+
+
+def test_loki_response_warnings_or_malformed_log_lines_suppress_confirmation() -> None:
+    record = _record()
+    start = parse_rfc3339_timestamp_ns("2026-11-29T10:00:00Z", "start")
+    end = parse_rfc3339_timestamp_ns("2026-11-29T10:30:00Z", "end")
+    payload = _loki_response(record)
+    payload["warnings"] = ["query was partially evaluated"]
+    client = httpx.Client(
+        transport=httpx.MockTransport(lambda request: httpx.Response(200, json=payload))
+    )
+    with LokiEvidenceSource(
+        base_url="https://logs.example.test",
+        selector='{app="hookstorm-receiver"}',
+        client=client,
+    ) as source:
+        warned = source.search(
+            EvidenceQuery(
+                event_id="evt_1A2B3C",
+                provider="stripe",
+                start_ns=start,
+                end_ns=end,
+            )
+        )
+    client.close()
+    assert warned.complete is False
+
+    malformed_payload = {
+        "status": "success",
+        "data": {
+            "resultType": "streams",
+            "result": [
+                {
+                    "stream": {"app": "hookstorm-receiver"},
+                    "values": [[str(start + 1_000_000), "not-json"]],
+                }
+            ],
+        },
+    }
+    client = httpx.Client(
+        transport=httpx.MockTransport(
+            lambda request: httpx.Response(200, json=malformed_payload)
+        )
+    )
+    with LokiEvidenceSource(
+        base_url="https://logs.example.test",
+        selector='{app="hookstorm-receiver"}',
+        client=client,
+    ) as source:
+        malformed = source.search(
+            EvidenceQuery(
+                event_id="evt_1A2B3C",
+                provider="stripe",
+                start_ns=start,
+                end_ns=end,
+            )
+        )
+    client.close()
+    assert malformed.complete is False
+    assert malformed.ignored_records == 1
+    assert malformed.records == ()
+
+
+def test_loki_source_rejects_oversized_api_response() -> None:
+    client = httpx.Client(
+        transport=httpx.MockTransport(
+            lambda request: httpx.Response(
+                200,
+                content=b" " * (2 * 1024 * 1024 + 1),
+            )
+        )
+    )
+    with LokiEvidenceSource(
+        base_url="https://logs.example.test",
+        selector='{app="hookstorm-receiver"}',
+        client=client,
+    ) as source:
+        with pytest.raises(ReceiverEvidenceError, match="2 MiB"):
+            source.search(
+                EvidenceQuery(
+                    event_id="evt_1A2B3C",
+                    start_ns=parse_rfc3339_timestamp_ns("2026-11-29T10:00:00Z", "start"),
+                    end_ns=parse_rfc3339_timestamp_ns("2026-11-29T10:30:00Z", "end"),
+                )
+            )
+    client.close()
+
+
+def test_loki_http_is_allowed_only_for_loopback_development() -> None:
+    source = LokiEvidenceSource(
+        base_url="http://127.0.0.1:3100",
+        selector='{app="hookstorm-receiver"}',
+        client=httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(200))),
+    )
+    source.close()
