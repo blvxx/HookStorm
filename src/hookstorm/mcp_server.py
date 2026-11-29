@@ -6,6 +6,7 @@ import json
 import os
 import re
 import shutil
+import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -22,7 +23,15 @@ from hookstorm.evidence_sources import (
     parse_rfc3339_timestamp_ns,
     validate_evidence_query,
 )
-from hookstorm.history import HistoryError, get_run, list_runs, save_run
+from hookstorm.history import (
+    HistoryError,
+    claim_replay_attempt,
+    find_linked_replay_runs,
+    get_run,
+    list_runs,
+    save_run,
+    update_replay_attempt,
+)
 from hookstorm.investigation_analysis import (
     build_evidence_consistency_report,
     build_replay_recommendation,
@@ -3139,7 +3148,7 @@ def create_server(
         expected_processed_json: dict[str, Any],
         confirm: bool = False,
     ) -> dict[str, Any]:
-        """Preview or replay one failed event only after explicit read-only before/after state assertions."""
+        """Preview or replay one failed event with a durable single-attempt guard."""
         run = get_run(run_id, history_db)
         path, scenario = _load_scenario(scenario_path, root)
         safe_target = _validate_replay_target(target)
@@ -3173,8 +3182,29 @@ def create_server(
                 "The expected unprocessed and processed states must be different"
             )
 
+        probe_fields = (
+            "performed",
+            "method",
+            "target",
+            "status_code",
+            "latency_ms",
+            "expected_status",
+            "expected_json",
+            "passed",
+            "error",
+            "event_id",
+            "event_type",
+            "correlation_run_id",
+        )
+
+        def _probe_summary(value: dict[str, Any]) -> dict[str, Any]:
+            return {key: value[key] for key in probe_fields if key in value}
+
         preview = {
             "executed": False,
+            "execution_started": False,
+            "request_may_have_been_sent": False,
+            "retry_allowed": True,
             "replay_enabled": replay_allowed,
             "requires_confirmation": True,
             "source_run_id": run_id,
@@ -3203,6 +3233,8 @@ def create_server(
         preview["pre_replay_probe"] = before
         if not before["passed"]:
             preview["blocked"] = True
+            preview["reason_code"] = "pre_replay_state_mismatch"
+            preview["retry_allowed"] = False
             preview["message"] = (
                 "No webhook request was sent. The read-only pre-replay probe did not match "
                 "the expected unprocessed state. Investigate the state endpoint; do not retry blindly."
@@ -3223,64 +3255,223 @@ def create_server(
             )
             return preview
 
+        # Check legacy replay history before creating the new permanent reservation.
+        # If the bounded scan cannot prove completeness, fail closed.
+        try:
+            legacy_replays = find_linked_replay_runs(run_id, event_id, history_db)
+        except HistoryError as exc:
+            return {
+                **preview,
+                "blocked": True,
+                "reason_code": "replay_history_unavailable",
+                "retry_allowed": False,
+                "message": (
+                    "No webhook request was sent. HookStorm could not verify whether this event "
+                    "was replayed previously; inspect and repair local history before retrying."
+                ),
+                "history_error_type": type(exc).__name__,
+            }
+        if legacy_replays["matching_run_ids"]:
+            return {
+                **preview,
+                "blocked": True,
+                "reason_code": "prior_replay_exists",
+                "retry_allowed": False,
+                "prior_replay_run_ids": legacy_replays["matching_run_ids"][:20],
+                "message": (
+                    "No webhook request was sent. A linked replay already exists in local history. "
+                    "Inspect its result and idempotency checks before considering another attempt."
+                ),
+            }
+        if not legacy_replays["complete"]:
+            return {
+                **preview,
+                "blocked": True,
+                "reason_code": "replay_history_incomplete",
+                "retry_allowed": False,
+                "message": (
+                    "No webhook request was sent. The bounded local-history scan could not prove "
+                    "that no earlier replay exists. Review or archive history before retrying."
+                ),
+                "inspected_history_runs": legacy_replays["inspected_runs"],
+            }
+
+        attempt_id = uuid.uuid4().hex
+        claimed, reservation = claim_replay_attempt(
+            run_id,
+            event_id,
+            attempt_id,
+            history_db,
+        )
+        if not claimed:
+            return {
+                **preview,
+                "blocked": True,
+                "reason_code": "replay_already_reserved",
+                "retry_allowed": False,
+                "existing_replay_attempt": reservation,
+                "message": (
+                    "No webhook request was sent by this call. A replay attempt for this source "
+                    "run and event is already reserved or has already run. Its outcome may be "
+                    "uncertain; inspect the durable replay-attempt record and receiver business state. "
+                    "HookStorm will not release the reservation automatically."
+                ),
+            }
+
         selected_scenario = {
             **scenario,
             "events": [{**event, "schedule_after_ms": 0}],
             "verify": None,
         }
-        result = await run_scenario(
-            selected_scenario,
-            safe_target,
-            correlation_run_id=run_id,
-        )
-        after = await probe_business_state(
-            verify_config,
-            run_id,
-            event_id=event_id,
-            event_type=event["id"],
-            expected_json=expected_processed_json,
-        )
-        probe_fields = (
-            "performed",
-            "method",
-            "target",
-            "status_code",
-            "latency_ms",
-            "expected_status",
-            "expected_json",
-            "passed",
-            "error",
-            "event_id",
-            "event_type",
-            "correlation_run_id",
-        )
-        result["summary"]["success"] = bool(
-            result["summary"]["success"] and after["passed"]
-        )
+        try:
+            result = await run_scenario(
+                selected_scenario,
+                safe_target,
+                correlation_run_id=run_id,
+            )
+        except Exception as exc:
+            # A transport exception may happen after the receiver processed the request.
+            # Never release the reservation or suggest an automatic retry.
+            try:
+                reservation = update_replay_attempt(
+                    run_id,
+                    event_id,
+                    attempt_id,
+                    state="outcome_unknown",
+                    detail_code="send_outcome_unknown",
+                    path=history_db,
+                )
+                reservation_warning = None
+            except HistoryError as history_exc:
+                reservation_warning = type(history_exc).__name__
+            return {
+                "executed": False,
+                "execution_started": True,
+                "execution_status": "outcome_unknown",
+                "request_may_have_been_sent": True,
+                "retry_allowed": False,
+                "replay_enabled": True,
+                "requires_confirmation": True,
+                "blocked": True,
+                "reason_code": "send_outcome_unknown",
+                "source_run_id": run_id,
+                "event_id": event_id,
+                "event_type": event["id"],
+                "target": safe_target,
+                "error_type": type(exc).__name__,
+                "replay_attempt": reservation,
+                "reservation_update_error_type": reservation_warning,
+                "message": (
+                    "The replay call ended with an exception after the durable reservation was "
+                    "created. The request may have reached the receiver. Do not retry. Inspect "
+                    "receiver logs and business state before any manual recovery."
+                ),
+            }
+
+        # Persist the replay result before performing the post-replay state probe.
+        # If the process stops during verification, the run and reservation remain visible.
+        preview_probe = _probe_summary(before)
         result["idempotency_guard"] = {
             "schema_version": 1,
             "event_id": event_id,
             "event_type": event["id"],
             "source_run_id": run_id,
-            "verified": bool(after["passed"]),
-            "pre_replay_probe": {
-                key: before[key] for key in probe_fields if key in before
-            },
-            "post_replay_probe": {
-                key: after[key] for key in probe_fields if key in after
-            },
+            "verified": False,
+            "pre_replay_probe": preview_probe,
+            "post_replay_probe": {},
         }
+        try:
+            reservation = update_replay_attempt(
+                run_id,
+                event_id,
+                attempt_id,
+                state="verification_pending",
+                replay_run_id=result["run_id"],
+                detail_code="post_probe_pending",
+                path=history_db,
+            )
+            reservation_warning = None
+        except HistoryError as exc:
+            reservation_warning = type(exc).__name__
+
+        history_saved = False
+        history_warning = None
+        try:
+            save_run(result, history_db)
+            history_saved = True
+        except HistoryError as exc:
+            history_warning = type(exc).__name__
+
+        post_probe_error_type = None
+        try:
+            after = await probe_business_state(
+                verify_config,
+                run_id,
+                event_id=event_id,
+                event_type=event["id"],
+                expected_json=expected_processed_json,
+            )
+        except Exception as exc:
+            # The request has already run. A failed verification transport is not a reason to
+            # issue another delivery; preserve an explicit unverified state.
+            post_probe_error_type = type(exc).__name__
+            after = {"performed": False, "passed": False}
+
+        verified = after.get("passed") is True
+        result["summary"]["success"] = bool(result["summary"]["success"] and verified)
+        result["idempotency_guard"] = {
+            "schema_version": 1,
+            "event_id": event_id,
+            "event_type": event["id"],
+            "source_run_id": run_id,
+            "verified": bool(verified),
+            "pre_replay_probe": preview_probe,
+            "post_replay_probe": _probe_summary(after),
+        }
+
         try:
             save_run(result, history_db)
             history_saved = True
             history_warning = None
         except HistoryError as exc:
             history_saved = False
-            history_warning = str(exc)
+            history_warning = type(exc).__name__
+
+        if not history_saved:
+            final_state = "history_save_failed"
+            detail_code = "run_history_unavailable"
+        elif post_probe_error_type is not None:
+            final_state = "verification_failed"
+            detail_code = "post_probe_transport_error"
+        elif verified:
+            final_state = "verified"
+            detail_code = "post_probe_passed"
+        else:
+            final_state = "unverified"
+            detail_code = "post_probe_mismatch"
+
+        try:
+            reservation = update_replay_attempt(
+                run_id,
+                event_id,
+                attempt_id,
+                state=final_state,
+                replay_run_id=result["run_id"],
+                detail_code=detail_code,
+                path=history_db,
+            )
+            reservation_warning = None
+        except HistoryError as exc:
+            reservation_warning = type(exc).__name__
 
         return {
             "executed": True,
+            "execution_started": True,
+            "execution_status": final_state,
+            "request_may_have_been_sent": True,
+            "retry_allowed": False,
             "replay_enabled": True,
+            "requires_confirmation": True,
             "source_run_id": run_id,
             "run_id": result["run_id"],
             "correlation_run_id": result["correlation_run_id"],
@@ -3301,13 +3492,18 @@ def create_server(
             "history_warning": history_warning,
             "pre_replay_probe": before,
             "post_replay_probe": after,
-            "idempotency_verified": bool(after["passed"]),
+            "post_replay_probe_error_type": post_probe_error_type,
+            "idempotency_verified": bool(verified),
+            "replay_attempt": reservation,
+            "reservation_update_error_type": reservation_warning,
             "idempotency_boundary": (
-                "The supplied read-only assertions matched before and after this replay. "
-                "The receiver must still enforce atomic deduplication by event ID to protect "
-                "against concurrent requests between the preflight probe and the POST."
+                "A durable single-attempt reservation prevents HookStorm from submitting the same "
+                "source-run/event pair twice. The business-state assertion verifies the observed "
+                "postcondition; the receiver must still enforce atomic deduplication by event ID "
+                "against concurrent requests outside this HookStorm process."
             ),
         }
+
 
     return server
 
