@@ -2425,7 +2425,6 @@ def create_server(
                         "status_code": verification.get("status_code"),
                         "latency_ms": verification.get("latency_ms"),
                         "passed": verification.get("passed"),
-                        "error": verification.get("error"),
                     }
                 )
 
@@ -2481,7 +2480,11 @@ def create_server(
                     provider_evidence = {
                         "provider": "github",
                         "source": "github_repository_webhook_delivery_api",
-                        "status": "observed",
+                        "status": (
+                            "identity_mismatch"
+                            if requested_delivery_id_matches is False
+                            else "observed"
+                        ),
                         "complete": True,
                         "count": 1,
                         "identity_match": requested_delivery_id_matches,
@@ -2572,7 +2575,7 @@ def create_server(
                     provider_evidence = {
                         "provider": "stripe",
                         "source": "stripe_events_api",
-                        "status": "observed",
+                        "status": "identity_mismatch" if not identity_match else "observed",
                         "complete": True,
                         "count": 1,
                         "identity_match": identity_match,
