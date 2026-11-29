@@ -1183,6 +1183,8 @@ def create_server(
             "If Loki is configured, "
             "read-only receiver log searches require an exact event ID and a bounded 24-hour time window; "
             "the server uses a fixed operator-configured label selector and never accepts arbitrary LogQL. "
+            "Trusted OTLP JSON exports can be inspected from the configured evidence directory using explicit "
+            "hookstorm.* identity and outcome attributes; the LogRecord Body is not used for root-cause inference. "
             "Stripe Events API search is not a per-endpoint delivery-attempt log. Use the guarded replay tool when a scenario has a read-only "
             "verify endpoint; it requires pre- and post-replay state assertions and keeps the same "
             "event ID and source-run correlation value."
