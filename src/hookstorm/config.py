@@ -31,7 +31,7 @@ class _UniqueKeySafeLoader(yaml.SafeLoader):
         self._alias_count = 0
         super().__init__(stream)
 
-    def compose_node(self, parent: Any, index: Any) -> yaml.Node:
+    def compose_node(self, parent: Any, index: Any) -> Any:
         if self.check_event(AliasEvent):
             self._alias_count += 1
             if self._alias_count > _MAX_YAML_ALIASES:
