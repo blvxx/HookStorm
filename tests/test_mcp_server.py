@@ -1536,7 +1536,6 @@ def test_unified_investigation_fails_closed_when_one_selected_source_is_unavaila
     assert result["receiver_evidence"]["root_cause"]["confirmed"] is False
 
 
-
 def _investigation_receiver_evidence(
     tmp_path: Path,
     *,
@@ -1823,3 +1822,62 @@ def test_unified_investigation_filters_shopify_attempts_by_exact_identity(
         "private Shopify CLI stderr",
     ):
         assert secret not in serialized
+
+
+
+def test_unified_investigation_does_not_expose_saved_verification_error_text(
+    tmp_path: Path,
+) -> None:
+    scenario_path = _scenario_file(tmp_path)
+    db = tmp_path / "history.sqlite3"
+    run_id = _failed_run(
+        scenario_path,
+        "http://127.0.0.1:8000/webhook",
+        db,
+    )
+    stored = get_run(run_id, db)
+    stored["verification"] = {
+        "method": "GET",
+        "target": "http://127.0.0.1:8000/state",
+        "status_code": 409,
+        "latency_ms": 2.0,
+        "passed": False,
+        "expected_status": False,
+        "expected_json": False,
+        "error": "private-verification-diagnostic-must-not-leak",
+    }
+    save_run(stored, db)
+    _investigation_receiver_evidence(
+        tmp_path,
+        event_id="evt_replay",
+        provider="test",
+        provider_delivery_id="evt_replay",
+        request_id="req_123",
+    )
+    server = create_server(
+        history_db=db,
+        scenario_root=tmp_path,
+        evidence_root=tmp_path,
+        enable_replay=False,
+    )
+
+    result = _call_tool(
+        server,
+        "hookstorm_investigate_delivery",
+        {
+            "event_id": "evt_replay",
+            "start": "2026-11-28T10:00:00Z",
+            "end": "2026-11-28T11:00:00Z",
+            "sources": ["jsonl"],
+            "evidence_path": "receiver.jsonl",
+            "run_id": run_id,
+            "scenario_path": "scenarios/replay.yaml",
+        },
+    )
+
+    verification = next(
+        item for item in result["idempotency_state_checks"]
+        if item["stage"] == "scenario_post_run_verification"
+    )
+    assert "error" not in verification
+    assert "private-verification-diagnostic-must-not-leak" not in json.dumps(result)
