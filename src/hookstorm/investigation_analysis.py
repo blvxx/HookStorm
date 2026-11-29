@@ -275,6 +275,24 @@ def build_evidence_consistency_report(
         limitations.append("Local history reached its configured lookback limit; older matching runs may exist.")
     if _list(history.get("warnings")):
         limitations.append("One or more local history records could not be inspected.")
+    replay_attempt = _dict(history.get("replay_attempt"))
+    if replay_attempt:
+        observations.append(
+            {
+                "id": "guarded_replay_attempt_recorded",
+                "kind": "guarded_replay_state",
+                "source": "hookstorm_local_history",
+                "state": replay_attempt.get("state"),
+                "replay_run_id": replay_attempt.get("replay_run_id"),
+                "detail_code": replay_attempt.get("detail_code"),
+                "detail": (
+                    "A durable single-attempt reservation exists for this source run and event. "
+                    "Do not start another replay automatically."
+                ),
+            }
+        )
+    if history.get("replay_attempt_history_complete") is False:
+        limitations.append("Durable guarded replay-attempt state could not be inspected.")
     for run in runs:
         matching_deliveries = [
             _dict(item)
@@ -527,6 +545,17 @@ def build_root_cause_explanation(
                     "run_id": observation.get("run_id"),
                 }
             )
+        elif observation.get("id") == "guarded_replay_attempt_recorded":
+            confirmed_facts.append(
+                {
+                    "id": "guarded_replay_attempt_recorded",
+                    "source": observation.get("source"),
+                    "fact": observation.get("detail"),
+                    "state": observation.get("state"),
+                    "replay_run_id": observation.get("replay_run_id"),
+                    "detail_code": observation.get("detail_code"),
+                }
+            )
         elif observation.get("id") in {"idempotency_probe_passed", "idempotency_probe_failed"}:
             confirmed_facts.append(
                 {
@@ -555,6 +584,10 @@ def build_root_cause_explanation(
     if provider_link_conflicts:
         recommendations.append(
             "Resolve provider/local identity or fingerprint mismatches before treating the provider attempt and local reproduction as the same delivery."
+        )
+    if _dict(history.get("replay_attempt")):
+        recommendations.append(
+            "Do not retry this source-run/event pair automatically. Inspect the durable replay-attempt state, saved replay run if available, receiver logs, and business state before deciding on manual recovery."
         )
     if provider.get("provider") == "stripe":
         recommendations.append(
@@ -671,6 +704,26 @@ def build_replay_recommendation(
         }
 
     run = selected[0]
+    if history.get("replay_attempt_history_complete") is False:
+        return {
+            **base,
+            "status": "blocked",
+            "headline": "Durable replay-attempt state could not be inspected.",
+            "summary": "HookStorm cannot rule out an earlier or uncertain replay attempt for this event. Restore access to local history before considering another replay.",
+            "reason_codes": ["replay_attempt_history_unavailable"],
+            "source_run_id": selected_run_id,
+        }
+    existing_attempt = _dict(history.get("replay_attempt"))
+    if existing_attempt:
+        return {
+            **base,
+            "status": "blocked",
+            "headline": "A durable replay attempt already exists for this source run and event.",
+            "summary": "The earlier attempt may have completed, failed verification, or ended ambiguously. Inspect its state and the receiver's business state; HookStorm will not recommend an automatic retry.",
+            "reason_codes": ["replay_attempt_already_reserved"],
+            "source_run_id": selected_run_id,
+            "replay_attempt": existing_attempt,
+        }
     if history.get("lookback_may_be_incomplete") is True or _list(history.get("warnings")):
         return {
             **base,

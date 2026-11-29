@@ -122,6 +122,25 @@ def _initialize(connection: sqlite3.Connection) -> None:
         "CREATE INDEX IF NOT EXISTS idx_runs_scenario_started "
         "ON runs(scenario, started_at DESC)"
     )
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS replay_attempts (
+            source_run_id TEXT NOT NULL,
+            event_id TEXT NOT NULL,
+            attempt_id TEXT NOT NULL UNIQUE,
+            state TEXT NOT NULL,
+            replay_run_id TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            detail_code TEXT,
+            PRIMARY KEY (source_run_id, event_id)
+        )
+        """
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_replay_attempts_state "
+        "ON replay_attempts(state, updated_at DESC)"
+    )
     connection.commit()
 
 
@@ -218,6 +237,7 @@ def _sanitize_result(result: dict[str, Any]) -> dict[str, Any]:
             "expected_status",
             "expected_json",
             "passed",
+            "state",
             "event_id",
             "event_type",
             "correlation_run_id",
@@ -468,6 +488,12 @@ def _validate_run_result(result: dict[str, Any], label: str) -> None:
             probe = guard.get(phase)
             if not isinstance(probe, dict) or not isinstance(probe.get("passed"), bool):
                 raise HistoryError(f"{label} idempotency_guard.{phase} must contain a boolean passed value")
+            if phase == "post_replay_probe" and probe.get("state") in {"pending", "unavailable"}:
+                if probe.get("performed") is not False or probe.get("passed") is not False:
+                    raise HistoryError(
+                        f"{label} idempotency_guard.{phase} pending state must be explicitly unperformed"
+                    )
+                continue
             for field in ("event_id", "event_type", "correlation_run_id"):
                 expected = (
                     guard["event_id"]
@@ -1054,3 +1080,314 @@ def compare_history_file(
         latency_threshold_pct=latency_threshold_pct,
         allow_config_change=allow_config_change,
     )
+
+
+_REPLAY_ATTEMPT_STATES = {
+    "in_progress",
+    "verification_pending",
+    "verified",
+    "unverified",
+    "outcome_unknown",
+    "verification_failed",
+    "history_save_failed",
+}
+
+
+def _validate_replay_identity(source_run_id: str, event_id: str) -> None:
+    for label, value in (("source_run_id", source_run_id), ("event_id", event_id)):
+        if (
+            not isinstance(value, str)
+            or not value.strip()
+            or len(value) > 256
+            or any(ord(character) < 33 or ord(character) == 127 for character in value)
+        ):
+            raise HistoryError(
+                f"Replay {label} must contain 1–256 printable ASCII characters"
+            )
+
+
+def _replay_attempt_row(row: sqlite3.Row | None) -> dict[str, Any] | None:
+    if row is None:
+        return None
+    return {
+        "source_run_id": row["source_run_id"],
+        "event_id": row["event_id"],
+        "attempt_id": row["attempt_id"],
+        "state": row["state"],
+        "replay_run_id": row["replay_run_id"],
+        "created_at": row["created_at"],
+        "updated_at": row["updated_at"],
+        "detail_code": row["detail_code"],
+    }
+
+
+def claim_replay_attempt(
+    source_run_id: str,
+    event_id: str,
+    attempt_id: str,
+    path: str | Path | None = None,
+) -> tuple[bool, dict[str, Any]]:
+    """Atomically reserve one replay for a source-run/event pair.
+
+    The unique key is intentionally permanent: uncertain or completed attempts are
+    never silently released for a retry. An operator must inspect the saved attempt.
+    """
+    _validate_replay_identity(source_run_id, event_id)
+    if (
+        not isinstance(attempt_id, str)
+        or not attempt_id
+        or len(attempt_id) > 128
+        or not attempt_id.isascii()
+        or any(ord(character) < 33 or ord(character) > 126 for character in attempt_id)
+    ):
+        raise HistoryError("Replay attempt_id must contain 1–128 printable ASCII characters")
+
+    from datetime import UTC, datetime
+
+    now = datetime.now(UTC).isoformat(timespec="milliseconds")
+    connection = _connect(path)
+    try:
+        _initialize(connection)
+        connection.execute("BEGIN IMMEDIATE")
+        row = connection.execute(
+            """
+            SELECT source_run_id, event_id, attempt_id, state, replay_run_id,
+                   created_at, updated_at, detail_code
+            FROM replay_attempts
+            WHERE source_run_id = ? AND event_id = ?
+            """,
+            (source_run_id, event_id),
+        ).fetchone()
+        if row is not None:
+            connection.commit()
+            existing = _replay_attempt_row(row)
+            assert existing is not None
+            return False, existing
+
+        connection.execute(
+            """
+            INSERT INTO replay_attempts (
+                source_run_id, event_id, attempt_id, state,
+                replay_run_id, created_at, updated_at, detail_code
+            ) VALUES (?, ?, ?, 'in_progress', NULL, ?, ?, NULL)
+            """,
+            (source_run_id, event_id, attempt_id, now, now),
+        )
+        connection.commit()
+        row = connection.execute(
+            """
+            SELECT source_run_id, event_id, attempt_id, state, replay_run_id,
+                   created_at, updated_at, detail_code
+            FROM replay_attempts
+            WHERE source_run_id = ? AND event_id = ?
+            """,
+            (source_run_id, event_id),
+        ).fetchone()
+        claimed = _replay_attempt_row(row)
+        assert claimed is not None
+        return True, claimed
+    except sqlite3.Error as exc:
+        try:
+            connection.rollback()
+        except sqlite3.Error:
+            pass
+        raise HistoryError(f"Cannot reserve guarded replay attempt: {exc}") from exc
+    finally:
+        connection.close()
+
+
+def update_replay_attempt(
+    source_run_id: str,
+    event_id: str,
+    attempt_id: str,
+    *,
+    state: str,
+    replay_run_id: str | None = None,
+    detail_code: str | None = None,
+    path: str | Path | None = None,
+) -> dict[str, Any]:
+    """Update a replay reservation without ever releasing its unique event claim."""
+    _validate_replay_identity(source_run_id, event_id)
+    if not isinstance(state, str) or state not in _REPLAY_ATTEMPT_STATES:
+        raise HistoryError("Replay attempt state is not recognized")
+    if replay_run_id is not None and (
+        not isinstance(replay_run_id, str)
+        or not replay_run_id
+        or len(replay_run_id) > 128
+        or not replay_run_id.isascii()
+        or any(ord(character) < 33 or ord(character) > 126 for character in replay_run_id)
+    ):
+        raise HistoryError("Replay run ID must contain 1–128 printable ASCII characters")
+    if detail_code is not None and (
+        not isinstance(detail_code, str)
+        or not detail_code
+        or len(detail_code) > 80
+        or not detail_code.replace("_", "").isalnum()
+        or not detail_code.isascii()
+    ):
+        raise HistoryError("Replay detail code must be a short ASCII identifier")
+
+    from datetime import UTC, datetime
+
+    now = datetime.now(UTC).isoformat(timespec="milliseconds")
+    connection = _connect(path)
+    try:
+        _initialize(connection)
+        existing = connection.execute(
+            """
+            SELECT state
+            FROM replay_attempts
+            WHERE source_run_id = ? AND event_id = ? AND attempt_id = ?
+            """,
+            (source_run_id, event_id, attempt_id),
+        ).fetchone()
+        if existing is None:
+            raise HistoryError(
+                "Guarded replay reservation was not found or no longer belongs to this attempt"
+            )
+        allowed_transitions = {
+            "in_progress": {
+                "verification_pending",
+                "verified",
+                "unverified",
+                "outcome_unknown",
+                "verification_failed",
+                "history_save_failed",
+            },
+            "verification_pending": {
+                "verified",
+                "unverified",
+                "verification_failed",
+                "history_save_failed",
+            },
+        }
+        current_state = existing["state"]
+        if (
+            state != current_state
+            and state not in allowed_transitions.get(current_state, set())
+        ):
+            raise HistoryError(
+                "Guarded replay attempt state cannot move backwards or change after completion"
+            )
+        cursor = connection.execute(
+            """
+            UPDATE replay_attempts
+            SET state = ?, replay_run_id = COALESCE(?, replay_run_id),
+                updated_at = ?, detail_code = ?
+            WHERE source_run_id = ? AND event_id = ? AND attempt_id = ?
+            """,
+            (
+                state,
+                replay_run_id,
+                now,
+                detail_code,
+                source_run_id,
+                event_id,
+                attempt_id,
+            ),
+        )
+        if cursor.rowcount != 1:
+            raise HistoryError("Guarded replay reservation was not found or no longer belongs to this attempt")
+        connection.commit()
+        row = connection.execute(
+            """
+            SELECT source_run_id, event_id, attempt_id, state, replay_run_id,
+                   created_at, updated_at, detail_code
+            FROM replay_attempts
+            WHERE source_run_id = ? AND event_id = ?
+            """,
+            (source_run_id, event_id),
+        ).fetchone()
+        updated = _replay_attempt_row(row)
+        assert updated is not None
+        return updated
+    except sqlite3.Error as exc:
+        try:
+            connection.rollback()
+        except sqlite3.Error:
+            pass
+        raise HistoryError(f"Cannot update guarded replay attempt: {exc}") from exc
+    finally:
+        connection.close()
+
+
+def get_replay_attempt(
+    source_run_id: str,
+    event_id: str,
+    path: str | Path | None = None,
+) -> dict[str, Any] | None:
+    """Return the durable reservation state for one source-run/event pair."""
+    _validate_replay_identity(source_run_id, event_id)
+    connection = _connect(path)
+    try:
+        _initialize(connection)
+        row = connection.execute(
+            """
+            SELECT source_run_id, event_id, attempt_id, state, replay_run_id,
+                   created_at, updated_at, detail_code
+            FROM replay_attempts
+            WHERE source_run_id = ? AND event_id = ?
+            """,
+            (source_run_id, event_id),
+        ).fetchone()
+        return _replay_attempt_row(row)
+    except sqlite3.Error as exc:
+        raise HistoryError(f"Cannot read guarded replay attempt: {exc}") from exc
+    finally:
+        connection.close()
+
+
+def find_linked_replay_runs(
+    source_run_id: str,
+    event_id: str,
+    path: str | Path | None = None,
+    *,
+    limit: int = 10_000,
+) -> dict[str, Any]:
+    """Find legacy replay runs before reservation support was introduced.
+
+    The scan is bounded. If the bound is reached, callers must fail closed because
+    an older matching replay may exist beyond the inspected history window.
+    """
+    _validate_replay_identity(source_run_id, event_id)
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 50_000:
+        raise HistoryError("Replay history scan limit must be between 1 and 50000")
+
+    connection = _connect(path)
+    try:
+        _initialize(connection)
+        rows = connection.execute(
+            """
+            SELECT run_id, scenario, started_at, target, success,
+                   total_deliveries, passed, failed, attempts, duration_ms, result_json
+            FROM runs
+            WHERE run_id != ?
+            ORDER BY rowid DESC
+            LIMIT ?
+            """,
+            (source_run_id, limit + 1),
+        ).fetchall()
+        complete = len(rows) <= limit
+        matches: list[str] = []
+        for row in rows[:limit]:
+            stored_json = row["result_json"]
+            ensure_json_nesting_depth(stored_json, label="Stored run JSON")
+            result = json.loads(stored_json)
+            _validate_run_result(result, "Stored run")
+            _validate_stored_row_metadata(row, result)
+            if result.get("correlation_run_id") != source_run_id:
+                continue
+            if any(
+                isinstance(item, dict) and item.get("event_id") == event_id
+                for item in result.get("deliveries", [])
+            ):
+                matches.append(str(row["run_id"]))
+        return {
+            "matching_run_ids": matches,
+            "complete": complete,
+            "inspected_runs": min(len(rows), limit),
+        }
+    except (JSONNestingError, RecursionError, sqlite3.Error, json.JSONDecodeError) as exc:
+        raise HistoryError(f"Cannot inspect linked replay history: {exc}") from exc
+    finally:
+        connection.close()

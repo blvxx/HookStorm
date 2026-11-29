@@ -12,6 +12,10 @@
 - Add a conservative guarded-replay recommendation that requires a verified failed local event, matching scenario fingerprint, loopback target, read-only idempotency guard, complete local history, and no unresolved prior replay; recommendations never execute requests.
 - Persist sanitized pre- and post-replay idempotency probe outcomes in local history; expose the known before/after order without storing expected business values or response bodies.
 - Treat a failed post-replay idempotency assertion as an unsuccessful guarded run even if the webhook HTTP request itself succeeded.
+- Add atomic, durable per-source-run/event replay reservations to prevent concurrent or automatic duplicate replays across MCP processes sharing local history.
+- Persist the sanitized replay result and pending postcondition before post-replay verification; preserve ambiguous-send, failed-verification, and history-write states without releasing the reservation.
+- Surface durable replay-attempt state in investigation reports and block replay recommendations when an earlier attempt exists or reservation history is unavailable.
+- Detect legacy linked replay runs before enabling new reservations, failing closed when the bounded history scan is incomplete.
 - Add read-only GitHub repository webhook delivery listing and detail retrieval with a bounded, sanitized API response.
 - Add Stripe Event retrieval with canonical payload fingerprints while explicitly distinguishing Event objects from per-endpoint delivery attempt history.
 - Add Shopify webhook delivery log retrieval through the authenticated Shopify CLI 5.1+ JSON interface.

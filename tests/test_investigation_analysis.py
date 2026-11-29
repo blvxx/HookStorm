@@ -506,3 +506,30 @@ def test_replay_recommendation_blocks_when_local_history_is_incomplete() -> None
 
     assert recommendation["status"] == "blocked"
     assert recommendation["reason_codes"] == ["local_history_incomplete"]
+
+
+def test_replay_recommendation_blocks_when_durable_attempt_is_present() -> None:
+    history = _replay_candidate_history()
+    history["replay_attempt"] = {
+        "source_run_id": "run_source_1",
+        "event_id": "evt_123",
+        "attempt_id": "attempt_1",
+        "state": "outcome_unknown",
+        "replay_run_id": None,
+        "detail_code": "send_outcome_unknown",
+    }
+    recommendation = _recommend_replay(history)
+
+    assert recommendation["status"] == "blocked"
+    assert recommendation["reason_codes"] == ["replay_attempt_already_reserved"]
+    assert recommendation["replay_attempt"]["state"] == "outcome_unknown"
+
+
+def test_replay_recommendation_blocks_when_reservation_history_cannot_be_read() -> None:
+    history = _replay_candidate_history()
+    history["replay_attempt_history_complete"] = False
+
+    recommendation = _recommend_replay(history)
+
+    assert recommendation["status"] == "blocked"
+    assert recommendation["reason_codes"] == ["replay_attempt_history_unavailable"]
