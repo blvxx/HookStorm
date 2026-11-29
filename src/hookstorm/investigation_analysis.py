@@ -182,6 +182,25 @@ def build_evidence_consistency_report(
                     "delivery_attempt_history_available": provider.get("delivery_attempt_history_available"),
                 }
             )
+            if provider.get("provider") in {"github", "shopify"}:
+                provider_status_codes = sorted(
+                    {
+                        record.get("status_code")
+                        for record in _list(provider.get("records"))
+                        if isinstance(_dict(record).get("status_code"), int)
+                        and not isinstance(_dict(record).get("status_code"), bool)
+                    }
+                )
+                if provider_status_codes:
+                    observations.append(
+                        {
+                            "id": "provider_http_status_observed",
+                            "kind": "provider_http_response",
+                            "source": provider.get("source"),
+                            "status_codes": provider_status_codes,
+                            "detail": "Provider delivery records contain these observed HTTP response status codes.",
+                        }
+                    )
 
         if provider.get("provider") == "stripe":
             if provider.get("delivery_attempt_history_available") is False:
@@ -280,6 +299,25 @@ def build_evidence_consistency_report(
                     "detail": "HookStorm recorded a local delivery result for this event; it is a reproduction observation, not proof of production behaviour.",
                 }
             )
+            local_status_codes = sorted(
+                {
+                    attempt.get("status_code")
+                    for attempt in _list(delivery.get("attempts"))
+                    if isinstance(_dict(attempt).get("status_code"), int)
+                    and not isinstance(_dict(attempt).get("status_code"), bool)
+                }
+            )
+            if local_status_codes:
+                observations.append(
+                    {
+                        "id": "local_http_status_observed",
+                        "kind": "local_reproduction_http_response",
+                        "source": "hookstorm_local_history",
+                        "run_id": run.get("run_id"),
+                        "status_codes": local_status_codes,
+                        "detail": "These HTTP status codes were recorded by the local HookStorm reproduction.",
+                    }
+                )
 
     state_checks = [_dict(item) for item in idempotency_state_checks]
     failed_state_checks = [
@@ -463,6 +501,16 @@ def build_root_cause_explanation(
                     "source": observation.get("source"),
                     "fact": observation.get("detail")
                     or f"Receiver source {observation.get('source')} returned matching records.",
+                }
+            )
+        elif observation.get("id") in {"provider_http_status_observed", "local_http_status_observed"}:
+            confirmed_facts.append(
+                {
+                    "id": observation.get("id"),
+                    "source": observation.get("source"),
+                    "fact": observation.get("detail"),
+                    "status_codes": observation.get("status_codes"),
+                    "run_id": observation.get("run_id"),
                 }
             )
         elif observation.get("id") in {"idempotency_probe_passed", "idempotency_probe_failed"}:
