@@ -3390,6 +3390,7 @@ def create_server(
         # Persist the replay result before performing the post-replay state probe.
         # If the process stops during verification, the run and reservation remain visible.
         preview_probe = _probe_summary(before)
+        delivery_success = bool(result["summary"]["success"])
         result["summary"]["success"] = False
         result["idempotency_guard"] = {
             "schema_version": 1,
@@ -3442,7 +3443,7 @@ def create_server(
             after = {"performed": False, "passed": False, "state": "unavailable"}
 
         verified = after.get("passed") is True
-        result["summary"]["success"] = bool(result["summary"]["success"] and verified)
+        result["summary"]["success"] = bool(delivery_success and verified)
         result["idempotency_guard"] = {
             "schema_version": 1,
             "event_id": event_id,
