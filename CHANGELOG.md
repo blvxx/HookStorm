@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Scenario validation and safety
+
+- Bound scenario YAML files to 16 MiB and 16 aliases, cap aggregate encoded payloads at 16 MiB while retaining the 1 MiB per-event limit, and reject injected fault attempts beyond `retry.max_attempts`.
+
 ### MCP investigation
 
 - Add a versioned Unified Investigation Report that summarizes evidence status, confirmed cause, findings, timeline completeness, replay state, manual next steps, and proof boundaries without executing actions or exposing payloads.
