@@ -12,6 +12,12 @@
 
 **Do not position it as:** a hosted webhook gateway, an APM replacement, a provider redelivery service, an autonomous production incident fixer, or a guarantee that duplicates can never happen. HookStorm is a local-first testing and investigation tool; external systems and receiver-side atomic idempotency remain important.
 
+## Category distinction
+
+Do not market HookStorm as a replacement for webhook delivery infrastructure. Hookdeck describes its product as a managed event gateway for receiving, routing, transforming, and delivering events; Svix focuses on webhook sending infrastructure, delivery attempts, retry handling, and monitoring. Those products address adjacent but different jobs. HookStorm's strongest positioning is the **receiver-side engineering workflow before and during debugging**: create repeatable failure scenarios, validate a consumer's retry/idempotency behavior locally, and assemble evidence from configured logs and provider APIs.
+
+This avoids a weak “we do everything better” comparison. Explain what HookStorm complements: it tests the reliability of the application that receives webhooks, regardless of whether the upstream events come from a hosted gateway, a provider, or a custom system.
+
 ## Who to reach first
 
 1. Backend and platform engineers who own webhook consumers in Python services.
@@ -134,3 +140,11 @@ Do not announce a “stable” or production-ready product until the release che
 - Show synthetic data in recordings; never expose local history, real provider IDs, credentials, or customer logs.
 - State supported provider APIs and their limitations precisely.
 - Keep the alpha label visible while the product remains pre-1.0.
+
+
+## Official launch references
+
+- Hacker News [Show HN guidelines](https://news.ycombinator.com/showhn.html): submit something people can actually run, make it easy to try, and do not ask friends to vote or comment.
+- Product Hunt [How to promote a launch](https://help.producthunt.com/en/articles/17734384-5-how-to-promote-your-launch-and-what-to-avoid): seek genuine feedback; do not request or buy upvotes, spam, or mass-message strangers.
+- Product Hunt [How launches work](https://help.producthunt.com/en/articles/17734306-1-how-product-hunt-works): makers can submit their own product; use a personal maker account and prepare the page and assets.
+- Adjacent-category examples: [Hookdeck Basics](https://hookdeck.com/docs/hookdeck-basics) and [Svix webhook monitoring](https://www.svix.com/webhook-monitoring/). Recheck their current positioning before writing any direct comparison.
