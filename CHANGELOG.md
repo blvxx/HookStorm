@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.0a1 — First public alpha preview (2026-11-29)
+
 ### Generated workflow pin
 
 - Refresh the HookStorm commit pinned by generated and copy-ready GitHub Actions workflows to the reviewed `90454183f795194c190b4d52bab578fd75e52427` main commit, so new integrations receive the current PR/staging trust boundary and scenario-input safeguards.
@@ -52,12 +54,9 @@
 - Analyze all matching records within the requested OTLP source limit while returning at most 100 sanitized record details.
 - Keep provider adapters read-only; retain explicit opt-in and loopback-only replay, and document the remaining receiver-side atomic-deduplication requirement.
 
-## Unreleased
-
 ### Security
 
 - Pin webhook and verification connections to the exact DNS address set resolved before the run, preventing connection-time re-resolution from bypassing target validation while preserving the original hostname for HTTP Host and TLS SNI.
-## 0.1.0a1 — First public alpha preview (2026-11-28)
 
 ### MCP integration
 
