@@ -632,3 +632,45 @@ def test_otlp_json_source_rejects_paths_outside_root_and_result_truncation(
     assert batch.truncated is True
     assert batch.complete is False
     assert len(batch.records) == 1
+
+
+def test_otlp_export_record_count_cap_marks_evidence_incomplete(tmp_path) -> None:
+    from hookstorm.evidence_sources import OtlpJsonEvidenceSource
+
+    record = {
+        "timeUnixNano": "1795860900123456789",
+        "severityNumber": 17,
+        "severityText": "ERROR",
+        "attributes": [
+            {"key": "hookstorm.event_id", "value": {"stringValue": "evt_otel_1"}},
+            {"key": "hookstorm.provider", "value": {"stringValue": "stripe"}},
+            {"key": "hookstorm.provider_delivery_id", "value": {"stringValue": "evt_otel_1"}},
+            {"key": "hookstorm.outcome", "value": {"stringValue": "rejected"}},
+            {"key": "hookstorm.error_code", "value": {"stringValue": "signature_invalid"}},
+        ],
+    }
+    export = {
+        "resourceLogs": [
+            {
+                "scopeLogs": [
+                    {
+                        "logRecords": [record for _ in range(10_001)],
+                    }
+                ]
+            }
+        ]
+    }
+    path = tmp_path / "many-otel-records.json"
+    path.write_text(json.dumps(export), encoding="utf-8")
+    batch = OtlpJsonEvidenceSource(path.name, root=tmp_path).search(
+        EvidenceQuery(
+            event_id="evt_otel_1",
+            provider="stripe",
+            provider_delivery_id="evt_otel_1",
+            limit=25,
+        )
+    )
+    assert batch.truncated is True
+    assert batch.complete is False
+    assert len(batch.records) == 25
+    assert batch.metadata["candidate_record_count"] == 10_000
