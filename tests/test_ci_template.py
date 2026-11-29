@@ -27,6 +27,11 @@ def test_external_workflow_template_has_safe_triggers_and_permissions() -> None:
 
     validation_job = workflow["jobs"]["validate-scenario"]
     assert validation_job["if"] == "github.event_name == 'pull_request'"
+    validation_step = next(
+        step for step in validation_job["steps"]
+        if step.get("name") == "Validate scenario without staging access"
+    )
+    assert validation_step["run"] == 'hookstorm validate "scenarios/webhook.yaml"'
     assert "environment" not in validation_job
     assert "secrets." not in str(validation_job)
     assert "HOOKSTORM_TARGET_URL" not in str(validation_job)
