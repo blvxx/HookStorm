@@ -900,3 +900,325 @@ class OtlpJsonEvidenceSource:
                 "candidate_record_count": candidate_count,
             },
         )
+
+
+_DATADOG_SITES = {
+    "datadoghq.com",
+    "us3.datadoghq.com",
+    "us5.datadoghq.com",
+    "datadoghq.eu",
+    "ap1.datadoghq.com",
+    "ap2.datadoghq.com",
+    "uk1.datadoghq.com",
+    "ddog-gov.com",
+    "us2.ddog-gov.com",
+}
+_DATADOG_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$")
+_DATADOG_INDEX_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$")
+
+
+def _datadog_attribute(attributes: dict[str, Any], name: str) -> Any:
+    """Read only an explicitly named attribute from flat or nested Datadog log attributes."""
+    containers = [attributes]
+    nested = attributes.get("attributes")
+    if isinstance(nested, dict):
+        containers.append(nested)
+    for container in containers:
+        if name in container:
+            return container[name]
+        current: Any = container
+        for segment in name.split("."):
+            if not isinstance(current, dict) or segment not in current:
+                current = None
+                break
+            current = current[segment]
+        if current is not None:
+            return current
+    return None
+
+
+def _datadog_severity(attributes: dict[str, Any]) -> tuple[str, str | None, int | None] | None:
+    number = _datadog_attribute(attributes, "severityNumber")
+    text = _datadog_attribute(attributes, "severityText")
+    if number is not None or text is not None:
+        return _otlp_severity({"severityNumber": number, "severityText": text})
+    raw = attributes.get("status") or _datadog_attribute(attributes, "severity")
+    if not isinstance(raw, str):
+        return None
+    normalized = raw.strip().upper()
+    mapping = {
+        "TRACE": "debug",
+        "DEBUG": "debug",
+        "INFO": "info",
+        "WARN": "warning",
+        "WARNING": "warning",
+        "ERROR": "error",
+        "FATAL": "critical",
+        "CRITICAL": "critical",
+    }
+    severity = mapping.get(normalized)
+    if severity is None:
+        return None
+    return severity, normalized, None
+
+
+def _normalize_datadog_log(log: Any) -> tuple[dict[str, Any] | None, bool]:
+    """Normalize only explicit HookStorm identity and diagnostic attributes from a Datadog log."""
+    if not isinstance(log, dict):
+        return None, True
+    attributes = log.get("attributes")
+    if not isinstance(attributes, dict):
+        return None, True
+    event_id = _datadog_attribute(attributes, "hookstorm.event_id")
+    if event_id is None:
+        return None, False
+    if not isinstance(event_id, str) or not _DATADOG_ID_RE.fullmatch(event_id):
+        return None, True
+
+    timestamp = _safe_text(attributes.get("timestamp"), 64)
+    severity_result = _datadog_severity(attributes)
+    outcome = _datadog_attribute(attributes, "hookstorm.outcome")
+    if timestamp is None or severity_result is None or not isinstance(outcome, str):
+        return None, True
+    if _timestamp_ns(timestamp) is None:
+        return None, True
+
+    provider = _datadog_attribute(attributes, "hookstorm.provider")
+    delivery_id = _datadog_attribute(attributes, "hookstorm.provider_delivery_id")
+    request_id = (
+        _datadog_attribute(attributes, "hookstorm.request_id")
+        or _datadog_attribute(attributes, "http.request.id")
+    )
+    event_type = _datadog_attribute(attributes, "hookstorm.event_type")
+    event_name = _datadog_attribute(attributes, "event.name")
+    component = (
+        _datadog_attribute(attributes, "hookstorm.component")
+        or attributes.get("service")
+        or _datadog_attribute(attributes, "service.name")
+    )
+    trace_id = (
+        _datadog_attribute(attributes, "trace_id")
+        or _datadog_attribute(attributes, "dd.trace_id")
+    )
+    span_id = (
+        _datadog_attribute(attributes, "span_id")
+        or _datadog_attribute(attributes, "dd.span_id")
+    )
+    severity, severity_text, severity_number = severity_result
+    normalized = {
+        "schema_version": 1,
+        "timestamp": timestamp,
+        "provider": provider,
+        "provider_delivery_id": delivery_id,
+        "event_id": event_id,
+        "event_type": event_type,
+        "event_name": event_name,
+        "request_id": request_id,
+        "trace_id": trace_id,
+        "span_id": span_id,
+        "component": component,
+        "severity": severity,
+        "severity_text": severity_text,
+        "severity_number": severity_number,
+        "outcome": outcome,
+        "error_code": _datadog_attribute(attributes, "hookstorm.error_code"),
+    }
+    parsed = _parse_record(normalized)
+    return parsed, parsed is None
+
+
+class DatadogEvidenceSource:
+    """Search Datadog Logs with exact HookStorm attributes and bounded read-only API queries."""
+
+    def __init__(
+        self,
+        *,
+        site: str | None = None,
+        api_key: str | None = None,
+        app_key: str | None = None,
+        index: str | None = None,
+        client: httpx.Client | None = None,
+    ) -> None:
+        configured_site = site if site is not None else os.getenv(
+            "HOOKSTORM_DATADOG_SITE", "datadoghq.com"
+        )
+        self._site = configured_site.strip().lower() if isinstance(configured_site, str) else ""
+        if self._site not in _DATADOG_SITES:
+            raise ReceiverEvidenceError(
+                "HOOKSTORM_DATADOG_SITE must be one of the supported Datadog site identifiers"
+            )
+        self._api_key = api_key if api_key is not None else os.getenv("HOOKSTORM_DATADOG_API_KEY")
+        self._app_key = app_key if app_key is not None else os.getenv("HOOKSTORM_DATADOG_APP_KEY")
+        for name, value in (
+            ("HOOKSTORM_DATADOG_API_KEY", self._api_key),
+            ("HOOKSTORM_DATADOG_APP_KEY", self._app_key),
+        ):
+            if (
+                not isinstance(value, str)
+                or not value
+                or len(value) > 8192
+                or any(ord(char) < 33 or ord(char) > 126 for char in value)
+            ):
+                raise ReceiverEvidenceError(
+                    f"{name} must be configured with a valid Datadog read credential"
+                )
+        configured_index = index if index is not None else os.getenv(
+            "HOOKSTORM_DATADOG_INDEX"
+        )
+        if configured_index is not None and (
+            not isinstance(configured_index, str)
+            or not _DATADOG_INDEX_RE.fullmatch(configured_index)
+        ):
+            raise ReceiverEvidenceError("HOOKSTORM_DATADOG_INDEX contains invalid characters")
+        self._index = configured_index
+        self._owns_client = client is None
+        self._client = client or httpx.Client(
+            timeout=httpx.Timeout(10.0, connect=4.0),
+            follow_redirects=False,
+            trust_env=False,
+        )
+
+    def __enter__(self) -> DatadogEvidenceSource:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.close()
+
+    def close(self) -> None:
+        if self._owns_client:
+            self._client.close()
+
+    @staticmethod
+    def _query_text(query: EvidenceQuery) -> str:
+        filters = [f'@hookstorm.event_id:"{query.event_id}"']
+        if query.provider is not None:
+            filters.append(f'@hookstorm.provider:"{query.provider}"')
+        if query.provider_delivery_id is not None:
+            filters.append(
+                f'@hookstorm.provider_delivery_id:"{query.provider_delivery_id}"'
+            )
+        if query.request_id is not None:
+            filters.append(f'@hookstorm.request_id:"{query.request_id}"')
+        return " AND ".join(filters)
+
+    @staticmethod
+    def _format_time(value: int) -> str:
+        seconds, nanoseconds = divmod(value, 1_000_000_000)
+        try:
+            moment = datetime.fromtimestamp(seconds, tz=UTC)
+        except (OverflowError, OSError, ValueError) as exc:
+            raise ReceiverEvidenceError("Datadog query time is outside the supported date range") from exc
+        return moment.strftime("%Y-%m-%dT%H:%M:%S") + f".{nanoseconds:09d}Z"
+
+    def search(self, query: EvidenceQuery) -> EvidenceBatch:
+        query = validate_evidence_query(query, require_window=True)
+        headers = {
+            "Accept": "application/json",
+            "Content-Type": "application/json",
+            "DD-API-KEY": self._api_key,
+            "DD-APPLICATION-KEY": self._app_key,
+            "User-Agent": "HookStorm-MCP",
+        }
+        filter_body: dict[str, Any] = {
+            "query": self._query_text(query),
+            "from": self._format_time(query.start_ns),
+            "to": self._format_time(query.end_ns),
+        }
+        if self._index is not None:
+            filter_body["indexes"] = [self._index]
+        request_body: dict[str, Any] = {
+            "filter": filter_body,
+            "page": {"limit": query.limit},
+            "sort": "timestamp",
+        }
+        if query.cursor is not None:
+            request_body["page"]["cursor"] = query.cursor
+
+        endpoint = f"https://api.{self._site}/api/v2/logs/events/search"
+        try:
+            with self._client.stream(
+                "POST",
+                endpoint,
+                json=request_body,
+                headers=headers,
+                follow_redirects=False,
+            ) as response:
+                body = bytearray()
+                for chunk in response.iter_bytes():
+                    if len(body) + len(chunk) > _MAX_LOKI_RESPONSE_BYTES:
+                        raise ReceiverEvidenceError(
+                            "Datadog log response exceeds the 2 MiB inspection limit"
+                        )
+                    body.extend(chunk)
+                status_code = response.status_code
+        except ReceiverEvidenceError:
+            raise
+        except httpx.TimeoutException as exc:
+            raise ReceiverEvidenceError("Datadog log query timed out") from exc
+        except httpx.HTTPError as exc:
+            raise ReceiverEvidenceError(
+                "Datadog log query failed before a response was received"
+            ) from exc
+
+        if not 200 <= status_code < 300:
+            if status_code in {401, 403}:
+                raise ReceiverEvidenceError(
+                    f"Datadog denied the log search (HTTP {status_code}); verify API/application keys and logs_read_data permission"
+                )
+            if status_code == 429:
+                raise ReceiverEvidenceError(
+                    "Datadog rate-limited the log search (HTTP 429); narrow the query window or retry later"
+                )
+            raise ReceiverEvidenceError(f"Datadog Logs Search API returned HTTP {status_code}")
+
+        try:
+            payload = json.loads(body)
+        except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
+            raise ReceiverEvidenceError("Datadog returned invalid JSON") from exc
+        if not isinstance(payload, dict):
+            raise ReceiverEvidenceError("Datadog returned an unsupported log-search response")
+        data = payload.get("data")
+        if data is None:
+            data = []
+        if not isinstance(data, list) or len(data) > query.limit:
+            raise ReceiverEvidenceError("Datadog returned an unexpected log result list")
+        meta = payload.get("meta")
+        page = meta.get("page") if isinstance(meta, dict) else {}
+        page = page if isinstance(page, dict) else {}
+        next_cursor = page.get("after")
+        if next_cursor is not None and (
+            not isinstance(next_cursor, str)
+            or not next_cursor
+            or len(next_cursor) > 4096
+            or any(ord(char) < 33 or ord(char) > 126 for char in next_cursor)
+        ):
+            raise ReceiverEvidenceError("Datadog returned an invalid pagination cursor")
+
+        records: list[dict[str, Any]] = []
+        ignored_records = 0
+        for item in data:
+            normalized, invalid = _normalize_datadog_log(item)
+            if invalid:
+                ignored_records += 1
+                continue
+            if normalized is None:
+                continue
+            if _matches_record(normalized, query):
+                records.append(normalized)
+        records.sort(key=lambda item: item["timestamp"])
+        truncated = next_cursor is not None or len(data) >= query.limit
+        return EvidenceBatch(
+            source="datadog_logs_search_api",
+            records=tuple(records[-query.limit :]),
+            complete=ignored_records == 0 and not truncated,
+            ignored_records=ignored_records,
+            truncated=truncated,
+            metadata={
+                "matching_record_count": len(records),
+                "result_count": len(data),
+                "next_cursor": next_cursor,
+                "time_window_start_ns": query.start_ns,
+                "time_window_end_ns": query.end_ns,
+                "index": self._index,
+            },
+        )
