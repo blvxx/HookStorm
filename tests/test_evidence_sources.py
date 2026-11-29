@@ -778,3 +778,26 @@ def test_otlp_json_source_marks_non_list_identity_attributes_as_incomplete(
     assert batch.records == ()
     assert batch.complete is False
     assert batch.ignored_records == 1
+
+
+def test_otlp_json_source_marks_malformed_attribute_entries_incomplete(
+    tmp_path,
+) -> None:
+    from hookstorm.evidence_sources import OtlpJsonEvidenceSource
+
+    record = _otel_log_record()
+    record["attributes"].append(
+        {"value": {"stringValue": "malformed-key-value"}}
+    )
+    path = tmp_path / "otel-export.json"
+    path.write_text(json.dumps(_otel_export(record)), encoding="utf-8")
+    batch = OtlpJsonEvidenceSource(path.name, root=tmp_path).search(
+        EvidenceQuery(
+            event_id="evt_otel_1",
+            provider="stripe",
+            provider_delivery_id="evt_otel_1",
+        )
+    )
+    assert batch.records == ()
+    assert batch.complete is False
+    assert batch.ignored_records == 1
