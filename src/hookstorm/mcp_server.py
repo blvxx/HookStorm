@@ -13,6 +13,7 @@ from hookstorm.config import load_scenario, scenario_fingerprint
 from hookstorm.evidence_sources import (
     DatadogEvidenceSource,
     EvidenceQuery,
+    JsonlEvidenceSource,
     LokiEvidenceSource,
     OtlpJsonEvidenceSource,
     parse_rfc3339_timestamp_ns,
@@ -2273,6 +2274,11 @@ def create_server(
                     except HistoryError as exc:
                         history_warnings.append(str(exc))
 
+        matching_runs = {
+            key: stored
+            for key, stored in matching_runs.items()
+            if key in source_run_ids or stored.get("correlation_run_id") in source_run_ids
+        }
         local_runs: list[dict[str, Any]] = []
         timeline: list[dict[str, Any]] = []
         state_checks: list[dict[str, Any]] = []
@@ -2394,15 +2400,6 @@ def create_server(
                     }
                 )
 
-        timeline.sort(
-            key=lambda item: (
-                parse_rfc3339_timestamp_ns(item["timestamp"], "timeline timestamp")
-                if isinstance(item.get("timestamp"), str)
-                else 2**63,
-                item["kind"],
-                item.get("run_id", ""),
-            )
-        )
         receiver_timeline = [
             {
                 "timestamp": record.get("timestamp"),
@@ -2424,15 +2421,20 @@ def create_server(
             for source, record in source_records
         ]
         timeline = receiver_timeline + timeline
-        timeline.sort(
-            key=lambda item: (
-                parse_rfc3339_timestamp_ns(item["timestamp"], "timeline timestamp")
-                if isinstance(item.get("timestamp"), str)
-                else 2**63,
-                item["kind"],
-                item.get("run_id", ""),
-            )
-        )
+
+        def _timeline_sort_key(item: dict[str, Any]) -> tuple[int, str, str]:
+            raw_timestamp = item.get("timestamp")
+            try:
+                timestamp_ns = (
+                    parse_rfc3339_timestamp_ns(raw_timestamp, "timeline timestamp")
+                    if isinstance(raw_timestamp, str)
+                    else 2**63
+                )
+            except ReceiverEvidenceError:
+                timestamp_ns = 2**63
+            return timestamp_ns, item["kind"], item.get("run_id", "")
+
+        timeline.sort(key=_timeline_sort_key)
         timeline_truncated = len(timeline) > 400
         timeline = timeline[:400]
 
