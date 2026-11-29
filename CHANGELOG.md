@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Generated workflow pin
+
+- Refresh the HookStorm commit pinned by generated and copy-ready GitHub Actions workflows to the reviewed `90454183f795194c190b4d52bab578fd75e52427` main commit, so new integrations receive the current PR/staging trust boundary and scenario-input safeguards.
+
 ### Scenario validation and safety
 
 - Bound scenario YAML files to 16 MiB and 16 aliases, cap aggregate encoded payloads at 16 MiB while retaining the 1 MiB per-event limit, and reject injected fault attempts beyond `retry.max_attempts`.
