@@ -985,6 +985,64 @@ def test_guarded_replay_checks_state_before_and_after_and_preserves_idempotency(
     assert state["requests"][0]["run_id"] == run_id
     assert len(state["effects"]) == 1
 
+    saved_replay = get_run(result["run_id"], db)
+    assert saved_replay["correlation_run_id"] == run_id
+    assert saved_replay["idempotency_guard"]["verified"] is True
+    assert saved_replay["idempotency_guard"]["pre_replay_probe"]["passed"] is True
+    assert saved_replay["idempotency_guard"]["post_replay_probe"]["passed"] is True
+
+    receiver_log = {
+        "schema_version": 1,
+        "timestamp": "2026-11-28T10:15:00Z",
+        "provider": "stripe",
+        "provider_delivery_id": "evt_replay",
+        "event_id": "evt_replay",
+        "event_type": "ping",
+        "request_id": "req_123",
+        "severity": "error",
+        "outcome": "rejected",
+        "error_code": "signature_invalid",
+        "message": "private message must not leak",
+        "stacktrace": "private stacktrace must not leak",
+    }
+    (tmp_path / "receiver.jsonl").write_text(
+        json.dumps(receiver_log),
+        encoding="utf-8",
+    )
+    investigation = _call_tool(
+        server,
+        "hookstorm_investigate_delivery",
+        {
+            "event_id": "evt_replay",
+            "start": "2026-11-28T10:00:00Z",
+            "end": "2026-11-28T11:00:00Z",
+            "sources": ["jsonl"],
+            "evidence_path": "receiver.jsonl",
+            "provider": "stripe",
+            "provider_delivery_id": "evt_replay",
+            "request_id": "req_123",
+            "run_id": run_id,
+            "scenario_path": "scenarios/guarded-replay.yaml",
+        },
+    )
+    assert investigation["receiver_evidence"]["status"] == "confirmed"
+    assert investigation["receiver_evidence"]["root_cause"]["code"] == "signature_invalid"
+    assert investigation["local_history"]["matching_runs"] == 2
+    assert {item["kind"] for item in investigation["local_history"]["runs"]} == {
+        "source_run",
+        "replay",
+    }
+    assert investigation["local_history"]["runs"][0]["local_correlation"]["status"] == "confirmed"
+    assert {item["stage"] for item in investigation["idempotency_state_checks"]} == {
+        "before_replay",
+        "after_replay",
+    }
+    assert any(item["kind"] == "receiver_log" for item in investigation["timeline"])
+    assert any(item["kind"] == "hookstorm_replay" for item in investigation["timeline"])
+    serialized = json.dumps(investigation)
+    assert "private message must not leak" not in serialized
+    assert "private stacktrace must not leak" not in serialized
+
 
 def test_guarded_replay_blocks_when_event_is_already_processed(
     tmp_path: Path,
