@@ -1528,9 +1528,9 @@ def test_unified_investigation_fails_closed_when_one_selected_source_is_unavaila
         },
     )
 
-    assert result["source_reports"][0]["complete"] is True
-    assert result["source_reports"][1]["status"] == "error"
-    assert result["source_reports"][1]["complete"] is False
+    assert result["receiver_evidence"]["source_reports"][0]["complete"] is True
+    assert result["receiver_evidence"]["source_reports"][1]["status"] == "error"
+    assert result["receiver_evidence"]["source_reports"][1]["complete"] is False
     assert result["receiver_evidence"]["evidence_integrity"]["complete"] is False
     assert result["receiver_evidence"]["status"] == "incomplete"
     assert result["receiver_evidence"]["root_cause"]["confirmed"] is False
