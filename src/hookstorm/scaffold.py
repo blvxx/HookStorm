@@ -242,11 +242,34 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  validate-scenario:
+    # Pull requests may contain untrusted code. Validate YAML only, without staging access.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out application
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+
+      - name: Install HookStorm
+        run: >-
+          python -m pip install
+          "{install}"
+
+      - name: Validate scenario without staging access
+        run: hookstorm validate {scenario}
+
   webhook-regression:
-    # Fork PRs never receive staging secrets or call the staging endpoint.
+    # Staging credentials and endpoint are available only to trusted main-branch runs.
     if: >-
-      github.event_name != 'pull_request' ||
-      github.event.pull_request.head.repo.full_name == github.repository
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     environment: staging
     env:
@@ -319,7 +342,6 @@ jobs:
             hookstorm history compare-file "$HOOKSTORM_BASELINE_FILE" \
               --db "$HOOKSTORM_HISTORY_DB" \
               --latency-threshold-pct "$HOOKSTORM_LATENCY_THRESHOLD_PCT"
-            # PRs only read the main baseline. Trusted main runs may advance it.
             if is_trusted_main_run; then
               hookstorm history export latest \
                 --output "$HOOKSTORM_BASELINE_FILE" \
@@ -354,6 +376,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 """
+
 
 
 def render_gitlab_workflow(*, scenario_path: str) -> str:
@@ -538,15 +561,22 @@ def update_workflow_install_ref(
     except OSError as exc:
         raise ValueError(f"Cannot read workflow file {workflow_path}: {exc}") from exc
     matches = list(_INSTALL_REF_PATTERN.finditer(original))
-    if len(matches) != 1:
+    if not matches:
         raise ValueError(
             "Expected exactly one pinned HookStorm install URL "
+            f"in {workflow_path}, found 0"
+        )
+    if len(matches) > 2:
+        raise ValueError(
+            "Expected at most two pinned HookStorm install URLs "
             f"in {workflow_path}, found {len(matches)}"
         )
-    current_ref = matches[0].group(2)
-    if current_ref == install_ref:
+    if all(match.group(2) == install_ref for match in matches):
         return False
-    updated = _INSTALL_REF_PATTERN.sub(rf"\g<1>{install_ref}", original, count=1)
+    # New workflows have a separate validation and staging job, each with its own
+    # pinned installation. Older generated workflows contain one pin; update both
+    # supported shapes while preserving every other byte.
+    updated = _INSTALL_REF_PATTERN.sub(rf"\g<1>{install_ref}", original)
     temporary_path = workflow_path.with_name(workflow_path.name + ".hookstorm.tmp")
     try:
         with temporary_path.open("w", encoding="utf-8", newline="") as destination:

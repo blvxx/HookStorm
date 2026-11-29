@@ -24,11 +24,34 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  validate-scenario:
+    # Pull requests may contain untrusted code. Validate YAML only, without staging access.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out application
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+
+      - name: Install HookStorm
+        run: >-
+          python -m pip install
+          "git+https://github.com/blvxx/HookStorm.git@356364c4978a6f06b1c1a1b6b206c156e6576248"
+
+      - name: Validate scenario without staging access
+        run: hookstorm validate "scenarios/webhook.yaml"
+
   webhook-regression:
-    # Fork PRs do not receive staging secrets and must not call the staging endpoint.
+    # Staging credentials and endpoint are available only to trusted main-branch runs.
     if: >-
-      github.event_name != 'pull_request' ||
-      github.event.pull_request.head.repo.full_name == github.repository
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     environment: staging
     env:

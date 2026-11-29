@@ -30,7 +30,22 @@ def test_initialize_project_creates_valid_scenario_and_workflow(tmp_path) -> Non
     assert scenario["delivery"]["signature_provider"] == "github"
 
     workflow = yaml.load(workflow_path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
-    env = workflow["jobs"]["webhook-regression"]["env"]
+    validation_job = workflow["jobs"]["validate-scenario"]
+    assert validation_job["if"] == "github.event_name == 'pull_request'"
+    assert "environment" not in validation_job
+    assert "secrets." not in str(validation_job)
+    assert "HOOKSTORM_TARGET_URL" not in str(validation_job)
+    assert "HOOKSTORM_SECRET" not in str(validation_job)
+    validation_step = next(
+        step for step in validation_job["steps"]
+        if step.get("name") == "Validate scenario without staging access"
+    )
+    assert "hookstorm validate" in validation_step["run"]
+
+    staging_job = workflow["jobs"]["webhook-regression"]
+    assert "github.ref == 'refs/heads/main'" in staging_job["if"]
+    assert "pull_request" not in staging_job["if"]
+    env = staging_job["env"]
     assert env["HOOKSTORM_SCENARIO"] == (
         "${{ vars.HOOKSTORM_SCENARIO || 'scenarios/webhook.yaml' }}"
     )
@@ -40,13 +55,14 @@ def test_initialize_project_creates_valid_scenario_and_workflow(tmp_path) -> Non
         "${{ vars.HOOKSTORM_ALLOW_INSECURE_HTTP || '0' }}"
     )
     workflow_text = workflow_path.read_text(encoding="utf-8")
+    for candidate in workflow["jobs"].values():
+        for step in candidate["steps"]:
+            action = step.get("uses")
+            if action is not None and not action.startswith("./"):
+                reference = action.rsplit("@", 1)[-1].split()[0]
+                assert len(reference) == 40
+                assert all(character in "0123456789abcdef" for character in reference)
     steps = workflow["jobs"]["webhook-regression"]["steps"]
-    for step in steps:
-        action = step.get("uses")
-        if action is not None and not action.startswith("./"):
-            reference = action.rsplit("@", 1)[-1].split()[0]
-            assert len(reference) == 40
-            assert all(character in "0123456789abcdef" for character in reference)
     preflight = next(step for step in steps if step.get("name") == "Preflight staging endpoint")
     assert "hookstorm doctor" in preflight["run"]
     assert "--connect" in preflight["run"]
@@ -60,6 +76,23 @@ def test_initialize_project_creates_valid_scenario_and_workflow(tmp_path) -> Non
     assert "7ab9ffb6ab510b4067916a83068bf60f8c010a70" not in workflow_text
     assert "8755dc158c732a420e09b83d8bae0e29a10e9206" not in workflow_text
     assert "https://example" not in workflow_text
+
+
+def test_pull_request_validation_uses_custom_scenario_path(tmp_path) -> None:
+    initialize_project(root=tmp_path, scenario_path="hooks/payment-event.yaml")
+    workflow = yaml.load(
+        (tmp_path / ".github/workflows/webhook-regression.yml").read_text(encoding="utf-8"),
+        Loader=yaml.BaseLoader,
+    )
+
+    validation = workflow["jobs"]["validate-scenario"]
+    step = next(
+        item for item in validation["steps"]
+        if item.get("name") == "Validate scenario without staging access"
+    )
+    assert step["run"] == 'hookstorm validate "hooks/payment-event.yaml"'
+    assert "environment" not in validation
+    assert "secrets." not in str(validation)
 
 
 def test_initialize_project_supports_standard_webhooks(tmp_path) -> None:
@@ -220,6 +253,25 @@ def test_update_workflow_install_ref_changes_only_the_hookstorm_pin(tmp_path) ->
     updated = workflow_path.read_text(encoding="utf-8")
     assert updated == original.replace(HOOKSTORM_INSTALL_REF, new_ref)
     assert update_workflow_install_ref(workflow_path, install_ref=new_ref) is False
+
+
+def test_update_workflow_install_ref_supports_legacy_single_pin(tmp_path) -> None:
+    from hookstorm.scaffold import update_workflow_install_ref
+
+    initialize_project(root=tmp_path)
+    workflow_path = tmp_path / ".github" / "workflows" / "webhook-regression.yml"
+    url = f"git+https://github.com/blvxx/HookStorm.git@{HOOKSTORM_INSTALL_REF}"
+    original = workflow_path.read_text(encoding="utf-8")
+    # Older generated workflows had a single staging job and therefore one install pin.
+    single_pin = original.replace(url, "# validation job omitted", 1)
+    assert single_pin.count(url) == 1
+    workflow_path.write_text(single_pin, encoding="utf-8")
+
+    new_ref = "c" * 40
+    assert update_workflow_install_ref(workflow_path, install_ref=new_ref) is True
+    updated = workflow_path.read_text(encoding="utf-8")
+    assert updated.count(f"git+https://github.com/blvxx/HookStorm.git@{new_ref}") == 1
+    assert "# validation job omitted" in updated
 
 
 def test_update_workflow_install_ref_rejects_unrecognized_workflows(tmp_path) -> None:
