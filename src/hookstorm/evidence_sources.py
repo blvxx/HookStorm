@@ -193,7 +193,10 @@ class JsonlEvidenceSource:
             complete=ignored_records == 0 and not truncated,
             ignored_records=ignored_records,
             truncated=truncated,
-            metadata={"evidence_file": self._path.name},
+            metadata={
+                "evidence_file": self._path.name,
+                "matching_record_count": len(records),
+            },
         )
 
 
@@ -451,6 +454,7 @@ class LokiEvidenceSource:
             truncated=truncated,
             metadata={
                 "result_count": raw_count,
+                "matching_record_count": raw_count,
                 "start_ns": query.start_ns,
                 "end_ns": query.end_ns,
                 "limit": query.limit,
