@@ -10,18 +10,18 @@ from urllib.parse import urlsplit, urlunsplit
 
 from hookstorm import __version__
 from hookstorm.config import load_scenario, scenario_fingerprint
+from hookstorm.evidence_sources import (
+    EvidenceQuery,
+    LokiEvidenceSource,
+    parse_rfc3339_timestamp_ns,
+    validate_evidence_query,
+)
 from hookstorm.history import HistoryError, get_run, list_runs, save_run
 from hookstorm.providers import (
     GitHubWebhookAdapter,
     ShopifyAppLogsAdapter,
     StripeEventAdapter,
     canonical_json_fingerprint,
-)
-from hookstorm.evidence_sources import (
-    EvidenceQuery,
-    LokiEvidenceSource,
-    parse_rfc3339_timestamp_ns,
-    validate_evidence_query,
 )
 from hookstorm.receiver_evidence import _build_evidence_report, inspect_receiver_evidence
 from hookstorm.runner import probe_business_state, run_scenario
@@ -1177,8 +1177,10 @@ def create_server(
             "read-only tools can inspect repository webhook delivery records from GitHub. "
             "Provider HTTP statuses are evidence of observed responses, not automatic proof "
             "of an internal root cause. Structured receiver JSONL evidence can confirm only an explicit, "
-            "allowlisted receiver error code for an exact event identity. Stripe Events API search is "
-            "not a per-endpoint delivery-attempt log. Use the guarded replay tool when a scenario has a read-only "
+            "allowlisted receiver error code for an exact event identity. If Loki is configured, "
+            "read-only receiver log searches require an exact event ID and a bounded 24-hour time window; "
+            "the server uses a fixed operator-configured label selector and never accepts arbitrary LogQL. "
+            "Stripe Events API search is not a per-endpoint delivery-attempt log. Use the guarded replay tool when a scenario has a read-only "
             "verify endpoint; it requires pre- and post-replay state assertions and keeps the same "
             "event ID and source-run correlation value."
         ),
