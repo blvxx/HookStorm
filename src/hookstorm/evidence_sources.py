@@ -136,8 +136,8 @@ def _timestamp_ns(value: str | None) -> int | None:
         return None
     if parsed.tzinfo is None or parsed.utcoffset() is None:
         return None
-    utc = parsed.astimezone(timezone.utc)
-    epoch = datetime(1970, 1, 1, tzinfo=timezone.utc)
+    utc = parsed.astimezone(UTC)
+    epoch = datetime(1970, 1, 1, tzinfo=UTC)
     delta = utc - epoch
     seconds = delta.days * 86_400 + delta.seconds
     return seconds * 1_000_000_000 + delta.microseconds * 1_000
