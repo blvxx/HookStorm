@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Protocol
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -136,7 +136,11 @@ def _timestamp_ns(value: str | None) -> int | None:
         return None
     if parsed.tzinfo is None or parsed.utcoffset() is None:
         return None
-    return int(parsed.timestamp() * 1_000_000_000)
+    utc = parsed.astimezone(timezone.utc)
+    epoch = datetime(1970, 1, 1, tzinfo=timezone.utc)
+    delta = utc - epoch
+    seconds = delta.days * 86_400 + delta.seconds
+    return seconds * 1_000_000_000 + delta.microseconds * 1_000
 
 
 def _matches_record(record: dict[str, Any], query: EvidenceQuery) -> bool:
@@ -447,6 +451,7 @@ class LokiEvidenceSource:
                     not isinstance(pair, list)
                     or len(pair) < 2
                     or not isinstance(pair[0], str)
+                    or len(pair[0]) > 20
                     or not pair[0].isdigit()
                     or not isinstance(pair[1], str)
                 ):
@@ -475,10 +480,7 @@ class LokiEvidenceSource:
         truncated = raw_count >= query.limit
         response_warnings = payload.get("warnings", [])
         data_warnings = payload["data"].get("warnings", [])
-        has_warnings = bool(
-            (isinstance(response_warnings, list) and response_warnings)
-            or (isinstance(data_warnings, list) and data_warnings)
-        )
+        has_warnings = bool(response_warnings or data_warnings)
         selected = records[-query.limit :]
         return EvidenceBatch(
             source="loki_http_api",
