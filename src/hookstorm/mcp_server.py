@@ -13,6 +13,7 @@ from hookstorm.config import load_scenario, scenario_fingerprint
 from hookstorm.evidence_sources import (
     EvidenceQuery,
     LokiEvidenceSource,
+    OtlpJsonEvidenceSource,
     parse_rfc3339_timestamp_ns,
     validate_evidence_query,
 )
@@ -1829,6 +1830,65 @@ def create_server(
             )
         return result
 
+
+
+
+    @server.tool()
+    def hookstorm_inspect_otel_evidence(
+        evidence_path: str,
+        event_id: str,
+        provider: str | None = None,
+        provider_delivery_id: str | None = None,
+        request_id: str | None = None,
+        limit: int = 100,
+        run_id: str | None = None,
+        scenario_path: str | None = None,
+    ) -> dict[str, Any]:
+        """Inspect a trusted OpenTelemetry OTLP JSON export using exact webhook identity attributes."""
+        if (run_id is None) != (scenario_path is None):
+            raise ValueError("run_id and scenario_path must be supplied together")
+        query = validate_evidence_query(
+            EvidenceQuery(
+                event_id=event_id,
+                provider=provider,
+                provider_delivery_id=provider_delivery_id,
+                request_id=request_id,
+                limit=limit,
+            )
+        )
+        batch = OtlpJsonEvidenceSource(
+            evidence_path,
+            root=evidence_directory,
+        ).search(query)
+        result = _build_evidence_report(
+            records=list(batch.records),
+            event_id=query.event_id,
+            provider=query.provider,
+            provider_delivery_id=query.provider_delivery_id,
+            request_id=query.request_id,
+            source=batch.source,
+            matching_record_count=int(
+                batch.metadata.get("matching_record_count", len(batch.records))
+            ),
+            ignored_records=batch.ignored_records,
+            truncated=batch.truncated,
+            complete=batch.complete,
+            metadata=batch.metadata,
+        )
+        if run_id is not None and scenario_path is not None:
+            run = get_run(run_id, history_db)
+            _, scenario = _load_scenario(scenario_path, root)
+            result["local_correlation"] = _receiver_evidence_local_correlation(
+                query.event_id,
+                run,
+                scenario,
+            )
+        result["read_only"] = True
+        result["limitations"].append(
+            "OpenTelemetry Body, arbitrary attributes, and stack traces are not used to infer a cause; "
+            "only explicit hookstorm.* identity, outcome, and error-code attributes are considered."
+        )
+        return result
 
 
     @server.tool()
