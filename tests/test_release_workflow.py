@@ -189,6 +189,50 @@ def test_published_release_attaches_validated_distributions_with_limited_permiss
     assert workflow["jobs"]["publish"]["permissions"] == {"id-token": "write"}
 
 
+
+def test_ci_validates_distribution_metadata_before_clean_install_smoke() -> None:
+    workflow_path = (
+        Path(__file__).resolve().parents[1] / ".github" / "workflows" / "ci.yml"
+    )
+    workflow = yaml.load(workflow_path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+    steps = workflow["jobs"]["test"]["steps"]
+
+    install = next(step for step in steps if step.get("name") == "Install")
+    assert '"twine>=6,<7"' in install["run"]
+
+    build = next(
+        step for step in steps
+        if step.get("name") == "Build wheel and source distribution"
+    )
+    metadata = next(
+        step for step in steps
+        if step.get("name") == "Validate distribution metadata"
+    )
+    smoke = next(
+        step for step in steps
+        if step.get("name") == "Smoke-test installed wheel and source distribution"
+    )
+    assert metadata["run"] == "python -m twine check dist/*"
+    assert steps.index(build) < steps.index(metadata) < steps.index(smoke)
+
+
+def test_changelog_has_one_unreleased_placeholder_and_versioned_alpha_notes() -> None:
+    import tomllib
+
+    project_path = Path(__file__).resolve().parents[1] / "pyproject.toml"
+    changelog_path = Path(__file__).resolve().parents[1] / "CHANGELOG.md"
+    project = tomllib.loads(project_path.read_text(encoding="utf-8"))
+    changelog = changelog_path.read_text(encoding="utf-8")
+
+    version = project["project"]["version"]
+    sections = [line for line in changelog.splitlines() if line.startswith("## ")]
+    assert sections.count("## Unreleased") == 1
+    assert f"## {version} — First public alpha preview (2026-11-29)" in sections
+    assert changelog.index("## Unreleased") < changelog.index(f"## {version} — First public alpha preview (2026-11-29)")
+    release_section = changelog.split(f"## {version} — First public alpha preview (2026-11-29)", 1)[1]
+    assert "Bound scenario YAML files to 16 MiB and 16 aliases" in release_section
+    assert "Pin webhook and verification connections" in release_section
+
 def test_dependency_floors_include_patched_build_and_yaml_versions() -> None:
     import tomllib
 

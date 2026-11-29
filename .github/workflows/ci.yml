@@ -39,7 +39,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: pip
       - name: Install
-        run: python -m pip install -e '.[dev]'
+        run: python -m pip install -e '.[dev]' "twine>=6,<7"
       - name: Lint
         run: ruff check .
       - name: Prepare test result directory
@@ -56,6 +56,8 @@ jobs:
           retention-days: 14
       - name: Build wheel and source distribution
         run: python -m build --sdist --wheel --outdir dist
+      - name: Validate distribution metadata
+        run: python -m twine check dist/*
       - name: Smoke-test installed wheel and source distribution
         run: python scripts/smoke_wheel.py --all
   mcp:
