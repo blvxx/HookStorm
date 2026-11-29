@@ -25,9 +25,17 @@ def test_external_workflow_template_has_safe_triggers_and_permissions() -> None:
     assert "workflow_dispatch" in workflow["on"]
     assert workflow["permissions"]["contents"] == "read"
 
+    validation_job = workflow["jobs"]["validate-scenario"]
+    assert validation_job["if"] == "github.event_name == 'pull_request'"
+    assert "environment" not in validation_job
+    assert "secrets." not in str(validation_job)
+    assert "HOOKSTORM_TARGET_URL" not in str(validation_job)
+    assert "HOOKSTORM_SECRET" not in str(validation_job)
+
     job = workflow["jobs"]["webhook-regression"]
     assert job["environment"] == "staging"
-    assert "github.event.pull_request.head.repo.full_name == github.repository" in job["if"]
+    assert "github.ref == 'refs/heads/main'" in job["if"]
+    assert "pull_request" not in job["if"]
     assert job["env"]["HOOKSTORM_TARGET_URL"] == "${{ vars.HOOKSTORM_TARGET_URL }}"
     assert job["env"]["HOOKSTORM_SECRET"] == "${{ secrets.HOOKSTORM_SECRET }}"
     assert job["env"]["HOOKSTORM_ALLOW_INSECURE_HTTP"] == (
@@ -43,7 +51,12 @@ def test_external_workflow_template_has_safe_triggers_and_permissions() -> None:
     assert f"git+https://github.com/blvxx/HookStorm.git@{HOOKSTORM_INSTALL_REF}" in workflow_text
     assert "7ab9ffb6ab510b4067916a83068bf60f8c010a70" not in workflow_text
 
-    step_uses = [step.get("uses", "") for step in job["steps"]]
+    all_jobs = workflow["jobs"].values()
+    step_uses = [
+        step.get("uses", "")
+        for candidate in all_jobs
+        for step in candidate.get("steps", [])
+    ]
     assert any("actions/cache/restore@" in value for value in step_uses)
     assert any("actions/cache/save@" in value for value in step_uses)
 
