@@ -270,6 +270,15 @@ def test_loki_source_rejects_oversized_time_windows_and_redirects() -> None:
     redirect_client.close()
 
 
+def test_rfc3339_query_timestamp_parser_preserves_nine_fractional_digits() -> None:
+    start = parse_rfc3339_timestamp_ns("2026-11-29T12:00:00.123456789+02:00", "start")
+    assert start == parse_rfc3339_timestamp_ns("2026-11-29T10:00:00.123456789Z", "start")
+    assert start + 1 == parse_rfc3339_timestamp_ns(
+        "2026-11-29T10:00:00.123456790Z",
+        "end",
+    )
+
+
 def test_loki_time_parser_requires_explicit_timezone_and_valid_range() -> None:
     with pytest.raises(ReceiverEvidenceError, match="timezone"):
         parse_rfc3339_timestamp_ns("2026-11-29T10:00:00", "start")
@@ -379,3 +388,296 @@ def test_loki_http_is_allowed_only_for_loopback_development() -> None:
         client=httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(200))),
     )
     source.close()
+
+
+def _otel_log_record(
+    *,
+    event_id: str = "evt_otel_1",
+    outcome: str = "rejected",
+    error_code: str = "signature_invalid",
+    severity_number: int = 17,
+    severity_text: str = "ERROR",
+) -> dict:
+    return {
+        "timeUnixNano": "1795860900123456789",
+        "observedTimeUnixNano": "1795860901123456789",
+        "severityNumber": severity_number,
+        "severityText": severity_text,
+        "body": {"stringValue": "raw webhook payload and stack trace must not be surfaced"},
+        "traceId": "0123456789abcdef0123456789abcdef",
+        "spanId": "0123456789abcdef",
+        "eventName": "webhook.delivery",
+        "attributes": [
+            {"key": "hookstorm.event_id", "value": {"stringValue": event_id}},
+            {"key": "hookstorm.provider", "value": {"stringValue": "stripe"}},
+            {"key": "hookstorm.provider_delivery_id", "value": {"stringValue": "evt_otel_1"}},
+            {"key": "hookstorm.event_type", "value": {"stringValue": "payment_intent.succeeded"}},
+            {"key": "hookstorm.outcome", "value": {"stringValue": outcome}},
+            {"key": "hookstorm.error_code", "value": {"stringValue": error_code}},
+            {"key": "hookstorm.request_id", "value": {"stringValue": "req_otel_1"}},
+            {"key": "http.request.id", "value": {"stringValue": "req_otel_1"}},
+        ],
+    }
+
+
+def _otel_export(record: dict) -> dict:
+    return {
+        "resourceLogs": [
+            {
+                "resource": {
+                    "attributes": [
+                        {"key": "service.name", "value": {"stringValue": "orders-api"}},
+                        {"key": "deployment.environment.name", "value": {"stringValue": "staging"}},
+                    ]
+                },
+                "scopeLogs": [
+                    {
+                        "scope": {"name": "com.example.webhooks", "version": "1.2.3"},
+                        "logRecords": [record],
+                    }
+                ],
+            }
+        ]
+    }
+
+
+def test_otlp_json_source_normalizes_structured_log_records_without_body_leakage(
+    tmp_path,
+) -> None:
+    from hookstorm.evidence_sources import OtlpJsonEvidenceSource
+    from hookstorm.receiver_evidence import _build_evidence_report
+
+    path = tmp_path / "otel-export.json"
+    path.write_text(json.dumps(_otel_export(_otel_log_record())), encoding="utf-8")
+    batch = OtlpJsonEvidenceSource(path.name, root=tmp_path).search(
+        EvidenceQuery(
+            event_id="evt_otel_1",
+            provider="stripe",
+            provider_delivery_id="evt_otel_1",
+            request_id="req_otel_1",
+        )
+    )
+
+    assert batch.source == "opentelemetry_otlp_json_export"
+    assert batch.complete is True
+    assert len(batch.records) == 1
+    normalized = batch.records[0]
+    assert normalized["event_id"] == "evt_otel_1"
+    assert normalized["event_type"] == "payment_intent.succeeded"
+    assert normalized["event_name"] == "webhook.delivery"
+    assert normalized["component"] == "orders-api"
+    assert normalized["severity"] == "error"
+    assert normalized["severity_text"] == "ERROR"
+    assert normalized["severity_number"] == 17
+    assert normalized["trace_id"] == "0123456789abcdef0123456789abcdef"
+    assert normalized["span_id"] == "0123456789abcdef"
+
+    report = _build_evidence_report(
+        records=list(batch.records),
+        event_id="evt_otel_1",
+        provider="stripe",
+        provider_delivery_id="evt_otel_1",
+        request_id="req_otel_1",
+        source=batch.source,
+        matching_record_count=batch.metadata["matching_record_count"],
+        ignored_records=batch.ignored_records,
+        truncated=batch.truncated,
+        complete=batch.complete,
+        metadata=batch.metadata,
+    )
+    assert report["status"] == "confirmed"
+    assert report["root_cause"]["code"] == "signature_invalid"
+    serialized = json.dumps(report)
+    assert "raw webhook payload" not in serialized
+    assert "stack trace must not be surfaced" not in serialized
+    assert "deployment.environment.name" not in serialized
+
+
+def test_otlp_jsonl_supports_multiple_export_envelopes_and_observed_timestamp_fallback(
+    tmp_path,
+) -> None:
+    from hookstorm.evidence_sources import OtlpJsonEvidenceSource
+
+    first = _otel_log_record(event_id="evt_other")
+    second = _otel_log_record()
+    second.pop("timeUnixNano")
+    path = tmp_path / "otel-export.jsonl"
+    path.write_text(
+        "\n".join(
+            json.dumps(item)
+            for item in (_otel_export(first), _otel_export(second))
+        ),
+        encoding="utf-8",
+    )
+    batch = OtlpJsonEvidenceSource(path.name, root=tmp_path).search(
+        EvidenceQuery(
+            event_id="evt_otel_1",
+            provider="stripe",
+            request_id="req_otel_1",
+        )
+    )
+
+    assert batch.complete is True
+    assert len(batch.records) == 1
+    assert batch.records[0]["timestamp"] == "2026-11-28T10:15:01.123456789Z"
+    exact_start = 1795860901123456790
+    too_early = OtlpJsonEvidenceSource(path.name, root=tmp_path).search(
+        EvidenceQuery(
+            event_id="evt_otel_1",
+            provider="stripe",
+            start_ns=exact_start,
+            end_ns=exact_start + 10_000,
+        )
+    )
+    assert too_early.records == ()
+    assert too_early.complete is True
+    assert batch.records[0]["event_id"] == "evt_otel_1"
+
+
+def test_otlp_json_source_requires_explicit_identity_outcome_and_consistent_severity(
+    tmp_path,
+) -> None:
+    from hookstorm.evidence_sources import OtlpJsonEvidenceSource
+
+    record = _otel_log_record()
+    record["severityText"] = "INFO"
+    path = tmp_path / "otel-export.json"
+    path.write_text(json.dumps(_otel_export(record)), encoding="utf-8")
+    mismatch = OtlpJsonEvidenceSource(path.name, root=tmp_path).search(
+        EvidenceQuery(event_id="evt_otel_1", provider="stripe")
+    )
+    assert mismatch.complete is False
+    assert mismatch.ignored_records == 1
+    assert mismatch.records == ()
+
+    record = _otel_log_record()
+    record["attributes"] = [
+        item for item in record["attributes"]
+        if item["key"] != "hookstorm.outcome"
+    ]
+    path.write_text(json.dumps(_otel_export(record)), encoding="utf-8")
+    missing_outcome = OtlpJsonEvidenceSource(path.name, root=tmp_path).search(
+        EvidenceQuery(event_id="evt_otel_1", provider="stripe")
+    )
+    assert missing_outcome.complete is False
+    assert missing_outcome.ignored_records == 1
+    assert missing_outcome.records == ()
+
+
+def test_otlp_json_source_accepts_unspecified_severity_number_with_explicit_text(
+    tmp_path,
+) -> None:
+    from hookstorm.evidence_sources import OtlpJsonEvidenceSource
+
+    record = _otel_log_record(severity_number=0, severity_text="ERROR")
+    path = tmp_path / "otel-export.json"
+    path.write_text(json.dumps(_otel_export(record)), encoding="utf-8")
+    batch = OtlpJsonEvidenceSource(path.name, root=tmp_path).search(
+        EvidenceQuery(
+            event_id="evt_otel_1",
+            provider="stripe",
+            provider_delivery_id="evt_otel_1",
+        )
+    )
+    assert batch.complete is True
+    assert len(batch.records) == 1
+    assert batch.records[0]["severity"] == "error"
+    assert batch.records[0]["severity_number"] == 0
+
+
+def test_otlp_json_source_rejects_conflicting_identity_attributes_and_bad_trace_ids(
+    tmp_path,
+) -> None:
+    from hookstorm.evidence_sources import OtlpJsonEvidenceSource
+
+    record = _otel_log_record()
+    record["attributes"].append(
+        {"key": "hookstorm.event_id", "value": {"stringValue": "evt_someone_else"}}
+    )
+    path = tmp_path / "otel-export.json"
+    path.write_text(json.dumps(_otel_export(record)), encoding="utf-8")
+    conflicting = OtlpJsonEvidenceSource(path.name, root=tmp_path).search(
+        EvidenceQuery(event_id="evt_otel_1", provider="stripe")
+    )
+    assert conflicting.complete is False
+    assert conflicting.records == ()
+
+    record = _otel_log_record()
+    record["traceId"] = "not-a-trace-id"
+    path.write_text(json.dumps(_otel_export(record)), encoding="utf-8")
+    invalid_trace = OtlpJsonEvidenceSource(path.name, root=tmp_path).search(
+        EvidenceQuery(event_id="evt_otel_1", provider="stripe")
+    )
+    assert invalid_trace.complete is False
+    assert invalid_trace.records == ()
+
+
+def test_otlp_json_source_rejects_paths_outside_root_and_result_truncation(
+    tmp_path,
+) -> None:
+    from hookstorm.evidence_sources import OtlpJsonEvidenceSource
+    from hookstorm.receiver_evidence import ReceiverEvidenceError
+
+    export = _otel_export(_otel_log_record())
+    outside = tmp_path / "external.json"
+    outside.write_text(json.dumps(export), encoding="utf-8")
+    root = tmp_path / "exports"
+    root.mkdir()
+    with pytest.raises(ReceiverEvidenceError, match="inside"):
+        OtlpJsonEvidenceSource(str(outside), root=root)
+
+    many = _otel_export(_otel_log_record())
+    many["resourceLogs"][0]["scopeLogs"][0]["logRecords"] = [
+        _otel_log_record() for _ in range(2)
+    ]
+    (root / "many.json").write_text(json.dumps(many), encoding="utf-8")
+    batch = OtlpJsonEvidenceSource("many.json", root=root).search(
+        EvidenceQuery(
+            event_id="evt_otel_1",
+            provider="stripe",
+            limit=1,
+        )
+    )
+    assert batch.truncated is True
+    assert batch.complete is False
+    assert len(batch.records) == 1
+
+
+def test_otlp_export_record_count_cap_marks_evidence_incomplete(tmp_path) -> None:
+    from hookstorm.evidence_sources import OtlpJsonEvidenceSource
+
+    record = {
+        "timeUnixNano": "1795860900123456789",
+        "severityNumber": 17,
+        "severityText": "ERROR",
+        "attributes": [
+            {"key": "hookstorm.event_id", "value": {"stringValue": "evt_otel_1"}},
+            {"key": "hookstorm.provider", "value": {"stringValue": "stripe"}},
+            {"key": "hookstorm.outcome", "value": {"stringValue": "rejected"}},
+            {"key": "hookstorm.error_code", "value": {"stringValue": "signature_invalid"}},
+        ],
+    }
+    export = {
+        "resourceLogs": [
+            {
+                "scopeLogs": [
+                    {
+                        "logRecords": [record for _ in range(10_001)],
+                    }
+                ]
+            }
+        ]
+    }
+    path = tmp_path / "many-otel-records.json"
+    path.write_text(json.dumps(export), encoding="utf-8")
+    batch = OtlpJsonEvidenceSource(path.name, root=tmp_path).search(
+        EvidenceQuery(
+            event_id="evt_otel_1",
+            provider="stripe",
+            limit=25,
+        )
+    )
+    assert batch.truncated is True
+    assert batch.complete is False
+    assert len(batch.records) == 25
+    assert batch.metadata["candidate_record_count"] == 10_000

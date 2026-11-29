@@ -19,6 +19,7 @@ from hookstorm.receiver_evidence import (
     _parse_record,
     _required_text,
     _resolve_evidence_path,
+    _safe_text,
 )
 
 _MAX_LOKI_RESPONSE_BYTES = 2 * 1024 * 1024
@@ -112,19 +113,12 @@ def parse_rfc3339_timestamp_ns(value: str, name: str) -> int:
     """Parse an offset-aware ISO-8601 timestamp into exact Unix nanoseconds."""
     if not isinstance(value, str) or not value or len(value) > 64:
         raise ReceiverEvidenceError(f"{name} must be an ISO-8601 timestamp with a timezone")
-    try:
-        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError as exc:
+    timestamp_ns = _timestamp_ns(value)
+    if timestamp_ns is None:
         raise ReceiverEvidenceError(
-            f"{name} must be an ISO-8601 timestamp with a timezone"
-        ) from exc
-    if parsed.tzinfo is None or parsed.utcoffset() is None:
-        raise ReceiverEvidenceError(f"{name} must include an explicit timezone")
-    utc = parsed.astimezone(UTC)
-    epoch = datetime(1970, 1, 1, tzinfo=UTC)
-    delta = utc - epoch
-    seconds = delta.days * 86_400 + delta.seconds
-    return seconds * 1_000_000_000 + delta.microseconds * 1_000
+            f"{name} must be a valid ISO-8601 timestamp with an explicit timezone"
+        )
+    return timestamp_ns
 
 
 def _timestamp_ns(value: str | None) -> int | None:
@@ -140,7 +134,13 @@ def _timestamp_ns(value: str | None) -> int | None:
     epoch = datetime(1970, 1, 1, tzinfo=UTC)
     delta = utc - epoch
     seconds = delta.days * 86_400 + delta.seconds
-    return seconds * 1_000_000_000 + delta.microseconds * 1_000
+    fractional = re.search(r"[.,](\d+)(?:Z|[+-]\d{2}:?\d{2})?$", value)
+    fractional_ns = (
+        int((fractional.group(1) + "000000000")[:9])
+        if fractional is not None
+        else delta.microseconds * 1_000
+    )
+    return seconds * 1_000_000_000 + fractional_ns
 
 
 def _matches_record(record: dict[str, Any], query: EvidenceQuery) -> bool:
@@ -495,5 +495,398 @@ class LokiEvidenceSource:
                 "end_ns": query.end_ns,
                 "limit": query.limit,
                 "has_warnings": has_warnings,
+            },
+        )
+
+
+_MAX_OTLP_LOG_RECORDS = 10_000
+_OTEL_TIMESTAMP_RE = re.compile(r"^[0-9]{1,20}$")
+_OTEL_TRACE_ID_RE = re.compile(r"^[0-9A-Fa-f]{32}$")
+_OTEL_SPAN_ID_RE = re.compile(r"^[0-9A-Fa-f]{16}$")
+
+_OTEL_EVIDENCE_ATTRIBUTES = {
+    "hookstorm.event_id",
+    "hookstorm.provider",
+    "hookstorm.provider_delivery_id",
+    "hookstorm.event_type",
+    "hookstorm.outcome",
+    "hookstorm.error_code",
+    "hookstorm.request_id",
+    "http.request.id",
+    "event.name",
+    "hookstorm.component",
+    "service.name",
+}
+
+
+def _mapping_value(value: dict[str, Any], camel_name: str, snake_name: str) -> Any:
+    """Read OTLP protobuf JSON's canonical lowerCamelCase field or snake_case exports."""
+    if camel_name in value:
+        return value[camel_name]
+    return value.get(snake_name)
+
+
+def _otlp_string_attributes(
+    value: Any,
+    *,
+    allowed: set[str] = _OTEL_EVIDENCE_ATTRIBUTES,
+) -> tuple[dict[str, str], bool]:
+    """Extract only explicitly named string attributes; never inspect Body or arbitrary values."""
+    if not isinstance(value, list):
+        return {}, False
+    result: dict[str, str] = {}
+    malformed = False
+    for item in value:
+        if not isinstance(item, dict):
+            malformed = True
+            continue
+        key = item.get("key")
+        if not isinstance(key, str) or key not in allowed:
+            continue
+        any_value = item.get("value")
+        if not isinstance(any_value, dict) or not isinstance(any_value.get("stringValue"), str):
+            malformed = True
+            if key == "hookstorm.event_id":
+                result[key] = ""
+            continue
+        candidate = _safe_text(any_value["stringValue"], 512)
+        if candidate is None:
+            malformed = True
+            if key == "hookstorm.event_id":
+                result[key] = ""
+            continue
+        if key in result and result[key] != candidate:
+            malformed = True
+            continue
+        result[key] = candidate
+    return result, malformed
+
+
+def _otlp_timestamp(value: Any) -> str | None:
+    """Convert an OTLP uint64 nanosecond timestamp to an RFC3339 UTC string."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        digits = str(value)
+    elif isinstance(value, str):
+        digits = value
+    else:
+        return None
+    if not _OTEL_TIMESTAMP_RE.fullmatch(digits):
+        return None
+    timestamp_ns = int(digits)
+    # OTLP time fields are uint64 nanoseconds since Unix epoch.
+    if timestamp_ns <= 0 or timestamp_ns > 18_446_744_073_709_551_615:
+        return None
+    seconds, nanoseconds = divmod(timestamp_ns, 1_000_000_000)
+    try:
+        moment = datetime.fromtimestamp(seconds, tz=UTC)
+    except (OverflowError, OSError, ValueError):
+        return None
+    return moment.strftime("%Y-%m-%dT%H:%M:%S") + f".{nanoseconds:09d}Z"
+
+
+def _otlp_severity(log_record: dict[str, Any]) -> tuple[str, str | None, int | None] | None:
+    """Map OpenTelemetry severity ranges into HookStorm's bounded severity vocabulary."""
+    number = _mapping_value(log_record, "severityNumber", "severity_number")
+    text = _mapping_value(log_record, "severityText", "severity_text")
+    if number is not None and (
+        isinstance(number, bool)
+        or not isinstance(number, int)
+        or not 0 <= number <= 24
+    ):
+        return None
+    normalized_text = text.strip().upper() if isinstance(text, str) else None
+    text_map = {
+        "TRACE": "debug",
+        "DEBUG": "debug",
+        "INFO": "info",
+        "WARN": "warning",
+        "WARNING": "warning",
+        "ERROR": "error",
+        "FATAL": "critical",
+        "CRITICAL": "critical",
+    }
+    if normalized_text is not None and normalized_text not in text_map:
+        return None
+    number_map = None
+    if number is not None and number > 0:
+        if number <= 8:
+            number_map = "debug"
+        elif number <= 12:
+            number_map = "info"
+        elif number <= 16:
+            number_map = "warning"
+        elif number <= 20:
+            number_map = "error"
+        else:
+            number_map = "critical"
+    if number_map is not None and normalized_text is not None:
+        if number_map != text_map[normalized_text]:
+            return None
+    severity = number_map or (text_map[normalized_text] if normalized_text else None)
+    if severity is None:
+        return None
+    return severity, normalized_text, number
+
+
+def _normalize_otlp_log_record(
+    log_record: Any,
+    *,
+    resource_attributes: dict[str, str],
+    scope_name: str | None,
+) -> tuple[dict[str, Any] | None, bool]:
+    """Normalize one OTLP LogRecord using explicit attributes, never free-form body text."""
+    if not isinstance(log_record, dict):
+        return None, True
+    attributes, malformed_attributes = _otlp_string_attributes(
+        _mapping_value(log_record, "attributes", "attributes")
+    )
+    event_id = attributes.get("hookstorm.event_id")
+    # Ordinary application logs without a HookStorm event identity are outside this source.
+    if event_id is None:
+        return None, False
+    if malformed_attributes:
+        return None, True
+
+    time_value = _mapping_value(log_record, "timeUnixNano", "time_unix_nano")
+    if time_value in (None, "", "0", 0):
+        time_value = _mapping_value(
+            log_record,
+            "observedTimeUnixNano",
+            "observed_time_unix_nano",
+        )
+    timestamp = _otlp_timestamp(time_value)
+    severity_result = _otlp_severity(log_record)
+    outcome = attributes.get("hookstorm.outcome")
+    if timestamp is None or severity_result is None or outcome is None:
+        return None, True
+
+    provider = attributes.get("hookstorm.provider")
+    provider_delivery_id = attributes.get("hookstorm.provider_delivery_id")
+    request_id = (
+        attributes.get("hookstorm.request_id")
+        or attributes.get("http.request.id")
+    )
+    event_type = attributes.get("hookstorm.event_type")
+    event_name = (
+        attributes.get("event.name")
+        or _mapping_value(log_record, "eventName", "event_name")
+    )
+    if event_name is not None and not isinstance(event_name, str):
+        return None, True
+    component = (
+        attributes.get("hookstorm.component")
+        or resource_attributes.get("service.name")
+        or scope_name
+    )
+    trace_id = _mapping_value(log_record, "traceId", "trace_id")
+    span_id = _mapping_value(log_record, "spanId", "span_id")
+    if trace_id is not None:
+        if (
+            not isinstance(trace_id, str)
+            or not _OTEL_TRACE_ID_RE.fullmatch(trace_id)
+            or set(trace_id) == {"0"}
+        ):
+            return None, True
+        trace_id = trace_id.lower()
+    if span_id is not None:
+        if (
+            not isinstance(span_id, str)
+            or not _OTEL_SPAN_ID_RE.fullmatch(span_id)
+            or set(span_id) == {"0"}
+        ):
+            return None, True
+        span_id = span_id.lower()
+    severity, severity_text, severity_number = severity_result
+    normalized = {
+        "schema_version": 1,
+        "timestamp": timestamp,
+        "provider": provider,
+        "provider_delivery_id": provider_delivery_id,
+        "event_id": event_id,
+        "event_type": event_type,
+        "event_name": event_name,
+        "request_id": request_id,
+        "trace_id": trace_id,
+        "span_id": span_id,
+        "component": component,
+        "severity": severity,
+        "severity_text": severity_text,
+        "severity_number": severity_number,
+        "outcome": outcome,
+        "error_code": attributes.get("hookstorm.error_code"),
+    }
+    parsed = _parse_record(normalized)
+    return parsed, parsed is None
+
+
+def _iter_otlp_log_records(
+    document: Any,
+    *,
+    max_records: int = _MAX_OTLP_LOG_RECORDS,
+) -> tuple[list[tuple[dict[str, Any], dict[str, str], str | None]], int, bool]:
+    """Flatten one OTLP ExportLogsServiceRequest while retaining resource/scope context."""
+    if not isinstance(document, dict):
+        return [], 1, False
+    resource_logs = _mapping_value(document, "resourceLogs", "resource_logs")
+    if not isinstance(resource_logs, list):
+        return [], 1, False
+    flattened: list[tuple[dict[str, Any], dict[str, str], str | None]] = []
+    malformed = 0
+    for resource_log in resource_logs:
+        if not isinstance(resource_log, dict):
+            malformed += 1
+            continue
+        resource = resource_log.get("resource")
+        resource_attributes, resource_malformed = _otlp_string_attributes(
+            _mapping_value(resource, "attributes", "attributes")
+            if isinstance(resource, dict)
+            else []
+        )
+        if resource_malformed:
+            malformed += 1
+        scope_logs = _mapping_value(resource_log, "scopeLogs", "scope_logs")
+        if not isinstance(scope_logs, list):
+            malformed += 1
+            continue
+        for scope_log in scope_logs:
+            if not isinstance(scope_log, dict):
+                malformed += 1
+                continue
+            scope = scope_log.get("scope", scope_log.get("instrumentationLibrary"))
+            scope_name = (
+                _safe_text(scope.get("name"), 100)
+                if isinstance(scope, dict)
+                else None
+            )
+            log_records = _mapping_value(scope_log, "logRecords", "log_records")
+            if not isinstance(log_records, list):
+                malformed += 1
+                continue
+            for record in log_records:
+                if len(flattened) >= max_records:
+                    return flattened, malformed, True
+                if not isinstance(record, dict):
+                    malformed += 1
+                    flattened.append(({}, resource_attributes, scope_name))
+                    continue
+                flattened.append((record, resource_attributes, scope_name))
+    return flattened, malformed, False
+
+
+def _resolve_otlp_export_path(value: str, root: str | Path) -> Path:
+    if not isinstance(value, str) or not value.strip():
+        raise ReceiverEvidenceError("evidence_path must be a non-empty path")
+    root_path = Path(root).expanduser().resolve()
+    if not root_path.exists() or not root_path.is_dir():
+        raise ReceiverEvidenceError("Receiver evidence root is not an existing directory")
+    candidate = Path(value).expanduser()
+    if not candidate.is_absolute():
+        candidate = root_path / candidate
+    try:
+        resolved = candidate.resolve(strict=True)
+    except (FileNotFoundError, OSError) as exc:
+        raise ReceiverEvidenceError("OTLP export file could not be resolved") from exc
+    if not resolved.is_relative_to(root_path):
+        raise ReceiverEvidenceError("OTLP export path must stay inside HOOKSTORM_MCP_EVIDENCE_ROOT")
+    if not resolved.is_file() or resolved.suffix.lower() not in {".json", ".jsonl", ".ndjson"}:
+        raise ReceiverEvidenceError("OTLP export path must reference a JSON, JSONL, or NDJSON file")
+    try:
+        size = resolved.stat().st_size
+    except OSError as exc:
+        raise ReceiverEvidenceError("OTLP export file could not be inspected") from exc
+    if size > 4 * 1024 * 1024:
+        raise ReceiverEvidenceError("OTLP export file exceeds the 4 MiB inspection limit")
+    return resolved
+
+
+class OtlpJsonEvidenceSource:
+    """Read OTLP JSON export files and normalize explicitly attributed webhook log records."""
+
+    def __init__(self, evidence_path: str, *, root: str | Path) -> None:
+        self._path = _resolve_otlp_export_path(evidence_path, root)
+
+    def search(self, query: EvidenceQuery) -> EvidenceBatch:
+        query = validate_evidence_query(query)
+        try:
+            raw = self._path.read_bytes()
+        except OSError as exc:
+            raise ReceiverEvidenceError("OTLP export file could not be read") from exc
+        if len(raw) > 4 * 1024 * 1024:
+            raise ReceiverEvidenceError("OTLP export file exceeds the 4 MiB inspection limit")
+        try:
+            content = raw.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise ReceiverEvidenceError("OTLP export file must be UTF-8 JSON") from exc
+        documents: list[Any] = []
+        malformed = 0
+        if self._path.suffix.lower() == ".json":
+            try:
+                documents.append(json.loads(content))
+            except (json.JSONDecodeError, RecursionError) as exc:
+                raise ReceiverEvidenceError("OTLP export file does not contain valid bounded JSON") from exc
+        else:
+            lines = content.splitlines()
+            if len(lines) > _MAX_OTLP_LOG_RECORDS:
+                raise ReceiverEvidenceError("OTLP JSONL export exceeds the 10,000-line inspection limit")
+            for line in lines:
+                if not line.strip():
+                    continue
+                if len(line.encode("utf-8")) > 4 * 1024 * 1024:
+                    malformed += 1
+                    continue
+                try:
+                    documents.append(json.loads(line))
+                except (json.JSONDecodeError, RecursionError):
+                    malformed += 1
+
+        records: list[dict[str, Any]] = []
+        candidate_count = 0
+        scanned_records = 0
+        source_truncated = False
+        for document in documents:
+            remaining = _MAX_OTLP_LOG_RECORDS - scanned_records
+            if remaining <= 0:
+                source_truncated = True
+                break
+            flattened, flatten_errors, document_truncated = _iter_otlp_log_records(
+                document,
+                max_records=remaining,
+            )
+            malformed += flatten_errors
+            scanned_records += len(flattened)
+            source_truncated = source_truncated or document_truncated
+            for log_record, resource_attributes, scope_name in flattened:
+                normalized, invalid = _normalize_otlp_log_record(
+                    log_record,
+                    resource_attributes=resource_attributes,
+                    scope_name=scope_name,
+                )
+                if invalid:
+                    malformed += 1
+                    continue
+                if normalized is None:
+                    continue
+                if normalized["event_id"] != query.event_id:
+                    continue
+                candidate_count += 1
+                if not _matches_record(normalized, query):
+                    continue
+                records.append(normalized)
+
+        records.sort(key=lambda item: item["timestamp"])
+        truncated = source_truncated or len(records) > query.limit
+        selected = records[-query.limit :]
+        return EvidenceBatch(
+            source="opentelemetry_otlp_json_export",
+            records=tuple(selected),
+            complete=malformed == 0 and not truncated,
+            ignored_records=malformed,
+            truncated=truncated,
+            metadata={
+                "evidence_file": self._path.name,
+                "matching_record_count": len(records),
+                "candidate_record_count": candidate_count,
             },
         )
