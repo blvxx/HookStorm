@@ -545,6 +545,17 @@ def build_root_cause_explanation(
                     "run_id": observation.get("run_id"),
                 }
             )
+        elif observation.get("id") == "guarded_replay_attempt_recorded":
+            confirmed_facts.append(
+                {
+                    "id": "guarded_replay_attempt_recorded",
+                    "source": observation.get("source"),
+                    "fact": observation.get("detail"),
+                    "state": observation.get("state"),
+                    "replay_run_id": observation.get("replay_run_id"),
+                    "detail_code": observation.get("detail_code"),
+                }
+            )
         elif observation.get("id") in {"idempotency_probe_passed", "idempotency_probe_failed"}:
             confirmed_facts.append(
                 {
@@ -573,6 +584,10 @@ def build_root_cause_explanation(
     if provider_link_conflicts:
         recommendations.append(
             "Resolve provider/local identity or fingerprint mismatches before treating the provider attempt and local reproduction as the same delivery."
+        )
+    if _dict(history.get("replay_attempt")):
+        recommendations.append(
+            "Do not retry this source-run/event pair automatically. Inspect the durable replay-attempt state, saved replay run if available, receiver logs, and business state before deciding on manual recovery."
         )
     if provider.get("provider") == "stripe":
         recommendations.append(
