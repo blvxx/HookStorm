@@ -984,6 +984,14 @@ def test_replay_attempt_reservation_is_atomic_and_never_released(tmp_path) -> No
     assert claimed_again is False
     assert existing["state"] == "outcome_unknown"
     assert get_replay_attempt("run_source_atomic", "evt_atomic", db)["attempt_id"] == attempt["attempt_id"]
+    with pytest.raises(HistoryError, match="cannot move backwards"):
+        update_replay_attempt(
+            "run_source_atomic",
+            "evt_atomic",
+            attempt["attempt_id"],
+            state="verification_pending",
+            path=db,
+        )
 
 
 def test_history_finds_legacy_linked_replay_runs(tmp_path) -> None:
