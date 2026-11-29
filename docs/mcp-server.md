@@ -140,6 +140,18 @@ For a candidate, use `hookstorm_replay_with_idempotency_guard` as a separate ste
 
 The replay recommendation concerns HookStorm's local loopback reproduction only. It is not a provider redelivery recommendation, does not ask GitHub/Stripe/Shopify to resend anything, and never suggests using a remote or production target.
 
+### Guarded replay hardening and recovery
+
+A confirmed replay call first creates a durable SQLite reservation keyed by `(source_run_id, event_id)` using an atomic write transaction. Concurrent MCP calls and separate server processes sharing the same history database cannot both reserve the same source-run/event pair. The reservation is permanent; HookStorm never silently releases it after a timeout, process interruption, failed verification, or history-write failure.
+
+After the webhook request returns, HookStorm saves the sanitized replay result and an explicit pending post-replay probe state **before** calling the read-only postcondition endpoint. The record is then updated with the final probe outcome. This preserves evidence if the MCP process stops during verification.
+
+Reservation states include `in_progress`, `verification_pending`, `verified`, `unverified`, `outcome_unknown`, `verification_failed`, and `history_save_failed`. When `run_scenario` raises after reservation, the request may already have reached the receiver; the tool returns `execution_status=outcome_unknown`, marks `retry_allowed=false`, and exposes only the exception type, not raw exception text. A failed post-probe transport or history write is also recorded as an unresolved state and does not unlock another attempt.
+
+The investigation response exposes `local_history.replay_attempt` when `run_id` is supplied. The replay recommendation blocks when a reservation exists or when the reservation table cannot be read. This remains true after an MCP process restart. Before creating a first reservation, HookStorm also scans bounded legacy run history for replay records created before reservations existed; if that scan is incomplete or cannot be validated, the new replay is blocked.
+
+Recovery is deliberately manual: inspect the durable attempt record, the saved replay run (if available), receiver logs, and the business-state endpoint. Do not retry merely because a client timed out or a postcondition could not be read. The reservation also protects only HookStorm calls sharing this local history database; the receiver must independently enforce atomic idempotency by event ID against provider retries and external concurrent requests.
+
 The tool reads only the receiver sources listed in `sources` and local HookStorm history by default. Use `sources=["auto"]` to select configured sources and inspect the returned `source_selection` report. It does not silently contact provider APIs. To add one explicit provider source, set `provider_source` to `github`, `stripe`, or `shopify`:
 
 | Provider source | Required / relevant arguments | Timeline meaning |
