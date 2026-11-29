@@ -2384,7 +2384,8 @@ def create_server(
                             "status_code": probe.get("status_code"),
                             "latency_ms": probe.get("latency_ms"),
                             "passed": probe.get("passed"),
-                            "error": probe.get("error"),
+                            "expected_status": probe.get("expected_status"),
+                            "expected_json": probe.get("expected_json"),
                             "guard_verified": guard.get("verified"),
                         }
                     )
