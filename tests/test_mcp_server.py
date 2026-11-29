@@ -1850,7 +1850,7 @@ def test_unified_investigation_does_not_expose_saved_verification_error_text(
     _investigation_receiver_evidence(
         tmp_path,
         event_id="evt_replay",
-        provider="test",
+        provider="github",
         provider_delivery_id="evt_replay",
         request_id="req_123",
     )
