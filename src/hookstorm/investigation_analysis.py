@@ -257,6 +257,25 @@ def build_evidence_consistency_report(
         limitations.append("Local history reached its configured lookback limit; older matching runs may exist.")
     if _list(history.get("warnings")):
         limitations.append("One or more local history records could not be inspected.")
+    for run in runs:
+        matching_deliveries = [
+            _dict(item)
+            for item in _list(run.get("deliveries"))
+            if _dict(item).get("event_id") == event_id
+        ]
+        for delivery in matching_deliveries:
+            observations.append(
+                {
+                    "id": "local_delivery_observed",
+                    "kind": "local_reproduction",
+                    "source": "hookstorm_local_history",
+                    "run_id": run.get("run_id"),
+                    "run_kind": run.get("kind"),
+                    "passed": delivery.get("passed"),
+                    "attempt_count": len(_list(delivery.get("attempts"))),
+                    "detail": "HookStorm recorded a local delivery result for this event; it is a reproduction observation, not proof of production behaviour.",
+                }
+            )
 
     state_checks = [_dict(item) for item in idempotency_state_checks]
     failed_state_checks = [
@@ -299,9 +318,19 @@ def build_evidence_consistency_report(
         status = "conflicting"
     elif source_incomplete or (provider and (provider_status == "error" or provider_complete is False)):
         status = "incomplete"
-    elif not source_summaries and not provider and run_event_count == 0:
+    elif (
+        not any(item.get("matching_record_count", 0) for item in source_summaries)
+        and run_event_count == 0
+        and not (
+            provider.get("provider") in {"github", "shopify"}
+            and provider_status == "observed"
+            and provider.get("count", 0)
+        )
+    ):
         status = "insufficient_evidence"
-        limitations.append("No receiver source, provider record, or matching local run supplied comparable evidence.")
+        limitations.append(
+            "No receiver delivery record, GitHub/Shopify delivery attempt, or matching local delivery supplied comparable delivery-level evidence. A Stripe Event-created marker alone is not delivery history."
+        )
     elif not observations:
         status = "insufficient_evidence"
     else:
@@ -465,7 +494,12 @@ def build_root_cause_explanation(
         recommendations.append(
             "Use receiver logs or a provider endpoint-specific delivery source to investigate endpoint attempts; a Stripe Event alone is not delivery history."
         )
-    if any(_dict(item).get("passed") is False for item in _list(history.get("runs"))):
+    if any(
+        _dict(delivery).get("passed") is False
+        for run in _list(history.get("runs"))
+        for delivery in _list(_dict(run).get("deliveries"))
+        if _dict(delivery).get("event_id") == event_id
+    ):
         recommendations.append(
             "Review failed local reproduction attempts separately from production-side receiver evidence."
         )
