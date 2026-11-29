@@ -9,6 +9,7 @@
 - Add conservative MCP auto-selection for receiver evidence and provider integrations, with explicit selection reports, ambiguity handling, and incomplete/no-source fail-closed behavior.
 - Add a deterministic Evidence Consistency Engine that distinguishes receiver-source conflicts, provider/local linkage conflicts, HTTP status divergences, incomplete evidence, and insufficient evidence.
 - Add a bounded Root Cause Explanation report with supporting facts, explicit proof boundaries, and recommendations; only complete, consistent structured receiver evidence can confirm a receiver cause.
+- Add a conservative guarded-replay recommendation that requires a verified failed local event, matching scenario fingerprint, loopback target, read-only idempotency guard, complete local history, and no unresolved prior replay; recommendations never execute requests.
 - Persist sanitized pre- and post-replay idempotency probe outcomes in local history; expose the known before/after order without storing expected business values or response bodies.
 - Treat a failed post-replay idempotency assertion as an unsuccessful guarded run even if the webhook HTTP request itself succeeded.
 - Add read-only GitHub repository webhook delivery listing and detail retrieval with a bounded, sanitized API response.

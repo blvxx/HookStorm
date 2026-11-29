@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from hookstorm.investigation_analysis import (
     build_evidence_consistency_report,
+    build_replay_recommendation,
     build_root_cause_explanation,
 )
 
@@ -328,3 +329,180 @@ def test_provider_query_failure_does_not_erase_complete_receiver_cause() -> None
     assert explanation["status"] == "confirmed"
     assert explanation["cause"]["code"] == "signature_invalid"
     assert explanation["limitations"]
+
+
+def _replay_candidate_history(
+    *,
+    passed: bool = False,
+    correlation: str = "confirmed",
+    target: str = "http://127.0.0.1:8000/webhook",
+) -> dict:
+    return {
+        "runs": [
+            {
+                "run_id": "run_source_1",
+                "kind": "source_run",
+                "correlation_run_id": None,
+                "target": target,
+                "local_correlation": {"status": correlation},
+                "deliveries": [
+                    {
+                        "event_id": "evt_123",
+                        "event_type": "orders/created",
+                        "passed": passed,
+                        "attempts": [{"passed": not passed, "status_code": 503}],
+                    }
+                ],
+            }
+        ],
+        "warnings": [],
+        "lookback_may_be_incomplete": False,
+    }
+
+
+def _recommend_replay(
+    history: dict,
+    *,
+    replay_enabled: bool = True,
+    scenario_has_idempotency_guard: bool = True,
+    target_validation: str = "loopback",
+    selected_run_id: str | None = "run_source_1",
+    scenario_path: str | None = "scenarios/orders.yaml",
+    state_checks: list[dict] | None = None,
+) -> dict:
+    return build_replay_recommendation(
+        event_id="evt_123",
+        local_history=history,
+        selected_run_id=selected_run_id,
+        scenario_path=scenario_path,
+        scenario_has_idempotency_guard=scenario_has_idempotency_guard,
+        target_validation=target_validation,
+        replay_enabled=replay_enabled,
+        idempotency_state_checks=state_checks or [],
+    )
+
+
+def test_replay_recommendation_requires_verified_failed_loopback_event_and_guard() -> None:
+    recommendation = _recommend_replay(_replay_candidate_history())
+
+    assert recommendation["status"] == "ready_for_review"
+    assert recommendation["recommended"] is True
+    assert recommendation["eligible_for_guarded_replay"] is True
+    assert recommendation["execution_started"] is False
+    assert recommendation["context"]["source_run_id"] == "run_source_1"
+    assert recommendation["context"]["scenario_fingerprint_verified"] is True
+    assert recommendation["context"]["loopback_target_verified"] is True
+    assert recommendation["tool"] == "hookstorm_replay_with_idempotency_guard"
+    assert len(recommendation["requirements"]) >= 3
+
+
+def test_replay_recommendation_only_offers_preview_when_server_replay_is_disabled() -> None:
+    recommendation = _recommend_replay(
+        _replay_candidate_history(),
+        replay_enabled=False,
+    )
+
+    assert recommendation["status"] == "preview_only"
+    assert recommendation["recommended"] is True
+    assert recommendation["eligible_for_guarded_replay"] is False
+    assert recommendation["replay_enabled"] is False
+    assert recommendation["execution_started"] is False
+
+
+def test_replay_recommendation_requires_explicit_run_and_scenario_context() -> None:
+    recommendation = _recommend_replay(
+        _replay_candidate_history(correlation="not_verified"),
+        selected_run_id=None,
+        scenario_path=None,
+    )
+
+    assert recommendation["status"] == "needs_context"
+    assert recommendation["recommended"] is False
+    assert recommendation["matching_source_runs"] == ["run_source_1"]
+
+
+def test_replay_recommendation_blocks_unverified_local_correlation() -> None:
+    recommendation = _recommend_replay(
+        _replay_candidate_history(correlation="partial"),
+    )
+
+    assert recommendation["status"] == "blocked"
+    assert recommendation["reason_codes"] == ["local_correlation_not_confirmed"]
+
+
+def test_replay_recommendation_blocks_remote_targets_and_missing_guard() -> None:
+    remote = _recommend_replay(
+        _replay_candidate_history(target="https://receiver.example/webhook"),
+        target_validation="blocked",
+    )
+    missing_guard = _recommend_replay(
+        _replay_candidate_history(),
+        scenario_has_idempotency_guard=False,
+    )
+
+    assert remote["status"] == "blocked"
+    assert remote["reason_codes"] == ["target_not_loopback"]
+    assert missing_guard["status"] == "blocked"
+    assert missing_guard["reason_codes"] == ["idempotency_guard_missing"]
+
+
+def test_replay_recommendation_does_not_suggest_replaying_passed_delivery() -> None:
+    recommendation = _recommend_replay(_replay_candidate_history(passed=True))
+
+    assert recommendation["status"] == "not_recommended"
+    assert recommendation["reason_codes"] == ["delivery_not_failed"]
+
+
+def test_replay_recommendation_blocks_when_linked_replay_already_exists() -> None:
+    history = _replay_candidate_history()
+    history["runs"].append(
+        {
+            "run_id": "run_replay_1",
+            "kind": "replay",
+            "correlation_run_id": "run_source_1",
+            "deliveries": [
+                {
+                    "event_id": "evt_123",
+                    "event_type": "orders/created",
+                    "passed": False,
+                    "attempts": [{"passed": False, "status_code": 500}],
+                }
+            ],
+        }
+    )
+    recommendation = _recommend_replay(history)
+
+    assert recommendation["status"] == "blocked"
+    assert recommendation["reason_codes"] == ["prior_replay_requires_review"]
+    assert recommendation["prior_replay_run_ids"] == ["run_replay_1"]
+
+
+def test_replay_recommendation_blocks_failed_post_replay_state_assertion() -> None:
+    recommendation = _recommend_replay(
+        _replay_candidate_history(),
+        state_checks=[
+            {"event_id": "evt_123", "stage": "after_replay", "passed": False}
+        ],
+    )
+
+    assert recommendation["status"] == "blocked"
+    assert recommendation["reason_codes"] == ["post_replay_state_unverified"]
+
+
+def test_replay_recommendation_blocks_replay_run_as_new_source() -> None:
+    history = _replay_candidate_history()
+    history["runs"][0]["kind"] = "replay"
+    history["runs"][0]["correlation_run_id"] = "run_parent"
+    recommendation = _recommend_replay(history)
+
+    assert recommendation["status"] == "blocked"
+    assert recommendation["reason_codes"] == ["selected_run_is_replay"]
+
+
+def test_replay_recommendation_blocks_when_local_history_is_incomplete() -> None:
+    history = _replay_candidate_history()
+    history["lookback_may_be_incomplete"] = True
+    recommendation = _recommend_replay(history)
+
+    assert recommendation["status"] == "blocked"
+    assert recommendation["reason_codes"] == ["local_history_incomplete"]

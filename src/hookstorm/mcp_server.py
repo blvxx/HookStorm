@@ -25,6 +25,7 @@ from hookstorm.evidence_sources import (
 from hookstorm.history import HistoryError, get_run, list_runs, save_run
 from hookstorm.investigation_analysis import (
     build_evidence_consistency_report,
+    build_replay_recommendation,
     build_root_cause_explanation,
 )
 from hookstorm.providers import (
@@ -1393,7 +1394,7 @@ def create_server(
             "read-only receiver log searches require an exact event ID and a bounded 24-hour time window; "
             "Loki uses a fixed operator-configured label selector and Datadog queries are constructed from exact "
             "hookstorm identity fields. Neither tool accepts caller-supplied query language or a host. "
-            "Stripe Events API search is not a per-endpoint delivery-attempt log. Use hookstorm_investigate_delivery to combine selected receiver evidence with local run/replay history and recorded idempotency probes, then inspect evidence_consistency and root_cause_explanation. Treat the explanation as deterministic evidence analysis: only complete, consistent structured receiver logs can confirm a receiver cause; provider status, Stripe Event creation, local test failures, and business-state probes remain separate observations unless the correlation checks establish their relationship. Use the guarded replay tool when a scenario has a read-only "
+            "Stripe Events API search is not a per-endpoint delivery-attempt log. Use hookstorm_investigate_delivery to combine selected receiver evidence with local run/replay history and recorded idempotency probes, then inspect evidence_consistency, root_cause_explanation, and replay_recommendation. A replay recommendation is advisory only and never executes a request. Use hookstorm_replay_with_idempotency_guard only after reviewing the exact local source run and loopback target, supplying distinct expected unprocessed/processed business-state JSON assertions, passing the read-only pre-replay probe, and explicitly setting confirm=true. Never use this local replay tool as a provider redelivery mechanism. Treat the explanation as deterministic evidence analysis: only complete, consistent structured receiver logs can confirm a receiver cause; provider status, Stripe Event creation, local test failures, and business-state probes remain separate observations unless the correlation checks establish their relationship. Use the guarded replay tool when a scenario has a read-only "
             "verify endpoint; it requires pre- and post-replay state assertions and keeps the same "
             "event ID and source-run correlation value."
         ),
@@ -3055,6 +3056,29 @@ def create_server(
             local_history=local_history_report,
             consistency_report=consistency_report,
         )
+        replay_target_validation = "not_checked"
+        if requested_run is not None:
+            try:
+                _validate_replay_target(requested_run.get("target"))
+                replay_target_validation = "loopback"
+            except (TypeError, ValueError):
+                replay_target_validation = "blocked"
+        scenario_verify = scenario.get("verify") if scenario is not None else None
+        scenario_has_idempotency_guard = bool(
+            isinstance(scenario_verify, dict)
+            and isinstance(scenario_verify.get("url"), str)
+            and scenario_verify.get("url")
+        )
+        replay_recommendation = build_replay_recommendation(
+            event_id=query.event_id,
+            local_history=local_history_report,
+            selected_run_id=run_id,
+            scenario_path=scenario_path,
+            scenario_has_idempotency_guard=scenario_has_idempotency_guard,
+            target_validation=replay_target_validation,
+            replay_enabled=replay_allowed,
+            idempotency_state_checks=state_checks,
+        )
 
         return {
             "event_id": query.event_id,
@@ -3079,6 +3103,7 @@ def create_server(
             "provider_evidence": provider_evidence,
             "evidence_consistency": consistency_report,
             "root_cause_explanation": root_cause_explanation,
+            "replay_recommendation": replay_recommendation,
             "proof_boundaries": {
                 "receiver_root_cause": evidence_report["root_cause"],
                 "provider_evidence": (

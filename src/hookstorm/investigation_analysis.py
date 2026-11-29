@@ -592,3 +592,245 @@ def build_root_cause_explanation(
         ),
         "read_only": True,
     }
+
+
+
+def build_replay_recommendation(
+    *,
+    event_id: str,
+    local_history: dict[str, object],
+    selected_run_id: str | None,
+    scenario_path: str | None,
+    scenario_has_idempotency_guard: bool,
+    target_validation: str,
+    replay_enabled: bool,
+    idempotency_state_checks: list[dict[str, object]],
+) -> dict[str, object]:
+    """Recommend a guarded local replay only when history and safety prerequisites agree.
+
+    This function never executes replay and never supplies business-state assertions.
+    """
+    history = _dict(local_history)
+    runs = [_dict(item) for item in _list(history.get("runs"))]
+    requirements = [
+        "Supply the expected unprocessed business-state JSON.",
+        "Supply a different expected processed business-state JSON.",
+        "Review the preview and require the read-only pre-replay assertion to pass.",
+        "Set confirm=true only after explicitly approving the event and loopback target.",
+    ]
+    base: dict[str, object] = {
+        "event_id": event_id,
+        "recommended": False,
+        "eligible_for_guarded_replay": False,
+        "execution_started": False,
+        "requires_confirmation": True,
+        "replay_enabled": replay_enabled,
+        "provider_redelivery": False,
+        "tool": "hookstorm_replay_with_idempotency_guard",
+        "requirements": requirements,
+        "boundaries": [
+            "This is a recommendation only; no webhook request was sent.",
+            "The guarded tool replays the selected local scenario event to its explicit loopback target; it does not ask the provider to redeliver.",
+            "Pre- and post-replay business-state assertions must be supplied explicitly and must be different.",
+            "The guarded replay tool still requires an explicit confirm=true after review.",
+        ],
+    }
+
+    if selected_run_id is None or scenario_path is None:
+        matching_sources = [
+            run for run in runs
+            if run.get("kind") == "source_run"
+            and any(
+                _dict(delivery).get("event_id") == event_id
+                for delivery in _list(run.get("deliveries"))
+            )
+        ]
+        reason = (
+            "A matching local source run exists, but its saved scenario fingerprint and event link were not verified for this investigation. Supply run_id and scenario_path together."
+            if matching_sources
+            else "Select a specific failed source run and its scenario path before considering a replay."
+        )
+        return {
+            **base,
+            "status": "needs_context",
+            "headline": "A replay candidate cannot be verified yet.",
+            "summary": reason,
+            "reason_codes": ["run_and_scenario_required"],
+            "matching_source_runs": [run.get("run_id") for run in matching_sources[:20]],
+        }
+
+    selected = [run for run in runs if run.get("run_id") == selected_run_id]
+    if len(selected) != 1:
+        return {
+            **base,
+            "status": "blocked",
+            "headline": "The selected source run is not present in the investigation history.",
+            "summary": "The selected run could not be verified as part of this event investigation.",
+            "reason_codes": ["selected_run_not_found"],
+            "source_run_id": selected_run_id,
+        }
+
+    run = selected[0]
+    if history.get("lookback_may_be_incomplete") is True or _list(history.get("warnings")):
+        return {
+            **base,
+            "status": "blocked",
+            "headline": "Local history is incomplete; prior replay activity cannot be ruled out.",
+            "summary": "Complete the local history investigation before considering another replay. A linked prior replay may be outside the current lookback or unavailable.",
+            "reason_codes": ["local_history_incomplete"],
+            "source_run_id": selected_run_id,
+        }
+
+    if run.get("kind") != "source_run" or run.get("correlation_run_id") is not None:
+        return {
+            **base,
+            "status": "blocked",
+            "headline": "A replay run cannot be used as the source for another replay.",
+            "summary": "Select the original source run and investigate its linked replay history first.",
+            "reason_codes": ["selected_run_is_replay"],
+            "source_run_id": selected_run_id,
+        }
+
+    correlation = _dict(run.get("local_correlation"))
+    if correlation.get("status") != "confirmed":
+        return {
+            **base,
+            "status": "blocked",
+            "headline": "The local scenario-to-delivery link is not confirmed.",
+            "summary": "The saved scenario fingerprint, event identity, and local delivery link must all match before a replay can be recommended.",
+            "reason_codes": ["local_correlation_not_confirmed"],
+            "source_run_id": selected_run_id,
+            "local_correlation": correlation.get("status", "not_verified"),
+        }
+
+    deliveries = [
+        _dict(item)
+        for item in _list(run.get("deliveries"))
+        if _dict(item).get("event_id") == event_id
+    ]
+    if len(deliveries) != 1:
+        return {
+            **base,
+            "status": "blocked",
+            "headline": "The selected event does not map to one unique local delivery.",
+            "summary": "Replay recommendation requires exactly one event-to-delivery match in the selected source run.",
+            "reason_codes": ["local_delivery_not_unique"],
+            "source_run_id": selected_run_id,
+            "matching_deliveries": len(deliveries),
+        }
+
+    delivery = deliveries[0]
+    if delivery.get("passed") is not False:
+        return {
+            **base,
+            "status": "not_recommended",
+            "headline": "The selected local delivery is not recorded as failed.",
+            "summary": "HookStorm only recommends replay for an explicitly failed local delivery.",
+            "reason_codes": ["delivery_not_failed"],
+            "source_run_id": selected_run_id,
+            "event_type": delivery.get("event_type"),
+        }
+
+    failed_attempt_count = sum(
+        1
+        for attempt in _list(delivery.get("attempts"))
+        if _dict(attempt).get("passed") is False
+        or _dict(attempt).get("status") == "failed"
+    )
+    if failed_attempt_count == 0:
+        failed_attempt_count = len(_list(delivery.get("attempts")))
+
+    linked_replays = [
+        run_item
+        for run_item in runs
+        if run_item.get("kind") == "replay"
+        and run_item.get("correlation_run_id") == selected_run_id
+        and any(
+            _dict(item).get("event_id") == event_id
+            for item in _list(run_item.get("deliveries"))
+        )
+    ]
+    if linked_replays:
+        return {
+            **base,
+            "status": "blocked",
+            "headline": "A replay for this event already exists in local history.",
+            "summary": "Review the linked replay and its stored idempotency probes before considering any further attempt. Do not blindly replay again.",
+            "reason_codes": ["prior_replay_requires_review"],
+            "source_run_id": selected_run_id,
+            "prior_replay_run_ids": [item.get("run_id") for item in linked_replays[:20]],
+        }
+
+    failed_post_checks = [
+        _dict(item)
+        for item in idempotency_state_checks
+        if _dict(item).get("event_id") == event_id
+        and _dict(item).get("stage") == "after_replay"
+        and _dict(item).get("passed") is False
+    ]
+    if failed_post_checks:
+        return {
+            **base,
+            "status": "blocked",
+            "headline": "A previous post-replay business-state assertion failed.",
+            "summary": "The business state after a prior replay did not match its expected result. Reconcile that state before considering another attempt.",
+            "reason_codes": ["post_replay_state_unverified"],
+            "source_run_id": selected_run_id,
+        }
+
+    if target_validation != "loopback":
+        return {
+            **base,
+            "status": "blocked",
+            "headline": "The historical target does not satisfy the loopback replay boundary.",
+            "summary": "The current guarded MCP replay tool accepts loopback targets only. No remote or production destination will be recommended.",
+            "reason_codes": ["target_not_loopback"],
+            "source_run_id": selected_run_id,
+            "target_validation": target_validation,
+        }
+
+    if not scenario_has_idempotency_guard:
+        return {
+            **base,
+            "status": "blocked",
+            "headline": "The selected scenario has no read-only idempotency verification.",
+            "summary": "Add a safe verify endpoint with environment-backed authentication and explicit before/after state assertions before replay can be considered.",
+            "reason_codes": ["idempotency_guard_missing"],
+            "source_run_id": selected_run_id,
+            "scenario_path": scenario_path,
+        }
+
+    context = {
+        "source_run_id": selected_run_id,
+        "scenario_path": scenario_path,
+        "event_id": event_id,
+        "event_type": delivery.get("event_type"),
+        "target": run.get("target"),
+        "failed_attempt_count": failed_attempt_count,
+        "scenario_fingerprint_verified": True,
+        "local_delivery_link_verified": True,
+        "loopback_target_verified": True,
+        "idempotency_guard_available": True,
+    }
+    if not replay_enabled:
+        return {
+            **base,
+            "status": "preview_only",
+            "headline": "A guarded replay candidate exists, but execution is disabled.",
+            "summary": "You can review the guarded replay prerequisites, but the server will not send a webhook request while replay is disabled.",
+            "recommended": True,
+            "reason_codes": ["failed_local_delivery", "guarded_replay_disabled"],
+            "context": context,
+            "requirements": requirements,
+        }
+
+    return {
+        **base,
+        "status": "ready_for_review",
+        "headline": "A guarded local replay is eligible for explicit review.",
+        "summary": "The selected event is a uniquely linked failed local delivery, the scenario fingerprint matches, the target is loopback, and the scenario provides a read-only idempotency guard. This is not approval to execute.",
+        "recommended": True,
+        "eligible_for_guarded_replay": True,
+        "reason_codes": ["failed_local_delivery", "verified_local_link", "loopback_target", "idempotency_guard_available"],
+        "context": context,
+    }

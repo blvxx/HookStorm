@@ -122,6 +122,24 @@ A receiver-source disagreement on confirmed allowlisted failure codes blocks a s
 
 The explanation is rule-based and deterministic; it does not parse free-form log messages, payloads, stack traces, or arbitrary provider response text. Provider responses and Stripe Event creation are not promoted into receiver root-cause claims.
 
+### Guarded replay recommendation
+
+The same investigation response includes `replay_recommendation`. It is advisory only: it never sends a webhook request and does not call the replay tool.
+
+HookStorm recommends a guarded local replay only when all of these are true:
+
+- `run_id` and `scenario_path` were supplied together, and the saved scenario fingerprint plus event-to-delivery link are confirmed.
+- Exactly one matching local delivery exists and it is recorded as failed.
+- The original target passes the existing loopback-only replay validation.
+- The selected scenario contains a read-only `verify` endpoint for pre/post business-state assertions.
+- The local history lookback completed without unreadable records; no linked replay already exists for this event, and no failed post-replay state assertion is unresolved.
+
+Possible statuses are `ready_for_review`, `preview_only`, `needs_context`, `blocked`, and `not_recommended`. An incomplete local-history lookback or unreadable history entry blocks the recommendation because an earlier replay cannot be ruled out. The response explicitly returns `requires_confirmation=true` and `provider_redelivery=false`. `ready_for_review` means the candidate passed these static checks; it is not approval to execute. The output contains the source run, scenario path, event, loopback target, failed-attempt count, reason codes, and required operator inputs. It deliberately does not invent expected business-state JSON.
+
+For a candidate, use `hookstorm_replay_with_idempotency_guard` as a separate step. First call it with `confirm=false` to review the read-only pre-replay probe. Supply different expected unprocessed and processed JSON states. Only after the preview and state assertion have been reviewed should an operator explicitly call with `confirm=true`. If replay is disabled, the recommendation is `preview_only`; no configuration is changed and no request is sent.
+
+The replay recommendation concerns HookStorm's local loopback reproduction only. It is not a provider redelivery recommendation, does not ask GitHub/Stripe/Shopify to resend anything, and never suggests using a remote or production target.
+
 The tool reads only the receiver sources listed in `sources` and local HookStorm history by default. Use `sources=["auto"]` to select configured sources and inspect the returned `source_selection` report. It does not silently contact provider APIs. To add one explicit provider source, set `provider_source` to `github`, `stripe`, or `shopify`:
 
 | Provider source | Required / relevant arguments | Timeline meaning |
