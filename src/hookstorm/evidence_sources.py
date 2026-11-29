@@ -1297,7 +1297,7 @@ def _tempo_decode_id(value: Any, expected_bytes: int) -> str | None:
     else:
         try:
             decoded = base64.b64decode(value, validate=True)
-        except (ValueError, base64.binascii.Error):
+        except (ValueError, binascii.Error):
             return None
     if len(decoded) != expected_bytes or not any(decoded):
         return None
@@ -1311,6 +1311,8 @@ def _tempo_status_code(span: dict[str, Any]) -> tuple[int, str] | None:
     if not isinstance(status, dict):
         return None
     code = status.get("code", 0)
+    if isinstance(code, bool) or not isinstance(code, (int, str)):
+        return None
     mapping = {
         0: "STATUS_CODE_UNSET",
         1: "STATUS_CODE_OK",
@@ -1669,7 +1671,10 @@ class TempoTraceEvidenceSource:
             raise ReceiverEvidenceError("Tempo returned invalid JSON") from exc
         if not isinstance(payload, dict):
             raise ReceiverEvidenceError("Tempo returned an unsupported trace response")
-        if payload.get("status") == "PARTIAL" or payload.get("partial") is True:
+        if (
+            isinstance(payload.get("status"), str)
+            and payload["status"].upper() == "PARTIAL"
+        ) or payload.get("partial") is True:
             source_partial = True
         else:
             source_partial = False
