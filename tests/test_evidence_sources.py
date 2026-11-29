@@ -866,7 +866,7 @@ def test_datadog_source_requires_supported_site_credentials_and_safe_identifiers
         app_key="app",
         client=client,
     ) as source:
-        with pytest.raises(ReceiverEvidenceError, match="identifier"):
+        with pytest.raises(ReceiverEvidenceError, match="event_id"):
             source.search(
                 EvidenceQuery(
                     event_id='evt_1" OR *',
@@ -908,7 +908,8 @@ def test_datadog_source_uses_supported_regional_sites_and_pagination_cursor() ->
         )
     client.close()
     assert captured[0].url.host == "api.us3.datadoghq.com"
-    assert batch.complete is True
+    assert batch.complete is False
+    assert batch.truncated is True
 
 
 def test_datadog_source_does_not_confirm_from_a_continuation_page() -> None:
