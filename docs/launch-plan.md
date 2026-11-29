@@ -37,7 +37,7 @@ Start with Python teams because installation, examples, and the CLI are immediat
 
 ## Assets to prepare before launch
 
-- A 60–90 second screen recording: run the built-in demo, show a retry/duplicate failure, open the HTML timeline, then show the MCP investigation summary. Use synthetic IDs and data only.
+- A 90-second screen recording using the [end-to-end demo walkthrough](demo-walkthrough.md): run the built-in retry/duplicate demo, trigger a real local receiver signature rejection, show the structured evidence, and open the MCP investigation report. Use synthetic IDs and data only.
 - One static architecture diagram showing CLI/scenario → local receiver → sanitized history/report, plus optional MCP sources for provider/receiver evidence. Label provider observations separately from receiver root-cause evidence.
 - A clean README first screen: one-sentence pitch, demo clip, install command, quickstart, feature list, safety boundary, and links to MCP docs.
 - One copy-ready sample scenario demonstrating an edge case, with expected output checked into the repository.
