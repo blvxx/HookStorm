@@ -1050,3 +1050,37 @@ def test_datadog_source_sanitizes_provider_errors_without_echoing_response_body(
                 )
             )
     client.close()
+
+
+def test_datadog_source_marks_returned_identity_mismatch_as_incomplete() -> None:
+    from hookstorm.evidence_sources import DatadogEvidenceSource
+
+    start = parse_rfc3339_timestamp_ns("2026-11-28T10:00:00Z", "start")
+    end = parse_rfc3339_timestamp_ns("2026-11-28T10:30:00Z", "end")
+    mismatched = _datadog_log(event_id="evt_another_delivery")
+    client = httpx.Client(
+        transport=httpx.MockTransport(
+            lambda request: httpx.Response(
+                200,
+                json={"data": [mismatched], "meta": {"status": "done", "page": {}}},
+            )
+        )
+    )
+    with DatadogEvidenceSource(
+        api_key="api-private",
+        app_key="app-private",
+        client=client,
+    ) as source:
+        batch = source.search(
+            EvidenceQuery(
+                event_id="evt_datadog_1",
+                provider="stripe",
+                start_ns=start,
+                end_ns=end,
+            )
+        )
+    client.close()
+
+    assert batch.records == ()
+    assert batch.ignored_records == 1
+    assert batch.complete is False
