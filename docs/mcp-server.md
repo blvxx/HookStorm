@@ -73,7 +73,7 @@ Scenario paths must resolve inside HOOKSTORM_MCP_SCENARIO_ROOT. The server accep
 | hookstorm_inspect_otel_evidence | Normalize a trusted OpenTelemetry OTLP JSON export and inspect exact webhook identity attributes, trace/span context, and receiver errors |
 | hookstorm_search_loki_receiver_evidence | Search a configured Loki stream for an exact event in a bounded time window; optionally link evidence to a local run |
 | hookstorm_search_datadog_receiver_evidence | Search Datadog receiver logs for an exact event in a bounded time window with optional local-run correlation |
-| hookstorm_investigate_delivery | Combine selected receiver evidence sources, local HookStorm runs, correlated replays, and saved idempotency checks into one event timeline |
+| hookstorm_investigate_delivery | Combine selected receiver evidence sources, optional provider records, local HookStorm runs, correlated replays, and saved idempotency checks into one event timeline |
 
 ### Unified delivery investigation
 
@@ -89,7 +89,37 @@ The tool returns:
 - Replay runs linked through the source run's `correlation_run_id`, when they remain inside the configured history lookback.
 - A timeline combining receiver-log timestamps with local run start times, plus a separate `idempotency_state_checks` section for ordered pre/post probes.
 
-The unified tool reads only the selected receiver sources and local HookStorm history. Provider-side GitHub, Stripe, and Shopify delivery records remain available through their dedicated provider tools; the investigation report carries provider/delivery/request identifiers from receiver logs but does not silently issue provider API requests. Provider delivery timestamps are therefore not fabricated or inferred.
+The tool reads only the receiver sources listed in `sources` and local HookStorm history by default. It does not silently contact provider APIs. To add one explicit provider source, set `provider_source` to `github`, `stripe`, or `shopify`:
+
+| Provider source | Required / relevant arguments | Timeline meaning |
+|---|---|---|
+| GitHub | `github_owner`, `github_repo`, `github_hook_id`, and numeric `github_delivery_id`; configure `HOOKSTORM_GITHUB_TOKEN` | One repository webhook delivery attempt. When supplied, `provider_delivery_id` must match both the provider GUID and `X-GitHub-Delivery`. |
+| Stripe | No extra lookup arguments; configure `HOOKSTORM_STRIPE_API_KEY`; `event_id` identifies the Event | A `provider_event_created` marker only. Stripe's Events API is not endpoint delivery-attempt history; `pending_webhooks` is account-wide. |
+| Shopify | Optional `shopify_since`, `shopify_until`, `shopify_status`, `shopify_store`, and `shopify_client_id`; configure an authenticated Shopify CLI 5.1+ session | Matching provider-side delivery records filtered by exact `event_id`, and by `request_id` / `provider_delivery_id` (`delivery_id`) when supplied. |
+
+The result keeps `provider_evidence` separate from `receiver_evidence`. Provider records are observations at the provider/API or HTTP-delivery boundary; they never establish an internal receiver root cause and do not change the receiver-source completeness calculation. A Shopify query returning exactly the requested record limit is marked incomplete because further records may exist. Stripe records are deliberately labelled as Event creation, never as a delivery attempt. If the provider query cannot be completed, `provider_evidence.status` is `error` and receiver evidence retains its own independent completeness and root-cause result.
+
+Example GitHub investigation:
+
+~~~json
+{
+  "event_id": "evt_123",
+  "start": "2026-11-28T10:00:00Z",
+  "end": "2026-11-28T11:00:00Z",
+  "sources": ["jsonl", "otel"],
+  "provider": "github",
+  "provider_delivery_id": "0b989ba4-242f-11e5-81e1-c7b6966d2516",
+  "provider_source": "github",
+  "github_owner": "octocat",
+  "github_repo": "hello-world",
+  "github_hook_id": 42,
+  "github_delivery_id": 12345678,
+  "run_id": "run_123",
+  "scenario_path": "scenarios/payment.yaml"
+}
+~~~
+
+Use the dedicated provider tools when you need to discover a GitHub delivery ID or inspect a broader set of Shopify/Stripe events before running an exact investigation.
 
 ### Persisted idempotency evidence
 
