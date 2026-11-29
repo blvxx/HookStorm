@@ -80,6 +80,8 @@ def build_evidence_consistency_report(
     HTTP responses from different attempts are observations, not contradictions.
     Stripe Event creation is never treated as endpoint-delivery evidence.
     """
+    receiver = _dict(receiver_evidence)
+    receiver_integrity = _dict(receiver.get("evidence_integrity"))
     provider = _dict(provider_evidence)
     history = _dict(local_history)
     source_summaries, confirmed_codes, source_incomplete = _source_summaries(receiver)
@@ -1147,6 +1149,10 @@ def build_unified_investigation_report(
         "findings": findings[:100],
         "evidence": {
             "consistency_status": consistency.get("status", "insufficient_evidence"),
+            "receiver_integrity": {
+                "complete": receiver_integrity.get("complete") is True,
+                "source_count": len(_list(receiver.get("source_evidence"))),
+            },
             "receiver_sources": source_summaries,
             "provider": provider_summary,
             "contradiction_count": len(contradictions),
