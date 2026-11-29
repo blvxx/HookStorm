@@ -2429,6 +2429,18 @@ def create_server(
                     }
                 )
 
+        def _within_receiver_window(timestamp: Any) -> bool | None:
+            if not isinstance(timestamp, str):
+                return None
+            try:
+                timestamp_ns = parse_rfc3339_timestamp_ns(
+                    timestamp,
+                    "provider timeline timestamp",
+                )
+            except ReceiverEvidenceError:
+                return None
+            return start_ns <= timestamp_ns < end_ns
+
         provider_evidence: dict[str, Any] | None = None
         provider_timeline: list[dict[str, Any]] = []
         if provider_source is not None:
@@ -2443,18 +2455,19 @@ def create_server(
                         )
                     request_headers = external.get("request", {}).get("headers", {})
                     requested_delivery_id_matches = (
-                        provider_delivery_id is None
-                        or (
+                        (
                             external.get("guid") == provider_delivery_id
                             and request_headers.get("x-github-delivery") == provider_delivery_id
                         )
+                        if provider_delivery_id is not None
+                        else None
                     )
                     correlation = (
                         _correlate_github_delivery(external, requested_run, scenario)
                         if requested_run is not None and scenario is not None
                         else None
                     )
-                    if correlation is not None and not requested_delivery_id_matches:
+                    if correlation is not None and requested_delivery_id_matches is False:
                         correlation = {
                             **correlation,
                             "status": "partial",
@@ -2463,7 +2476,7 @@ def create_server(
                     elif correlation is not None:
                         correlation = {
                             **correlation,
-                            "provider_delivery_id_matches_requested": True,
+                            "provider_delivery_id_matches_requested": requested_delivery_id_matches,
                         }
                     provider_evidence = {
                         "provider": "github",
@@ -2484,6 +2497,9 @@ def create_server(
                         {
                             "timestamp": external.get("delivered_at"),
                             "timestamp_basis": "github_delivered_at",
+                            "within_receiver_query_window": _within_receiver_window(
+                                external.get("delivered_at")
+                            ),
                             "kind": "provider_delivery_attempt",
                             "source": "github_repository_webhook_delivery_api",
                             "provider": "github",
@@ -2573,6 +2589,7 @@ def create_server(
                         {
                             "timestamp": created_at,
                             "timestamp_basis": "stripe_event_created_epoch_seconds",
+                            "within_receiver_query_window": _within_receiver_window(created_at),
                             "kind": "provider_event_created",
                             "source": "stripe_events_api",
                             "provider": "stripe",
@@ -2651,6 +2668,9 @@ def create_server(
                             {
                                 "timestamp": record.get("timestamp"),
                                 "timestamp_basis": "shopify_delivery_timestamp",
+                                "within_receiver_query_window": _within_receiver_window(
+                                    record.get("timestamp")
+                                ),
                                 "kind": "provider_delivery_attempt",
                                 "source": "shopify_cli_app_logs",
                                 "provider": "shopify",
