@@ -2312,10 +2312,6 @@ def create_server(
             or any(not isinstance(item, str) for item in sources)
             or len(set(sources)) != len(sources)
             or (
-                sources == ["auto"]
-                and False
-            )
-            or (
                 sources != ["auto"]
                 and any(item not in {"jsonl", "otel", "loki", "datadog"} for item in sources)
             )
