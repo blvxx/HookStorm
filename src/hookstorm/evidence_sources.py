@@ -42,6 +42,7 @@ class EvidenceQuery:
     start_ns: int | None = None
     end_ns: int | None = None
     limit: int = 100
+    cursor: str | None = None
 
 
 @dataclass(frozen=True)
@@ -83,6 +84,14 @@ def validate_evidence_query(query: EvidenceQuery, *, require_window: bool = Fals
     )
     if isinstance(query.limit, bool) or not isinstance(query.limit, int) or not 1 <= query.limit <= _MAX_QUERY_LIMIT:
         raise ReceiverEvidenceError(f"limit must be an integer between 1 and {_MAX_QUERY_LIMIT}")
+    cursor = query.cursor
+    if cursor is not None and (
+        not isinstance(cursor, str)
+        or not cursor
+        or len(cursor) > 4096
+        or any(ord(char) < 33 or ord(char) > 126 for char in cursor)
+    ):
+        raise ReceiverEvidenceError("cursor must be a bounded printable pagination token")
 
     start_ns = query.start_ns
     end_ns = query.end_ns
@@ -106,6 +115,7 @@ def validate_evidence_query(query: EvidenceQuery, *, require_window: bool = Fals
         start_ns=start_ns,
         end_ns=end_ns,
         limit=query.limit,
+        cursor=cursor,
     )
 
 
