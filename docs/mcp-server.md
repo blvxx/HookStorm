@@ -160,7 +160,7 @@ Webhook identity and diagnosis must be explicit string attributes; the adapter n
 | `hookstorm.component` | Optional handler/component name |
 | `event.name` | Optional event name |
 
-`service.name` from Resource attributes and the instrumentation scope name provide a component fallback. `traceId` and `spanId` are preserved as lowercase hexadecimal metadata. Raw `Body`, exception messages, stack traces, arbitrary attributes, and resource values are never returned. Log records without `hookstorm.event_id` are ignored as unrelated application logs; malformed records carrying a candidate event identity make the source incomplete and suppress root-cause confirmation.
+`service.name` from Resource attributes and the instrumentation scope name provide a component fallback. `traceId` and `spanId` are preserved as lowercase hexadecimal metadata. Raw `Body`, exception messages, stack traces, arbitrary attributes, and resource values are never returned. Structurally valid log records without `hookstorm.event_id` are ignored as unrelated application logs. Malformed attribute arrays or key/value pairs make the source incomplete because the event identity cannot be assessed reliably, and suppress root-cause confirmation.
 
 A root cause is confirmed only under the same evidence rules as JSONL and Loki: exact event ID plus at least one additional provider/delivery/request identity filter, complete evidence, failed/rejected outcome, error severity, and one consistent allowlisted `hookstorm.error_code`. Supplying a `run_id` and `scenario_path` separately links the record to a local HookStorm run using the saved scenario fingerprint.
 
