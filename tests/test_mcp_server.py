@@ -8,8 +8,9 @@ from pathlib import Path
 import httpx
 import pytest
 
+from hookstorm import mcp_server as mcp_server_module
 from hookstorm.config import load_scenario, scenario_fingerprint
-from hookstorm.history import get_run, save_run
+from hookstorm.history import HistoryError, get_replay_attempt, get_run, save_run
 from hookstorm.mcp_server import (
     _auto_select_provider_source,
     _auto_select_receiver_sources,
@@ -2186,3 +2187,158 @@ def test_unified_investigation_recommends_only_guarded_loopback_replay(
     serialized = json.dumps(recommendation)
     assert "payload-must-not-leak" not in serialized
     assert "header-value-must-not-leak" not in serialized
+
+
+def test_guarded_replay_reservation_blocks_retry_after_ambiguous_send_error(
+    tmp_path: Path,
+    receiver,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    base, state = receiver
+    scenario_path = _guarded_replay_scenario(tmp_path, f"{base}/state")
+    db = tmp_path / "history.sqlite3"
+    run_id = _failed_run(scenario_path, base, db)
+    server = create_server(
+        history_db=db,
+        scenario_root=tmp_path,
+        enable_replay=True,
+    )
+    calls = {"count": 0}
+
+    async def ambiguous_send(*args, **kwargs):
+        calls["count"] += 1
+        raise httpx.ReadTimeout("simulated response lost after request dispatch")
+
+    monkeypatch.setattr(mcp_server_module, "run_scenario", ambiguous_send)
+    arguments = {
+        "run_id": run_id,
+        "scenario_path": "scenarios/guarded-replay.yaml",
+        "event_id": "evt_replay",
+        "target": base,
+        "expected_unprocessed_json": {"processed_events": 0},
+        "expected_processed_json": {"processed_events": 1},
+        "confirm": True,
+    }
+
+    first = _call_tool(
+        server,
+        "hookstorm_replay_with_idempotency_guard",
+        arguments,
+    )
+    assert first["execution_status"] == "outcome_unknown"
+    assert first["request_may_have_been_sent"] is True
+    assert first["retry_allowed"] is False
+    assert first["error_type"] == "ReadTimeout"
+    assert calls["count"] == 1
+    assert get_replay_attempt(run_id, "evt_replay", db)["state"] == "outcome_unknown"
+
+    second = _call_tool(
+        server,
+        "hookstorm_replay_with_idempotency_guard",
+        arguments,
+    )
+    assert second["executed"] is False
+    assert second["reason_code"] == "replay_already_reserved"
+    assert second["existing_replay_attempt"]["state"] == "outcome_unknown"
+    assert calls["count"] == 1
+    assert state["requests"] == []
+
+
+def test_guarded_replay_persists_delivery_before_post_probe_failure(
+    tmp_path: Path,
+    receiver,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    base, state = receiver
+    scenario_path = _guarded_replay_scenario(tmp_path, f"{base}/state")
+    db = tmp_path / "history.sqlite3"
+    run_id = _failed_run(scenario_path, base, db)
+    original_probe = mcp_server_module.probe_business_state
+    calls = {"count": 0}
+
+    async def fail_post_probe(*args, **kwargs):
+        calls["count"] += 1
+        if calls["count"] == 2:
+            raise httpx.ReadTimeout("simulated state endpoint timeout")
+        return await original_probe(*args, **kwargs)
+
+    monkeypatch.setattr(mcp_server_module, "probe_business_state", fail_post_probe)
+    server = create_server(
+        history_db=db,
+        scenario_root=tmp_path,
+        enable_replay=True,
+    )
+    result = _call_tool(
+        server,
+        "hookstorm_replay_with_idempotency_guard",
+        {
+            "run_id": run_id,
+            "scenario_path": "scenarios/guarded-replay.yaml",
+            "event_id": "evt_replay",
+            "target": base,
+            "expected_unprocessed_json": {"processed_events": 0},
+            "expected_processed_json": {"processed_events": 1},
+            "confirm": True,
+        },
+    )
+
+    assert result["executed"] is True
+    assert result["execution_status"] == "verification_failed"
+    assert result["post_replay_probe_error_type"] == "ReadTimeout"
+    assert result["idempotency_verified"] is False
+    assert len(state["requests"]) == 1
+    stored = get_run(result["run_id"], db)
+    assert stored["idempotency_guard"]["verified"] is False
+    assert stored["idempotency_guard"]["post_replay_probe"]["state"] == "unavailable"
+    assert get_replay_attempt(run_id, "evt_replay", db)["state"] == "verification_failed"
+
+
+def test_guarded_replay_claim_survives_run_history_save_failure(
+    tmp_path: Path,
+    receiver,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    base, state = receiver
+    scenario_path = _guarded_replay_scenario(tmp_path, f"{base}/state")
+    db = tmp_path / "history.sqlite3"
+    run_id = _failed_run(scenario_path, base, db)
+    server = create_server(
+        history_db=db,
+        scenario_root=tmp_path,
+        enable_replay=True,
+    )
+
+    def fail_save(*args, **kwargs):
+        raise HistoryError("simulated local history write failure")
+
+    monkeypatch.setattr(mcp_server_module, "save_run", fail_save)
+    arguments = {
+        "run_id": run_id,
+        "scenario_path": "scenarios/guarded-replay.yaml",
+        "event_id": "evt_replay",
+        "target": base,
+        "expected_unprocessed_json": {"processed_events": 0},
+        "expected_processed_json": {"processed_events": 1},
+        "confirm": True,
+    }
+
+    first = _call_tool(
+        server,
+        "hookstorm_replay_with_idempotency_guard",
+        arguments,
+    )
+    assert first["executed"] is True
+    assert first["history_saved"] is False
+    assert first["execution_status"] == "history_save_failed"
+    assert len(state["requests"]) == 1
+    assert get_replay_attempt(run_id, "evt_replay", db)["state"] == "history_save_failed"
+
+    state["effects"].clear()
+    second = _call_tool(
+        server,
+        "hookstorm_replay_with_idempotency_guard",
+        arguments,
+    )
+    assert second["executed"] is False
+    assert second["reason_code"] == "replay_already_reserved"
+    assert len(state["requests"]) == 1
