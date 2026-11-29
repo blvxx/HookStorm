@@ -28,7 +28,6 @@ _MAX_QUERY_LIMIT = 500
 _SELECTOR_LABEL_RE = re.compile(
     r'([A-Za-z_][A-Za-z0-9_]*)\s*=\s*"([A-Za-z0-9_.:/-]{1,128})"'
 )
-_DURATION_TEXT_RE = re.compile(r"^[A-Za-z0-9_.:/-]{1,128}$")
 
 
 @dataclass(frozen=True)
@@ -64,7 +63,7 @@ class EvidenceSource(Protocol):
         ...
 
 
-def _validate_query(query: EvidenceQuery, *, require_window: bool = False) -> EvidenceQuery:
+def validate_evidence_query(query: EvidenceQuery, *, require_window: bool = False) -> EvidenceQuery:
     event_id = _required_text(query.event_id, "event_id")
     provider = query.provider
     if provider is not None:
@@ -167,7 +166,7 @@ class JsonlEvidenceSource:
         self._path = _resolve_evidence_path(evidence_path, root)
 
     def search(self, query: EvidenceQuery) -> EvidenceBatch:
-        query = _validate_query(query)
+        query = validate_evidence_query(query)
         try:
             raw = self._path.read_bytes()
         except OSError as exc:
@@ -370,7 +369,7 @@ class LokiEvidenceSource:
         return " ".join(stages)
 
     def search(self, query: EvidenceQuery) -> EvidenceBatch:
-        query = _validate_query(query, require_window=True)
+        query = validate_evidence_query(query, require_window=True)
         headers = {"Accept": "application/json", "User-Agent": "HookStorm-MCP"}
         if self._tenant_id is not None:
             headers["X-Scope-OrgID"] = self._tenant_id
