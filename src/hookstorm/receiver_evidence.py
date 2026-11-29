@@ -167,7 +167,7 @@ def _parse_record(value: Any) -> dict[str, Any] | None:
     if severity_number is not None and (
         isinstance(severity_number, bool)
         or not isinstance(severity_number, int)
-        or not 1 <= severity_number <= 24
+        or not 0 <= severity_number <= 24
     ):
         return None
     if severity_text is not None:
