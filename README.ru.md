@@ -302,6 +302,7 @@ JSON-baseline позволяет сравнивать запуски между 
 - [Политика безопасности](SECURITY.md)
 - [Участие в разработке](CONTRIBUTING.md)
 - [Чек-лист релиза](docs/release-checklist.md)
+- [План проверки спроса (англ.)](docs/user-validation.md)
 
 ## Разработка
 
