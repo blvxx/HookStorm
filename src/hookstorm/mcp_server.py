@@ -15,6 +15,7 @@ from hookstorm.evidence_sources import (
     EvidenceQuery,
     LokiEvidenceSource,
     OtlpJsonEvidenceSource,
+    TempoTraceEvidenceSource,
     parse_rfc3339_timestamp_ns,
     validate_evidence_query,
 )
@@ -1904,6 +1905,73 @@ def create_server(
         result["limitations"].append(
             "Datadog messages and arbitrary log attributes are never returned; the API request is built "
             "only from exact hookstorm identity filters and the configured site/index."
+        )
+        return result
+
+
+
+    @server.tool()
+    def hookstorm_inspect_tempo_trace(
+        trace_id: str,
+        event_id: str,
+        provider: str | None = None,
+        provider_delivery_id: str | None = None,
+        request_id: str | None = None,
+        limit: int = 100,
+        run_id: str | None = None,
+        scenario_path: str | None = None,
+    ) -> dict[str, Any]:
+        """Read one Tempo trace by exact trace ID and confirm only explicit receiver span evidence."""
+        if (run_id is None) != (scenario_path is None):
+            raise ValueError("run_id and scenario_path must be supplied together")
+        query = validate_evidence_query(
+            EvidenceQuery(
+                event_id=event_id,
+                provider=provider,
+                provider_delivery_id=provider_delivery_id,
+                request_id=request_id,
+                limit=limit,
+            )
+        )
+        with TempoTraceEvidenceSource() as source:
+            batch = source.search(trace_id, query)
+        result = _build_evidence_report(
+            records=list(batch.records),
+            event_id=query.event_id,
+            provider=query.provider,
+            provider_delivery_id=query.provider_delivery_id,
+            request_id=query.request_id,
+            source=batch.source,
+            matching_record_count=int(
+                batch.metadata.get("matching_record_count", len(batch.records))
+            ),
+            ignored_records=batch.ignored_records,
+            truncated=batch.truncated,
+            complete=batch.complete,
+            metadata=batch.metadata,
+        )
+        result["trace"] = {
+            "trace_id": batch.metadata.get("trace_id"),
+            "span_count": batch.metadata.get("span_count", 0),
+            "candidate_span_count": batch.metadata.get("candidate_span_count", 0),
+            "matching_span_count": batch.metadata.get("matching_record_count", 0),
+            "source_partial": batch.metadata.get("source_partial", False),
+        }
+        if run_id is not None and scenario_path is not None:
+            run = get_run(run_id, history_db)
+            _, scenario = _load_scenario(scenario_path, root)
+            result["local_correlation"] = _receiver_evidence_local_correlation(
+                query.event_id,
+                run,
+                scenario,
+            )
+        result["read_only"] = True
+        result["limitations"].extend(
+            [
+                "Tempo's OTLP trace status ERROR alone is not a root cause; confirmation requires explicit hookstorm.event_id, hookstorm.outcome, hookstorm.error_code, and an additional provider/delivery/request identity.",
+                "Trace and span IDs from Tempo's OTLP JSON response are normalized from Base64 bytes to canonical hexadecimal IDs.",
+                "Only allowlisted identity attributes and bounded span metadata are returned; span events, status messages, arbitrary attributes, and raw payloads are not exposed.",
+            ]
         )
         return result
 
