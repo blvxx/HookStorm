@@ -162,7 +162,7 @@ def _parse_record(value: Any) -> dict[str, Any] | None:
     component = _safe_text(value.get("component"), 100)
     span_id = _safe_text(value.get("span_id"), 16)
     event_name = _safe_text(value.get("event_name"), 256)
-    severity_text = _safe_text(value.get("severity_text"), 16)
+    severity_text = _safe_text(value.get("severity_text"), 64)
     severity_number = value.get("severity_number")
     if severity_number is not None and (
         isinstance(severity_number, bool)
@@ -171,18 +171,9 @@ def _parse_record(value: Any) -> dict[str, Any] | None:
     ):
         return None
     if severity_text is not None:
-        severity_text = severity_text.upper()
-        if severity_text not in {
-            "TRACE",
-            "DEBUG",
-            "INFO",
-            "WARN",
-            "WARNING",
-            "ERROR",
-            "FATAL",
-            "CRITICAL",
-        }:
-            return None
+        severity_text = severity_text.strip()
+        if not severity_text:
+            severity_text = None
     severity = severity.lower()
     outcome = outcome.lower()
     if severity not in _ALLOWED_SEVERITIES or outcome not in _ALLOWED_OUTCOMES:

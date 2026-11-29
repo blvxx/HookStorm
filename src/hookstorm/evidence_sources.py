@@ -542,8 +542,10 @@ def _otlp_string_attributes(
     allowed: set[str] = _OTEL_EVIDENCE_ATTRIBUTES,
 ) -> tuple[dict[str, str], bool]:
     """Extract only explicitly named string attributes; never inspect Body or arbitrary values."""
-    if not isinstance(value, list):
+    if value is None:
         return {}, False
+    if not isinstance(value, list):
+        return {}, True
     result: dict[str, str] = {}
     malformed = False
     for item in value:
@@ -551,7 +553,10 @@ def _otlp_string_attributes(
             malformed = True
             continue
         key = item.get("key")
-        if not isinstance(key, str) or key not in allowed:
+        if not isinstance(key, str):
+            malformed = True
+            continue
+        if key not in allowed:
             continue
         any_value = item.get("value")
         if not isinstance(any_value, dict) or not isinstance(any_value.get("stringValue"), str):
@@ -606,7 +611,16 @@ def _otlp_severity(log_record: dict[str, Any]) -> tuple[str, str | None, int | N
         or not 0 <= number <= 24
     ):
         return None
+    if text is not None and not isinstance(text, str):
+        return None
     normalized_text = text.strip().upper() if isinstance(text, str) else None
+    if normalized_text == "":
+        normalized_text = None
+    if normalized_text is not None and not re.fullmatch(
+        r"[A-Z][A-Z0-9_-]{0,31}",
+        normalized_text,
+    ):
+        return None
     text_map = {
         "TRACE": "debug",
         "DEBUG": "debug",
@@ -617,8 +631,6 @@ def _otlp_severity(log_record: dict[str, Any]) -> tuple[str, str | None, int | N
         "FATAL": "critical",
         "CRITICAL": "critical",
     }
-    if normalized_text is not None and normalized_text not in text_map:
-        return None
     number_map = None
     if number is not None and number > 0:
         if number <= 8:
@@ -631,10 +643,13 @@ def _otlp_severity(log_record: dict[str, Any]) -> tuple[str, str | None, int | N
             number_map = "error"
         else:
             number_map = "critical"
-    if number_map is not None and normalized_text is not None:
-        if number_map != text_map[normalized_text]:
-            return None
-    severity = number_map or (text_map[normalized_text] if normalized_text else None)
+    if (
+        number_map is not None
+        and normalized_text in text_map
+        and number_map != text_map[normalized_text]
+    ):
+        return None
+    severity = number_map or text_map.get(normalized_text or "")
     if severity is None:
         return None
     return severity, normalized_text, number
@@ -654,8 +669,9 @@ def _normalize_otlp_log_record(
     )
     event_id = attributes.get("hookstorm.event_id")
     # Ordinary application logs without a HookStorm event identity are outside this source.
+    # A malformed attribute collection is incomplete even when its event identity is unreadable.
     if event_id is None:
-        return None, False
+        return None, malformed_attributes
     if malformed_attributes:
         return None, True
 

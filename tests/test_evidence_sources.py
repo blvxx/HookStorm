@@ -9,6 +9,7 @@ from hookstorm.evidence_sources import (
     EvidenceQuery,
     JsonlEvidenceSource,
     LokiEvidenceSource,
+    OtlpJsonEvidenceSource,
     parse_rfc3339_timestamp_ns,
 )
 from hookstorm.receiver_evidence import ReceiverEvidenceError, inspect_receiver_evidence
@@ -1084,3 +1085,171 @@ def test_datadog_source_marks_returned_identity_mismatch_as_incomplete() -> None
     assert batch.records == ()
     assert batch.ignored_records == 1
     assert batch.complete is False
+
+
+def test_otlp_json_source_uses_numeric_severity_with_custom_text_context(
+    tmp_path,
+) -> None:
+    record = _otel_log_record(severity_number=17, severity_text="ERR")
+    path = tmp_path / "otel-export.json"
+    path.write_text(json.dumps(_otel_export(record)), encoding="utf-8")
+    batch = OtlpJsonEvidenceSource(path.name, root=tmp_path).search(
+        EvidenceQuery(
+            event_id="evt_otel_1",
+            provider="stripe",
+            provider_delivery_id="evt_otel_1",
+        )
+    )
+    assert batch.complete is True
+    assert len(batch.records) == 1
+    assert batch.records[0]["severity"] == "error"
+    assert batch.records[0]["severity_text"] == "ERR"
+
+
+@pytest.mark.parametrize("severity_text", [17, "ERROR customer-id=secret"])
+def test_otlp_json_source_rejects_invalid_severity_text(
+    tmp_path,
+    severity_text: object,
+) -> None:
+    record = _otel_log_record()
+    record["severityText"] = severity_text
+    path = tmp_path / "otel-export.json"
+    path.write_text(json.dumps(_otel_export(record)), encoding="utf-8")
+    batch = OtlpJsonEvidenceSource(path.name, root=tmp_path).search(
+        EvidenceQuery(event_id="evt_otel_1", provider="stripe")
+    )
+    assert batch.complete is False
+    assert batch.records == ()
+    assert batch.ignored_records == 1
+
+
+def test_otlp_json_source_marks_malformed_candidate_identity_incomplete(
+    tmp_path,
+) -> None:
+    valid = _otel_log_record()
+    malformed = _otel_log_record()
+    malformed["attributes"] = [
+        item
+        for item in malformed["attributes"]
+        if item["key"] != "hookstorm.event_id"
+    ]
+    malformed["attributes"].append(
+        {"key": "hookstorm.event_id", "value": {"boolValue": True}}
+    )
+    export = _otel_export(valid)
+    export["resourceLogs"][0]["scopeLogs"][0]["logRecords"].append(malformed)
+    path = tmp_path / "otel-export.json"
+    path.write_text(json.dumps(export), encoding="utf-8")
+
+    batch = OtlpJsonEvidenceSource(path.name, root=tmp_path).search(
+        EvidenceQuery(
+            event_id="evt_otel_1",
+            provider="stripe",
+            provider_delivery_id="evt_otel_1",
+        )
+    )
+    assert len(batch.records) == 1
+    assert batch.complete is False
+    assert batch.ignored_records == 1
+
+
+@pytest.mark.parametrize(
+    ("field", "invalid_value"),
+    [
+        ("traceId", "00000000000000000000000000000000"),
+        ("spanId", "0000000000000000"),
+    ],
+)
+def test_otlp_json_source_rejects_all_zero_trace_context_ids(
+    tmp_path,
+    field: str,
+    invalid_value: str,
+) -> None:
+    record = _otel_log_record()
+    record[field] = invalid_value
+    path = tmp_path / "otel-export.json"
+    path.write_text(json.dumps(_otel_export(record)), encoding="utf-8")
+    batch = OtlpJsonEvidenceSource(path.name, root=tmp_path).search(
+        EvidenceQuery(
+            event_id="evt_otel_1",
+            provider="stripe",
+            provider_delivery_id="evt_otel_1",
+        )
+    )
+    assert batch.records == ()
+    assert batch.complete is False
+    assert batch.ignored_records == 1
+
+
+def test_otlp_json_source_marks_non_list_identity_attributes_as_incomplete(
+    tmp_path,
+) -> None:
+    record = _otel_log_record()
+    record["attributes"] = {"hookstorm.event_id": "evt_otel_1"}
+    path = tmp_path / "otel-export.json"
+    path.write_text(json.dumps(_otel_export(record)), encoding="utf-8")
+    batch = OtlpJsonEvidenceSource(path.name, root=tmp_path).search(
+        EvidenceQuery(event_id="evt_otel_1", provider="stripe")
+    )
+    assert batch.records == ()
+    assert batch.complete is False
+    assert batch.ignored_records == 1
+
+
+def test_otlp_json_source_marks_malformed_attribute_entries_incomplete(
+    tmp_path,
+) -> None:
+    record = _otel_log_record()
+    record["attributes"].append({"value": {"stringValue": "malformed-key-value"}})
+    path = tmp_path / "otel-export.json"
+    path.write_text(json.dumps(_otel_export(record)), encoding="utf-8")
+    batch = OtlpJsonEvidenceSource(path.name, root=tmp_path).search(
+        EvidenceQuery(
+            event_id="evt_otel_1",
+            provider="stripe",
+            provider_delivery_id="evt_otel_1",
+        )
+    )
+    assert batch.records == ()
+    assert batch.complete is False
+    assert batch.ignored_records == 1
+
+
+def test_otlp_export_confirms_using_all_matches_when_report_caps_returned_records(
+    tmp_path,
+) -> None:
+    from hookstorm.receiver_evidence import _build_evidence_report
+
+    export = _otel_export(_otel_log_record())
+    export["resourceLogs"][0]["scopeLogs"][0]["logRecords"] = [
+        _otel_log_record() for _ in range(101)
+    ]
+    path = tmp_path / "many-matching-otel-records.json"
+    path.write_text(json.dumps(export), encoding="utf-8")
+    batch = OtlpJsonEvidenceSource(path.name, root=tmp_path).search(
+        EvidenceQuery(
+            event_id="evt_otel_1",
+            provider="stripe",
+            provider_delivery_id="evt_otel_1",
+            limit=200,
+        )
+    )
+    report = _build_evidence_report(
+        records=list(batch.records),
+        event_id="evt_otel_1",
+        provider="stripe",
+        provider_delivery_id="evt_otel_1",
+        request_id=None,
+        source=batch.source,
+        matching_record_count=batch.metadata["matching_record_count"],
+        ignored_records=batch.ignored_records,
+        truncated=batch.truncated,
+        complete=batch.complete,
+        metadata=batch.metadata,
+    )
+    assert batch.complete is True
+    assert report["status"] == "confirmed"
+    assert report["matching_record_count"] == 101
+    assert report["returned_record_count"] == 100
+    assert report["matches_truncated"] is True
+    assert report["evidence_integrity"]["complete"] is True

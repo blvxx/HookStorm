@@ -22,6 +22,9 @@
 - Add a read-only Datadog Logs Search API v2 evidence source with exact `hookstorm.*` filters, bounded 24-hour windows, site/index configuration, and cursor pagination.
 - Expose `hookstorm_search_datadog_receiver_evidence` with local-run correlation; incomplete, timed-out, warned, limited, or continuation-page results never confirm root cause.
 - Add nanosecond-precise OTLP timestamp parsing, severity-range normalization, and incomplete-source safeguards for malformed identity-bearing records.
+- Require structurally valid, bounded OTLP identity attributes; malformed attribute arrays/key-value pairs and all-zero trace/span identifiers suppress evidence confirmation.
+- Preserve bounded custom OTLP severity text only as context, use severity-number ranges as the canonical level, and reject conflicting standard severity text.
+- Analyze all matching records within the requested OTLP source limit while returning at most 100 sanitized record details.
 - Keep provider adapters read-only; retain explicit opt-in and loopback-only replay, and document the remaining receiver-side atomic-deduplication requirement.
 
 ## Unreleased
