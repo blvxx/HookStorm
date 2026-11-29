@@ -1209,7 +1209,7 @@ def update_replay_attempt(
 ) -> dict[str, Any]:
     """Update a replay reservation without ever releasing its unique event claim."""
     _validate_replay_identity(source_run_id, event_id)
-    if state not in _REPLAY_ATTEMPT_STATES:
+    if not isinstance(state, str) or state not in _REPLAY_ATTEMPT_STATES:
         raise HistoryError("Replay attempt state is not recognized")
     if replay_run_id is not None and (
         not isinstance(replay_run_id, str)
