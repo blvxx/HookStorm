@@ -561,15 +561,22 @@ def update_workflow_install_ref(
     except OSError as exc:
         raise ValueError(f"Cannot read workflow file {workflow_path}: {exc}") from exc
     matches = list(_INSTALL_REF_PATTERN.finditer(original))
-    if len(matches) != 1:
+    if not matches:
         raise ValueError(
-            "Expected exactly one pinned HookStorm install URL "
+            "Expected exactly one or two pinned HookStorm install URLs "
+            f"in {workflow_path}, found 0"
+        )
+    if len(matches) > 2:
+        raise ValueError(
+            "Expected at most two pinned HookStorm install URLs "
             f"in {workflow_path}, found {len(matches)}"
         )
-    current_ref = matches[0].group(2)
-    if current_ref == install_ref:
+    if all(match.group(2) == install_ref for match in matches):
         return False
-    updated = _INSTALL_REF_PATTERN.sub(rf"\g<1>{install_ref}", original, count=1)
+    # New workflows have a separate validation and staging job, each with its own
+    # pinned installation. Older generated workflows contain one pin; update both
+    # supported shapes while preserving every other byte.
+    updated = _INSTALL_REF_PATTERN.sub(rf"\g<1>{install_ref}", original)
     temporary_path = workflow_path.with_name(workflow_path.name + ".hookstorm.tmp")
     try:
         with temporary_path.open("w", encoding="utf-8", newline="") as destination:
