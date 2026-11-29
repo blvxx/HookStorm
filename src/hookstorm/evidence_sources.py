@@ -612,7 +612,7 @@ def _otlp_severity(log_record: dict[str, Any]) -> tuple[str, str | None, int | N
     if normalized_text is not None and normalized_text not in text_map:
         return None
     number_map = None
-    if number is not None:
+    if number is not None and number > 0:
         if number <= 8:
             number_map = "debug"
         elif number <= 12:
