@@ -11,6 +11,8 @@ import socket
 import sqlite3
 import threading
 import time
+from datetime import UTC, datetime
+from pathlib import Path
 from collections import defaultdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
@@ -24,6 +26,44 @@ STANDARD_WEBHOOKS_DEMO_SECRET = (
     "whsec_" + base64.b64encode(STANDARD_WEBHOOKS_DEMO_KEY).decode("ascii")
 )
 BUSINESS_DB = sqlite3.connect(":memory:", check_same_thread=False)
+EVIDENCE_LOCK = threading.Lock()
+
+
+def _write_receiver_evidence(
+    *,
+    provider: str,
+    provider_delivery_id: str,
+    event_id: str,
+    event_type: str,
+    error_code: str,
+    request_id: str | None = None,
+) -> None:
+    """Optionally append a sanitized structured record for the MCP demo."""
+    raw_path = os.getenv("HOOKSTORM_DEMO_EVIDENCE_PATH", "").strip()
+    if not raw_path:
+        return
+
+    record = {
+        "schema_version": 1,
+        "timestamp": datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+        "provider": provider,
+        "provider_delivery_id": provider_delivery_id,
+        "event_id": event_id,
+        "event_type": event_type,
+        "component": "webhook-handler",
+        "severity": "error",
+        "outcome": "rejected",
+        "error_code": error_code,
+    }
+    if request_id:
+        record["request_id"] = request_id
+
+    path = Path(raw_path).expanduser()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with EVIDENCE_LOCK, path.open("a", encoding="utf-8") as stream:
+        stream.write(json.dumps(record, separators=(",", ":")) + "\\n")
+
+
 BUSINESS_LOCK = threading.Lock()
 with BUSINESS_LOCK:
     BUSINESS_DB.execute(
@@ -142,6 +182,28 @@ class Handler(BaseHTTPRequestHandler):
                 expected = "sha256=" + hmac.new(SECRET.encode(), raw, hashlib.sha256).hexdigest()
                 valid = hmac.compare_digest(supplied, expected)
             if not valid:
+                provider = "generic"
+                provider_delivery_id = event_id
+                if self.path.startswith("/webhook/signature/stripe"):
+                    provider = "stripe"
+                    provider_delivery_id = self.headers.get("Stripe-Event", event_id)
+                elif self.path.startswith("/webhook/signature/github"):
+                    provider = "github"
+                    provider_delivery_id = self.headers.get("X-GitHub-Delivery", event_id)
+                elif self.path.startswith("/webhook/signature/shopify"):
+                    provider = "shopify"
+                    provider_delivery_id = self.headers.get("X-Shopify-Webhook-Id", event_id)
+                elif self.path.startswith("/webhook/signature/standard"):
+                    provider = "generic"
+                    provider_delivery_id = self.headers.get("webhook-id", event_id)
+                _write_receiver_evidence(
+                    provider=provider,
+                    provider_delivery_id=provider_delivery_id,
+                    event_id=event_id,
+                    event_type=self.headers.get("X-Event-Type", "unknown"),
+                    request_id=self.headers.get("X-Request-ID"),
+                    error_code="signature_invalid",
+                )
                 error_payload = {"ok": False, "error": "invalid signature"}
                 if self.path.startswith("/webhook/signature/standard"):
                     error_payload["provider"] = "standard"
@@ -203,6 +265,8 @@ def main() -> None:
     print("State probe: GET /__hookstorm/state (scoped by X-HookStorm-Run)")
     print("Provider signatures: /webhook/signature/stripe, /github, /shopify, /standard")
     print("Standard Webhooks validation enabled with the public demo-only key")
+    if os.getenv("HOOKSTORM_DEMO_EVIDENCE_PATH"):
+        print("Sanitized receiver evidence will be appended to HOOKSTORM_DEMO_EVIDENCE_PATH")
     if SECRET:
         print("HMAC validation enabled for generic, Stripe, GitHub, and Shopify endpoints")
     with ThreadingHTTPServer(address, Handler) as server:
