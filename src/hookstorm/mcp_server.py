@@ -21,6 +21,7 @@ from hookstorm.evidence_sources import (
     EvidenceQuery,
     LokiEvidenceSource,
     parse_rfc3339_timestamp_ns,
+    validate_evidence_query,
 )
 from hookstorm.receiver_evidence import _build_evidence_report, inspect_receiver_evidence
 from hookstorm.runner import probe_business_state, run_scenario
@@ -1845,23 +1846,26 @@ def create_server(
             raise ValueError("run_id and scenario_path must be supplied together")
         start_ns = parse_rfc3339_timestamp_ns(start, "start")
         end_ns = parse_rfc3339_timestamp_ns(end, "end")
-        query = EvidenceQuery(
-            event_id=event_id,
-            provider=provider,
-            provider_delivery_id=provider_delivery_id,
-            request_id=request_id,
-            start_ns=start_ns,
-            end_ns=end_ns,
-            limit=limit,
+        query = validate_evidence_query(
+            EvidenceQuery(
+                event_id=event_id,
+                provider=provider,
+                provider_delivery_id=provider_delivery_id,
+                request_id=request_id,
+                start_ns=start_ns,
+                end_ns=end_ns,
+                limit=limit,
+            ),
+            require_window=True,
         )
         with LokiEvidenceSource(client=loki_http_client) as source:
             batch = source.search(query)
         result = _build_evidence_report(
             records=list(batch.records),
-            event_id=event_id,
-            provider=provider.lower() if isinstance(provider, str) else None,
-            provider_delivery_id=provider_delivery_id,
-            request_id=request_id,
+            event_id=query.event_id,
+            provider=query.provider,
+            provider_delivery_id=query.provider_delivery_id,
+            request_id=query.request_id,
             source=batch.source,
             matching_record_count=int(
                 batch.metadata.get("matching_record_count", len(batch.records))
