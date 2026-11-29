@@ -33,7 +33,7 @@ The server reads these environment variables:
 | HOOKSTORM_MCP_SCENARIO_ROOT | Current working directory | Root directory in which MCP may inspect YAML scenarios |
 | HOOKSTORM_HISTORY_DB | HookStorm's normal local history database | Select the same run history used by the CLI |
 | HOOKSTORM_MCP_ENABLE_REPLAY | Disabled | Set to 1 to enable the local loopback replay tools |
-| HOOKSTORM_MCP_EVIDENCE_ROOT | HOOKSTORM_MCP_SCENARIO_ROOT | Directory containing trusted receiver-side JSONL/NDJSON evidence exports |
+| HOOKSTORM_MCP_EVIDENCE_ROOT | HOOKSTORM_MCP_SCENARIO_ROOT | Directory containing trusted receiver-side JSON, JSONL, or NDJSON evidence exports |
 | HOOKSTORM_LOKI_URL | Unset | Optional HTTPS Loki base URL (HTTP is allowed only for loopback) |
 | HOOKSTORM_LOKI_SELECTOR | Unset | Fixed simple Loki stream selector, e.g. `{app="hookstorm-receiver"}` |
 | HOOKSTORM_LOKI_USERNAME | Unset | Optional username for Loki Basic authentication |
@@ -66,6 +66,7 @@ Scenario paths must resolve inside HOOKSTORM_MCP_SCENARIO_ROOT. The server accep
 | hookstorm_list_stripe_events | Search a bounded page of Stripe Events by type, creation time, pagination cursor, and account-wide delivery_success |
 | hookstorm_list_shopify_deliveries | Read Shopify webhook delivery logs through an authenticated Shopify CLI session; optionally correlate them with a local run |
 | hookstorm_inspect_receiver_evidence | Match trusted structured receiver JSONL/NDJSON logs to an exact event and confirm only a consistent allowlisted failure code |
+| hookstorm_inspect_otel_evidence | Normalize a trusted OpenTelemetry OTLP JSON export and inspect exact webhook identity attributes, trace/span context, and receiver errors |
 | hookstorm_search_loki_receiver_evidence | Search a configured Loki stream for an exact event in a bounded time window; optionally link evidence to a local run |
 
 ### Search recent deliveries
@@ -139,6 +140,32 @@ Malformed or skipped records, conflicting failure codes, successful/duplicate ou
 
 A confirmed cause means the trusted receiver log explicitly recorded the allowlisted failure code for that event. HookStorm does not independently attest that the log producer is correct; export logs from a trusted source and preserve the event/request identifiers across your provider and receiver instrumentation.
 
+### OpenTelemetry OTLP JSON exports
+
+Use `hookstorm_inspect_otel_evidence(evidence_path, event_id, provider, provider_delivery_id, request_id)` when receiver logs are exported in the standard OTLP/JSON Protobuf format. The source accepts a single `.json` ExportLogsServiceRequest document, or `.jsonl`/`.ndjson` where each non-empty line is one complete ExportLogsServiceRequest JSON envelope. Files must be inside `HOOKSTORM_MCP_EVIDENCE_ROOT`; the same 4 MiB file, 10,000-record, and 100-result bounds apply.
+
+The adapter walks `resourceLogs[].scopeLogs[].logRecords[]`. It maps OTLP `timeUnixNano` (falling back to `observedTimeUnixNano`), `severityNumber`/`severityText`, `traceId`, `spanId`, `eventName`, resource `service.name`, and scope name into the shared evidence contract. OTLP severity ranges map to HookStorm's `debug`, `info`, `warning`, `error`, and `critical` levels. If severity number and text disagree, the record is treated as malformed. Hex trace/span identifiers are validated and retained for diagnostics.
+
+Webhook identity and diagnosis must be explicit string attributes; the adapter never guesses from `Body`, exception text, or arbitrary attributes:
+
+| OTLP attribute | Normalized field |
+|---|---|
+| `hookstorm.event_id` | Required event ID |
+| `hookstorm.provider` | Provider name |
+| `hookstorm.provider_delivery_id` | Provider delivery ID |
+| `hookstorm.event_type` | Provider event type/topic |
+| `hookstorm.request_id` or `http.request.id` | Receiver request ID |
+| `hookstorm.outcome` | Required outcome: accepted, processed, duplicate, failed, or rejected |
+| `hookstorm.error_code` | Explicit allowlisted receiver error code |
+| `hookstorm.component` | Optional handler/component name |
+| `event.name` | Optional event name |
+
+`service.name` from Resource attributes and the instrumentation scope name provide a component fallback. `traceId` and `spanId` are preserved as lowercase hexadecimal metadata. Raw `Body`, exception messages, stack traces, arbitrary attributes, and resource values are never returned. Log records without `hookstorm.event_id` are ignored as unrelated application logs; malformed records carrying a candidate event identity make the source incomplete and suppress root-cause confirmation.
+
+A root cause is confirmed only under the same evidence rules as JSONL and Loki: exact event ID plus at least one additional provider/delivery/request identity filter, complete evidence, failed/rejected outcome, error severity, and one consistent allowlisted `hookstorm.error_code`. Supplying a `run_id` and `scenario_path` separately links the record to a local HookStorm run using the saved scenario fingerprint.
+
+This tool reads exported files; it does not call an OTLP Collector's `/v1/logs` endpoint. OTLP/HTTP `/v1/logs` is an ingest endpoint that receives telemetry via POST, not a search API. Export or retrieve the trusted JSON data from your observability pipeline first, then point HookStorm at that file.
+
 ### Loki receiver logs
 
 The shared `EvidenceSource` contract normalizes local JSONL/NDJSON and remote Loki results into the same versioned receiver-evidence records. Both sources use the same allowlisted error codes and confirmation rules; a source adapter never invents a diagnosis.
@@ -168,6 +195,9 @@ Before any replay, inspect a read-only business-state endpoint or the receiver's
 
 Official provider references:
 
+- [OpenTelemetry OTLP/HTTP JSON Protobuf encoding](https://opentelemetry.io/docs/specs/otlp/#json-protobuf-encoding)
+- [OpenTelemetry Logs Data Model](https://opentelemetry.io/docs/specs/otel/logs/data-model/)
+- [OpenTelemetry OTLP JSON example](https://github.com/open-telemetry/opentelemetry-proto/blob/main/examples/logs.json)
 - [Loki HTTP API — range queries](https://grafana.com/docs/loki/latest/reference/loki-http-api/)
 - [Loki authentication](https://grafana.com/docs/loki/latest/operations/authentication/)
 - [Loki multi-tenancy](https://grafana.com/docs/loki/latest/operations/multi-tenancy/)
