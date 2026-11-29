@@ -2489,7 +2489,11 @@ def create_server(
                             "provider": "github",
                             "provider_delivery_id": external.get("guid"),
                             "provider_record_id": external.get("delivery_id"),
-                            "event_id": external.get("guid"),
+                            "event_id": (
+                                query.event_id
+                                if correlation is not None and correlation.get("status") == "confirmed"
+                                else None
+                            ),
                             "event_type": (
                                 ".".join(
                                     value for value in (external.get("event"), external.get("action"))
@@ -2503,7 +2507,7 @@ def create_server(
                                 round(float(external["duration_seconds"]) * 1000, 2)
                                 if isinstance(external.get("duration_seconds"), (int, float))
                                 and not isinstance(external.get("duration_seconds"), bool)
-                                and external["duration_seconds"] >= 0
+                                and 0 <= external["duration_seconds"] <= 86_400
                                 else None
                             ),
                             "redelivery": external.get("redelivery"),
@@ -2584,8 +2588,8 @@ def create_server(
                     )
 
                 else:
-                    with ShopifyAppLogsAdapter(runner=shopify_cli_runner) as adapter:
-                        external_records = adapter.list_webhook_deliveries(
+                    adapter = ShopifyAppLogsAdapter(runner=shopify_cli_runner)
+                    external_records = adapter.list_webhook_deliveries(
                             since=shopify_since,
                             until=shopify_until,
                             limit=query.limit,
