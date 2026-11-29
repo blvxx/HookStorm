@@ -27,6 +27,10 @@ This avoids a weak “we do everything better” comparison. Explain what HookSt
 
 Start with Python teams because installation, examples, and the CLI are immediately actionable. Expand the message to other languages only after gathering examples and feedback from real users.
 
+## Validate demand before a broader launch
+
+Engineering capability and successful CI runs do not yet prove that independent teams have the problem or will repeat the workflow. Before expanding the feature set or running a broad community launch, use the focused [two-week user validation experiment](user-validation.md). It starts with the local commit-then-drop demo, then measures independent hands-on runs, application-level validation, and repeat-use signals.
+
 ## Message hierarchy
 
 - **Pain:** webhook happy-path tests do not cover retry storms, duplicate events, out-of-order delivery, request timeouts, signature errors, or commit-then-drop ambiguity.

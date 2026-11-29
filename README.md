@@ -304,6 +304,7 @@ See [CI integration for application repositories](docs/ci-integration.md) for se
 - [Contributing](CONTRIBUTING.md)
 - [Release checklist](docs/release-checklist.md)
 - [Launch and promotion plan](docs/launch-plan.md)
+- [User validation experiment](docs/user-validation.md)
 
 ## Development
 
