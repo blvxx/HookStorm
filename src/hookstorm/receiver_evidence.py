@@ -321,22 +321,28 @@ def inspect_receiver_evidence(
     request_id: str | None = None,
 ) -> dict[str, Any]:
     """Read local JSONL receiver evidence through the shared evidence-source contract."""
-    from hookstorm.evidence_sources import EvidenceQuery, JsonlEvidenceSource
+    from hookstorm.evidence_sources import (
+        EvidenceQuery,
+        JsonlEvidenceSource,
+        validate_evidence_query,
+    )
 
-    query = EvidenceQuery(
-        event_id=event_id,
-        provider=provider,
-        provider_delivery_id=provider_delivery_id,
-        request_id=request_id,
-        limit=_MAX_RETURNED_MATCHES,
+    query = validate_evidence_query(
+        EvidenceQuery(
+            event_id=event_id,
+            provider=provider,
+            provider_delivery_id=provider_delivery_id,
+            request_id=request_id,
+            limit=_MAX_RETURNED_MATCHES,
+        )
     )
     batch = JsonlEvidenceSource(evidence_path, root=root).search(query)
     return _build_evidence_report(
         records=list(batch.records),
-        event_id=event_id,
-        provider=provider.lower() if isinstance(provider, str) else None,
-        provider_delivery_id=provider_delivery_id,
-        request_id=request_id,
+        event_id=query.event_id,
+        provider=query.provider,
+        provider_delivery_id=query.provider_delivery_id,
+        request_id=query.request_id,
         source=batch.source,
         matching_record_count=int(batch.metadata.get("matching_record_count", len(batch.records))),
         ignored_records=batch.ignored_records,
