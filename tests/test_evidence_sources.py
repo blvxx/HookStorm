@@ -839,3 +839,44 @@ def test_otlp_json_source_marks_malformed_attribute_entries_incomplete(
     assert batch.records == ()
     assert batch.complete is False
     assert batch.ignored_records == 1
+
+
+def test_otlp_export_confirms_using_all_matches_when_report_caps_returned_records(
+    tmp_path,
+) -> None:
+    from hookstorm.evidence_sources import OtlpJsonEvidenceSource
+    from hookstorm.receiver_evidence import _build_evidence_report
+
+    export = _otel_export(_otel_log_record())
+    export["resourceLogs"][0]["scopeLogs"][0]["logRecords"] = [
+        _otel_log_record() for _ in range(101)
+    ]
+    path = tmp_path / "many-matching-otel-records.json"
+    path.write_text(json.dumps(export), encoding="utf-8")
+    batch = OtlpJsonEvidenceSource(path.name, root=tmp_path).search(
+        EvidenceQuery(
+            event_id="evt_otel_1",
+            provider="stripe",
+            provider_delivery_id="evt_otel_1",
+            limit=200,
+        )
+    )
+    report = _build_evidence_report(
+        records=list(batch.records),
+        event_id="evt_otel_1",
+        provider="stripe",
+        provider_delivery_id="evt_otel_1",
+        request_id=None,
+        source=batch.source,
+        matching_record_count=batch.metadata["matching_record_count"],
+        ignored_records=batch.ignored_records,
+        truncated=batch.truncated,
+        complete=batch.complete,
+        metadata=batch.metadata,
+    )
+    assert batch.complete is True
+    assert report["status"] == "confirmed"
+    assert report["matching_record_count"] == 101
+    assert report["returned_record_count"] == 100
+    assert report["matches_truncated"] is True
+    assert report["evidence_integrity"]["complete"] is True
