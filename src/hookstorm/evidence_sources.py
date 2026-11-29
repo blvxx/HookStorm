@@ -109,6 +109,25 @@ def _validate_query(query: EvidenceQuery, *, require_window: bool = False) -> Ev
     )
 
 
+def parse_rfc3339_timestamp_ns(value: str, name: str) -> int:
+    """Parse an offset-aware ISO-8601 timestamp into exact Unix nanoseconds."""
+    if not isinstance(value, str) or not value or len(value) > 64:
+        raise ReceiverEvidenceError(f"{name} must be an ISO-8601 timestamp with a timezone")
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ReceiverEvidenceError(
+            f"{name} must be an ISO-8601 timestamp with a timezone"
+        ) from exc
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ReceiverEvidenceError(f"{name} must include an explicit timezone")
+    utc = parsed.astimezone(timezone.utc)
+    epoch = datetime(1970, 1, 1, tzinfo=timezone.utc)
+    delta = utc - epoch
+    seconds = delta.days * 86_400 + delta.seconds
+    return seconds * 1_000_000_000 + delta.microseconds * 1_000
+
+
 def _timestamp_ns(value: str | None) -> int | None:
     if not value:
         return None
