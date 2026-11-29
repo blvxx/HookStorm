@@ -14,6 +14,9 @@
 - Add bounded Stripe Event listing with event-type/time filters, pagination, and the account-wide `delivery_success` filter; explicitly distinguish Event discovery from endpoint-specific delivery-attempt history.
 - Add a privacy-preserving structured receiver JSONL/NDJSON evidence reader that joins exact provider/event/request identifiers with local HookStorm runs and confirms only one consistent allowlisted receiver failure code from a complete source.
 - Keep receiver-side root-cause confirmation separate from provider HTTP observations and local HookStorm fault injection; unknown, mixed, conflicting, malformed, or truncated evidence remains unconfirmed.
+- Introduce a shared `EvidenceSource` contract for local JSONL/NDJSON and a read-only Loki HTTP range-query adapter.
+- Add bounded, exact-event Loki receiver-log search with a fixed operator-configured label selector, TLS/auth/tenant controls, a 24-hour query window, response/record limits, and incomplete-result safeguards.
+- Expose `hookstorm_search_loki_receiver_evidence` with optional exact local-run correlation; arbitrary LogQL and caller-supplied Loki URLs are not accepted.
 - Keep provider adapters read-only; retain explicit opt-in and loopback-only replay, and document the remaining receiver-side atomic-deduplication requirement.
 
 ## Unreleased
