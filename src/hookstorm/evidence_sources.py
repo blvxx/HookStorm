@@ -140,7 +140,7 @@ def _timestamp_ns(value: str | None) -> int | None:
     epoch = datetime(1970, 1, 1, tzinfo=UTC)
     delta = utc - epoch
     seconds = delta.days * 86_400 + delta.seconds
-    fractional = re.search(r"[.,](\\d+)(?:Z|[+-]\\d{2}:?\\d{2})?$", value)
+    fractional = re.search(r"[.,](\d+)(?:Z|[+-]\d{2}:?\d{2})?$", value)
     fractional_ns = (
         int((fractional.group(1) + "000000000")[:9])
         if fractional is not None
