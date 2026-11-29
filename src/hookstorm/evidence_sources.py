@@ -1093,6 +1093,16 @@ class DatadogEvidenceSource:
 
     @staticmethod
     def _query_text(query: EvidenceQuery) -> str:
+        identifiers = (
+            ("event_id", query.event_id),
+            ("provider_delivery_id", query.provider_delivery_id),
+            ("request_id", query.request_id),
+        )
+        for name, value in identifiers:
+            if value is not None and not _DATADOG_ID_RE.fullmatch(value):
+                raise ReceiverEvidenceError(
+                    f"{name} contains characters that cannot be safely used in a Datadog exact-match query"
+                )
         filters = [f'@hookstorm.event_id:"{query.event_id}"']
         if query.provider is not None:
             filters.append(f'@hookstorm.provider:"{query.provider}"')
