@@ -2608,6 +2608,9 @@ def create_server(
             "event_type",
             "correlation_run_id",
         )
+        result["summary"]["success"] = bool(
+            result["summary"]["success"] and after["passed"]
+        )
         result["idempotency_guard"] = {
             "schema_version": 1,
             "event_id": event_id,
