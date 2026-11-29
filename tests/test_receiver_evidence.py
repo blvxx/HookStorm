@@ -192,7 +192,7 @@ def test_receiver_evidence_rejects_boolean_schema_version(tmp_path: Path) -> Non
         root=tmp_path,
         event_id="evt_1A2B3C",
     )
-    assert result["status"] == "unmatched"
+    assert result["status"] == "incomplete"
     assert result["evidence_integrity"]["ignored_records"] == 1
     assert result["root_cause"]["confirmed"] is False
 
