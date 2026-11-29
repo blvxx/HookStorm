@@ -27,6 +27,7 @@ from hookstorm.history import (
     HistoryError,
     claim_replay_attempt,
     find_linked_replay_runs,
+    get_replay_attempt,
     get_run,
     list_runs,
     save_run,
@@ -3043,6 +3044,21 @@ def create_server(
         timeline_truncated = len(timeline) > 400
         timeline = timeline[:400]
 
+        replay_attempt_report = None
+        replay_attempt_history_complete = True
+        if run_id is not None:
+            try:
+                replay_attempt_report = get_replay_attempt(
+                    run_id,
+                    query.event_id,
+                    history_db,
+                )
+            except HistoryError:
+                replay_attempt_history_complete = False
+                history_warnings.append(
+                    "Guarded replay-attempt state could not be read from local history."
+                )
+
         local_history_report = {
             "lookback_runs": lookback_runs,
             "searched_runs": len(summaries),
@@ -3050,6 +3066,8 @@ def create_server(
             "runs": local_runs,
             "warnings": history_warnings[:20],
             "lookback_may_be_incomplete": len(summaries) == lookback_runs,
+            "replay_attempt": replay_attempt_report,
+            "replay_attempt_history_complete": replay_attempt_history_complete,
         }
         consistency_report = build_evidence_consistency_report(
             event_id=query.event_id,
