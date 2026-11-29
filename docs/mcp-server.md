@@ -40,6 +40,10 @@ The server reads these environment variables:
 | HOOKSTORM_LOKI_API_TOKEN | Unset | Optional API token/password paired with the Loki username |
 | HOOKSTORM_LOKI_BEARER_TOKEN | Unset | Optional bearer token; use instead of Basic authentication |
 | HOOKSTORM_LOKI_TENANT | Unset | Optional single Loki tenant sent as `X-Scope-OrgID` |
+| HOOKSTORM_DATADOG_SITE | datadoghq.com | Datadog site hostname; must be one of the supported official Datadog sites |
+| HOOKSTORM_DATADOG_API_KEY | Unset | Datadog API key for Logs Search |
+| HOOKSTORM_DATADOG_APP_KEY | Unset | Datadog application key with `logs_read_data` permission |
+| HOOKSTORM_DATADOG_INDEX | Default indexes | Optional single Datadog log index to narrow searches |
 | HOOKSTORM_GITHUB_TOKEN | Unset | Optional GitHub token with repository Webhooks: read permission |
 | HOOKSTORM_STRIPE_API_KEY | Unset | Optional restricted/test Stripe key with Events read access |
 | HOOKSTORM_SHOPIFY_CLI | shopify | Optional path to Shopify CLI 5.1+ executable |
@@ -67,8 +71,8 @@ Scenario paths must resolve inside HOOKSTORM_MCP_SCENARIO_ROOT. The server accep
 | hookstorm_list_shopify_deliveries | Read Shopify webhook delivery logs through an authenticated Shopify CLI session; optionally correlate them with a local run |
 | hookstorm_inspect_receiver_evidence | Match trusted structured receiver JSONL/NDJSON logs to an exact event and confirm only a consistent allowlisted failure code |
 | hookstorm_inspect_otel_evidence | Normalize a trusted OpenTelemetry OTLP JSON export and inspect exact webhook identity attributes, trace/span context, and receiver errors |
-| hookstorm_inspect_otel_evidence | Normalize a trusted OpenTelemetry OTLP JSON export and inspect exact webhook identity attributes, trace/span context, and receiver errors |
 | hookstorm_search_loki_receiver_evidence | Search a configured Loki stream for an exact event in a bounded time window; optionally link evidence to a local run |
+| hookstorm_search_datadog_receiver_evidence | Search Datadog receiver logs for an exact event in a bounded time window with optional local-run correlation |
 
 ### Search recent deliveries
 
@@ -167,6 +171,20 @@ A root cause is confirmed only under the same evidence rules as JSONL and Loki: 
 
 This tool reads exported files; it does not call an OTLP Collector's `/v1/logs` endpoint. OTLP/HTTP `/v1/logs` is an ingest endpoint that receives telemetry via POST, not a search API. Export or retrieve the trusted JSON data from your observability pipeline first, then point HookStorm at that file.
 
+### Datadog receiver logs
+
+Configure Datadog access on the MCP server, not in tool arguments:
+
+- `HOOKSTORM_DATADOG_SITE`: one of `datadoghq.com`, `us3.datadoghq.com`, `us5.datadoghq.com`, `datadoghq.eu`, `ap1.datadoghq.com`, `ap2.datadoghq.com`, `uk1.datadoghq.com`, `ddog-gov.com`, or `us2.ddog-gov.com`. The default is `datadoghq.com`.
+- `HOOKSTORM_DATADOG_API_KEY` and `HOOKSTORM_DATADOG_APP_KEY`: required read credentials. The application key must have the `logs_read_data` permission. Keys are sent only in Datadog's authentication headers and never returned by HookStorm.
+- `HOOKSTORM_DATADOG_INDEX`: optional single index name. When omitted, Datadog applies its normal index selection.
+
+Call `hookstorm_search_datadog_receiver_evidence(event_id, start, end, provider, provider_delivery_id, request_id, limit, cursor)`. The server builds the Logs Search API v2 query itself using only exact `@hookstorm.*` identity attributes and a timezone-aware time interval of at most 24 hours. The tool does not accept a Datadog query string, index list, site URL, or credentials from the caller. The page limit is 100 by default and 500 maximum (HookStorm deliberately uses a lower ceiling than Datadog's API). Use the returned `pagination.next_cursor` to inspect the next page; a continuation page is always marked incomplete because it does not contain the preceding evidence needed to prove that all matching attempts agree. To obtain a confirmable root cause, narrow the event/time filters until the complete set fits into one response.
+
+Datadog log records are normalized only from explicit `hookstorm.event_id`, provider, delivery, request, outcome, and error-code attributes. The adapter also maps Datadog status/severity and retains safe service/trace/span metadata. It never returns log messages, stack traces, payloads, arbitrary attributes, or tags. Unrelated logs without `hookstorm.event_id` are ignored; malformed identity-bearing records, warnings, query timeouts, result-limit hits, and continuation pages suppress root-cause confirmation.
+
+The adapter calls the read-only Logs Search API v2 endpoint `POST /api/v2/logs/events/search`. Although the HTTP method is POST, this endpoint searches logs and does not mutate Datadog data. Requests have a 10-second timeout, disable environment proxy inheritance and redirects, and cap responses at 2 MiB. HTTP 401/403/429 and other provider failures are surfaced as bounded error messages without credentials or response bodies.
+
 ### Loki receiver logs
 
 The shared `EvidenceSource` contract normalizes local JSONL/NDJSON and remote Loki results into the same versioned receiver-evidence records. Both sources use the same allowlisted error codes and confirmation rules; a source adapter never invents a diagnosis.
@@ -199,6 +217,8 @@ Official provider references:
 - [OpenTelemetry OTLP/HTTP JSON Protobuf encoding](https://opentelemetry.io/docs/specs/otlp/#json-protobuf-encoding)
 - [OpenTelemetry Logs Data Model](https://opentelemetry.io/docs/specs/otel/logs/data-model/)
 - [OpenTelemetry OTLP JSON example](https://github.com/open-telemetry/opentelemetry-proto/blob/main/examples/logs.json)
+- [Datadog Logs Search API v2 (POST)](https://docs.datadoghq.com/api/latest/logs/search-logs-post/)
+- [Datadog programmatic access to log data and pagination](https://docs.datadoghq.com/logs/guide/access-your-log-data-programmatically/)
 - [Loki HTTP API — range queries](https://grafana.com/docs/loki/latest/reference/loki-http-api/)
 - [Loki authentication](https://grafana.com/docs/loki/latest/operations/authentication/)
 - [Loki multi-tenancy](https://grafana.com/docs/loki/latest/operations/multi-tenancy/)
