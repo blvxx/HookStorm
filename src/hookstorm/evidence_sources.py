@@ -543,7 +543,10 @@ def _otlp_string_attributes(
             malformed = True
             continue
         key = item.get("key")
-        if not isinstance(key, str) or key not in allowed:
+        if not isinstance(key, str):
+            malformed = True
+            continue
+        if key not in allowed:
             continue
         any_value = item.get("value")
         if not isinstance(any_value, dict) or not isinstance(any_value.get("stringValue"), str):
