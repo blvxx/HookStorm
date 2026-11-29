@@ -631,7 +631,7 @@ def _otlp_severity(log_record: dict[str, Any]) -> tuple[str, str | None, int | N
         "FATAL": "critical",
         "CRITICAL": "critical",
     }
-OTLP unknown severity text    number_map = None
+    number_map = None
     if number is not None and number > 0:
         if number <= 8:
             number_map = "debug"
