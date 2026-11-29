@@ -950,10 +950,13 @@ def _datadog_severity(attributes: dict[str, Any]) -> tuple[str, str | None, int 
         "TRACE": "debug",
         "DEBUG": "debug",
         "INFO": "info",
+        "NOTICE": "info",
         "WARN": "warning",
         "WARNING": "warning",
         "ERROR": "error",
         "FATAL": "critical",
+        "EMERGENCY": "critical",
+        "ALERT": "critical",
         "CRITICAL": "critical",
     }
     severity = mapping.get(normalized)
@@ -1098,7 +1101,10 @@ class DatadogEvidenceSource:
                 f'@hookstorm.provider_delivery_id:"{query.provider_delivery_id}"'
             )
         if query.request_id is not None:
-            filters.append(f'@hookstorm.request_id:"{query.request_id}"')
+            filters.append(
+                f'(@hookstorm.request_id:"{query.request_id}" '
+                f'OR @http.request.id:"{query.request_id}")'
+            )
         return " AND ".join(filters)
 
     @staticmethod
@@ -1183,9 +1189,16 @@ class DatadogEvidenceSource:
         if not isinstance(data, list) or len(data) > query.limit:
             raise ReceiverEvidenceError("Datadog returned an unexpected log result list")
         meta = payload.get("meta")
-        page = meta.get("page") if isinstance(meta, dict) else {}
+        if not isinstance(meta, dict):
+            meta = {}
+        page = meta.get("page")
         page = page if isinstance(page, dict) else {}
         next_cursor = page.get("after")
+        warnings = meta.get("warnings", [])
+        query_status = meta.get("status")
+        partial_response = bool(warnings) or query_status == "timeout"
+        if query_status not in {None, "done", "timeout"}:
+            raise ReceiverEvidenceError("Datadog returned an unknown log-search status")
         if next_cursor is not None and (
             not isinstance(next_cursor, str)
             or not next_cursor
@@ -1210,7 +1223,7 @@ class DatadogEvidenceSource:
         return EvidenceBatch(
             source="datadog_logs_search_api",
             records=tuple(records[-query.limit :]),
-            complete=ignored_records == 0 and not truncated,
+            complete=ignored_records == 0 and not truncated and not partial_response,
             ignored_records=ignored_records,
             truncated=truncated,
             metadata={
@@ -1220,5 +1233,7 @@ class DatadogEvidenceSource:
                 "time_window_start_ns": query.start_ns,
                 "time_window_end_ns": query.end_ns,
                 "index": self._index,
+                "has_warnings": bool(warnings),
+                "query_status": query_status,
             },
         )
