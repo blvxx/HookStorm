@@ -1234,6 +1234,42 @@ def update_replay_attempt(
     connection = _connect(path)
     try:
         _initialize(connection)
+        existing = connection.execute(
+            """
+            SELECT state
+            FROM replay_attempts
+            WHERE source_run_id = ? AND event_id = ? AND attempt_id = ?
+            """,
+            (source_run_id, event_id, attempt_id),
+        ).fetchone()
+        if existing is None:
+            raise HistoryError(
+                "Guarded replay reservation was not found or no longer belongs to this attempt"
+            )
+        allowed_transitions = {
+            "in_progress": {
+                "verification_pending",
+                "verified",
+                "unverified",
+                "outcome_unknown",
+                "verification_failed",
+                "history_save_failed",
+            },
+            "verification_pending": {
+                "verified",
+                "unverified",
+                "verification_failed",
+                "history_save_failed",
+            },
+        }
+        current_state = existing["state"]
+        if (
+            state != current_state
+            and state not in allowed_transitions.get(current_state, set())
+        ):
+            raise HistoryError(
+                "Guarded replay attempt state cannot move backwards or change after completion"
+            )
         cursor = connection.execute(
             """
             UPDATE replay_attempts
