@@ -1219,6 +1219,20 @@ def _correlate_shopify_delivery(
     else:
         status = "unmatched"
     provider_status = external.get("status_code")
+    local_attempts = local_delivery.get("attempts", []) if local_delivery is not None else []
+    local_latest_status = (
+        local_attempts[-1].get("status_code")
+        if local_attempts
+        else None
+    )
+    status_codes_match = (
+        provider_status == local_latest_status
+        if isinstance(provider_status, int)
+        and not isinstance(provider_status, bool)
+        and isinstance(local_latest_status, int)
+        and not isinstance(local_latest_status, bool)
+        else None
+    )
     return {
         "status": status,
         "match_basis": match_basis,
@@ -1228,6 +1242,8 @@ def _correlate_shopify_delivery(
         "topic_matches": topic_matches,
         "target_matches": target_matches,
         "provider_status_code": provider_status,
+        "local_status_code": local_latest_status,
+        "status_codes_match": status_codes_match,
         "local_event": (
             {
                 "event_id": event.get("event_id"),
