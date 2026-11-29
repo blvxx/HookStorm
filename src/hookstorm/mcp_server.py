@@ -23,6 +23,10 @@ from hookstorm.evidence_sources import (
     validate_evidence_query,
 )
 from hookstorm.history import HistoryError, get_run, list_runs, save_run
+from hookstorm.investigation_analysis import (
+    build_evidence_consistency_report,
+    build_root_cause_explanation,
+)
 from hookstorm.providers import (
     GitHubWebhookAdapter,
     ProviderSourceError,
@@ -2376,6 +2380,7 @@ def create_server(
 
         batches: list[tuple[str, Any]] = []
         source_reports: list[dict[str, Any]] = []
+        source_evidence_summaries: list[dict[str, Any]] = []
         source_records: list[tuple[str, dict[str, Any]]] = []
         for source_name in sources:
             try:
@@ -2407,6 +2412,53 @@ def create_server(
                 source_records.extend(
                     (batch.source, record) for record in batch.records
                 )
+                source_report = _build_evidence_report(
+                    records=list(batch.records),
+                    event_id=query.event_id,
+                    provider=query.provider,
+                    provider_delivery_id=query.provider_delivery_id,
+                    request_id=query.request_id,
+                    source=batch.source,
+                    matching_record_count=int(
+                        batch.metadata.get("matching_record_count", len(batch.records))
+                    ),
+                    ignored_records=batch.ignored_records,
+                    truncated=batch.truncated,
+                    complete=batch.complete,
+                    metadata=batch.metadata,
+                )
+                outcomes: dict[str, int] = {}
+                for record in batch.records:
+                    outcome = record.get("outcome")
+                    if isinstance(outcome, str):
+                        outcomes[outcome] = outcomes.get(outcome, 0) + 1
+                source_evidence_summaries.append(
+                    {
+                        "name": source_name,
+                        "status": "queried",
+                        "complete": (
+                            batch.complete
+                            and batch.ignored_records == 0
+                            and not batch.truncated
+                        ),
+                        "matching_record_count": int(
+                            batch.metadata.get("matching_record_count", len(batch.records))
+                        ),
+                        "ignored_records": batch.ignored_records,
+                        "truncated": batch.truncated,
+                        "root_cause": {
+                            "confirmed": source_report["root_cause"]["confirmed"],
+                            "code": source_report["root_cause"]["code"],
+                            "stage": source_report["root_cause"]["stage"],
+                        },
+                        "observed_error_codes": (
+                            [source_report["root_cause"]["code"]]
+                            if source_report["root_cause"]["confirmed"]
+                            else []
+                        ),
+                        "outcome_counts": outcomes,
+                    }
+                )
                 source_reports.append(
                     {
                         "name": source_name,
@@ -2426,6 +2478,19 @@ def create_server(
                     }
                 )
             except ReceiverEvidenceError as exc:
+                source_evidence_summaries.append(
+                    {
+                        "name": source_name,
+                        "status": "error",
+                        "complete": False,
+                        "matching_record_count": 0,
+                        "ignored_records": 0,
+                        "truncated": False,
+                        "root_cause": {"confirmed": False, "code": None, "stage": None},
+                        "observed_error_codes": [],
+                        "outcome_counts": {},
+                    }
+                )
                 source_reports.append(
                     {
                         "name": source_name,
@@ -2464,6 +2529,7 @@ def create_server(
             },
         )
         evidence_report["source_reports"] = source_reports
+        evidence_report["source_evidence"] = source_evidence_summaries
 
         summaries = list_runs(history_db, limit=lookback_runs)
         run_records: dict[str, dict[str, Any]] = {}
@@ -2951,6 +3017,29 @@ def create_server(
         timeline_truncated = len(timeline) > 400
         timeline = timeline[:400]
 
+        local_history_report = {
+            "lookback_runs": lookback_runs,
+            "searched_runs": len(summaries),
+            "matching_runs": len(local_runs),
+            "runs": local_runs,
+            "warnings": history_warnings[:20],
+            "lookback_may_be_incomplete": len(summaries) == lookback_runs,
+        }
+        consistency_report = build_evidence_consistency_report(
+            event_id=query.event_id,
+            receiver_evidence=evidence_report,
+            provider_evidence=provider_evidence,
+            local_history=local_history_report,
+            idempotency_state_checks=state_checks,
+        )
+        root_cause_explanation = build_root_cause_explanation(
+            event_id=query.event_id,
+            receiver_evidence=evidence_report,
+            provider_evidence=provider_evidence,
+            local_history=local_history_report,
+            consistency_report=consistency_report,
+        )
+
         return {
             "event_id": query.event_id,
             "query_window": {
@@ -2967,18 +3056,13 @@ def create_server(
             "receiver_evidence": evidence_report,
             "source_selection": source_selection,
             "provider_selection": provider_selection,
-            "local_history": {
-                "lookback_runs": lookback_runs,
-                "searched_runs": len(summaries),
-                "matching_runs": len(local_runs),
-                "runs": local_runs,
-                "warnings": history_warnings[:20],
-                "lookback_may_be_incomplete": len(summaries) == lookback_runs,
-            },
+            "local_history": local_history_report,
             "timeline": timeline,
             "timeline_truncated": timeline_truncated,
             "idempotency_state_checks": state_checks,
             "provider_evidence": provider_evidence,
+            "evidence_consistency": consistency_report,
+            "root_cause_explanation": root_cause_explanation,
             "proof_boundaries": {
                 "receiver_root_cause": evidence_report["root_cause"],
                 "provider_evidence": (
