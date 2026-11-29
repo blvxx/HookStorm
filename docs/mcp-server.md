@@ -34,6 +34,12 @@ The server reads these environment variables:
 | HOOKSTORM_HISTORY_DB | HookStorm's normal local history database | Select the same run history used by the CLI |
 | HOOKSTORM_MCP_ENABLE_REPLAY | Disabled | Set to 1 to enable the local loopback replay tools |
 | HOOKSTORM_MCP_EVIDENCE_ROOT | HOOKSTORM_MCP_SCENARIO_ROOT | Directory containing trusted receiver-side JSONL/NDJSON evidence exports |
+| HOOKSTORM_LOKI_URL | Unset | Optional HTTPS Loki base URL (HTTP is allowed only for loopback) |
+| HOOKSTORM_LOKI_SELECTOR | Unset | Fixed simple Loki stream selector, e.g. `{app="hookstorm-receiver"}` |
+| HOOKSTORM_LOKI_USERNAME | Unset | Optional username for Loki Basic authentication |
+| HOOKSTORM_LOKI_API_TOKEN | Unset | Optional API token/password paired with the Loki username |
+| HOOKSTORM_LOKI_BEARER_TOKEN | Unset | Optional bearer token; use instead of Basic authentication |
+| HOOKSTORM_LOKI_TENANT | Unset | Optional single Loki tenant sent as `X-Scope-OrgID` |
 | HOOKSTORM_GITHUB_TOKEN | Unset | Optional GitHub token with repository Webhooks: read permission |
 | HOOKSTORM_STRIPE_API_KEY | Unset | Optional restricted/test Stripe key with Events read access |
 | HOOKSTORM_SHOPIFY_CLI | shopify | Optional path to Shopify CLI 5.1+ executable |
@@ -59,7 +65,8 @@ Scenario paths must resolve inside HOOKSTORM_MCP_SCENARIO_ROOT. The server accep
 | hookstorm_retrieve_stripe_event | Retrieve one canonical Stripe Event; optionally compare it with a local run |
 | hookstorm_list_stripe_events | Search a bounded page of Stripe Events by type, creation time, pagination cursor, and account-wide delivery_success |
 | hookstorm_list_shopify_deliveries | Read Shopify webhook delivery logs through an authenticated Shopify CLI session; optionally correlate them with a local run |
-| hookstorm_inspect_receiver_evidence | Match trusted structured receiver logs to an exact event and confirm only a consistent allowlisted failure code |
+| hookstorm_inspect_receiver_evidence | Match trusted structured receiver JSONL/NDJSON logs to an exact event and confirm only a consistent allowlisted failure code |
+| hookstorm_search_loki_receiver_evidence | Search a configured Loki stream for an exact event in a bounded time window; optionally link evidence to a local run |
 
 ### Search recent deliveries
 
@@ -132,6 +139,23 @@ Malformed or skipped records, conflicting failure codes, successful/duplicate ou
 
 A confirmed cause means the trusted receiver log explicitly recorded the allowlisted failure code for that event. HookStorm does not independently attest that the log producer is correct; export logs from a trusted source and preserve the event/request identifiers across your provider and receiver instrumentation.
 
+### Loki receiver logs
+
+The shared `EvidenceSource` contract normalizes local JSONL/NDJSON and remote Loki results into the same versioned receiver-evidence records. Both sources use the same allowlisted error codes and confirmation rules; a source adapter never invents a diagnosis.
+
+Configure Loki on the MCP server, not in tool arguments:
+
+- `HOOKSTORM_LOKI_URL`: the base URL of your Loki query frontend or gateway. Remote endpoints must use HTTPS. Plain HTTP is accepted only for loopback development instances. Do not include credentials, query parameters, or fragments in the URL.
+- `HOOKSTORM_LOKI_SELECTOR`: a fixed stream selector such as `{app="hookstorm-receiver"}`. Only simple equality matchers are accepted; arbitrary LogQL pipelines and user-supplied selectors are rejected.
+- Authentication: either `HOOKSTORM_LOKI_USERNAME` plus `HOOKSTORM_LOKI_API_TOKEN` (Basic authentication), or `HOOKSTORM_LOKI_BEARER_TOKEN`. Do not configure both methods.
+- `HOOKSTORM_LOKI_TENANT`: optional single tenant ID. It is sent using `X-Scope-OrgID`; never pass a multi-tenant list through MCP.
+
+Call `hookstorm_search_loki_receiver_evidence(event_id, start, end, provider, provider_delivery_id, request_id, limit)`. `start` and `end` must be timezone-aware ISO-8601 timestamps; the query interval is half-open (`start` inclusive, `end` exclusive) and cannot exceed 24 hours. The default result limit is 100 and the maximum is 500. The MCP tool constructs the LogQL query itself from the fixed selector and exact event identifiers; it does not accept arbitrary LogQL or a caller-supplied Loki URL.
+
+The adapter calls `GET /loki/api/v1/query_range`, uses no redirects, disables environment proxy inheritance, applies a 10-second request timeout, and caps the response at 2 MiB. It verifies each returned JSONL line against the requested event and optional provider/delivery/request identifiers. Malformed records, query warnings, and a result count that reaches the requested limit mark the source incomplete and suppress root-cause confirmation. Narrow the time window or raise `limit` when the limit is reached.
+
+The query reads only. It does not push logs, delete streams, or modify Loki. Loki's HTTP API does not provide built-in authentication itself; use a properly configured authenticating gateway, TLS, tenant isolation, and a read-only credential. HookStorm never returns credentials, raw log messages, stack traces, or arbitrary labels.
+
 ### What a confirmed cause means
 
 A provider record can confirm an observed delivery time, endpoint, attempt number, and HTTP status. It cannot by itself prove a database failure, signature bug, queue problem, or business-logic exception inside the receiver. The correlation result therefore keeps `root_cause.confirmed=false` for the provider receiver unless receiver-side evidence is available. An explicit deterministic client-side fault marker (for example, a configured connection error or acknowledgement loss) is exposed separately as `local_fault_injection.confirmed`, with scope `local_hookstorm_reproduction`; it proves only what HookStorm injected into its own test request, not why the provider's real delivery failed. Otherwise the tool returns observed facts, a bounded diagnosis, and the remaining evidence needed.
@@ -144,6 +168,9 @@ Before any replay, inspect a read-only business-state endpoint or the receiver's
 
 Official provider references:
 
+- [Loki HTTP API — range queries](https://grafana.com/docs/loki/latest/reference/loki-http-api/)
+- [Loki authentication](https://grafana.com/docs/loki/latest/operations/authentication/)
+- [Loki multi-tenancy](https://grafana.com/docs/loki/latest/operations/multi-tenancy/)
 - [GitHub repository webhook delivery REST API](https://docs.github.com/en/rest/repos/webhooks)
 - [Stripe retrieve an Event](https://docs.stripe.com/api/events/retrieve)
 - [Stripe list Events](https://docs.stripe.com/api/events/list)
