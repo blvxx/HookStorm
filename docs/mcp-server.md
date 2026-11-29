@@ -85,6 +85,22 @@ Set `provider_source="auto"` to select a provider only when the provider credent
 
 When no receiver sources are configured, the report remains incomplete and cannot confirm a root cause. The selection report contains source names and reasons only; credential values are never included. Auto selection is read-only: it never initiates replay.
 
+Example for a Stripe Event with a local receiver export:
+
+~~~python
+result = hookstorm_investigate_delivery(
+    event_id="evt_123",
+    start="2026-11-28T10:00:00Z",
+    end="2026-11-28T11:00:00Z",
+    sources=["auto"],
+    evidence_path="receiver.jsonl",
+    provider="stripe",
+    provider_source="auto",
+)
+~~~
+
+The returned `source_selection` and `provider_selection` explain which integrations were used and why others were skipped.
+
 The required `sources` list selects one or more of `jsonl`, `otel`, `loki`, and `datadog`. Local JSONL uses `evidence_path`; an OpenTelemetry export uses `otel_evidence_path`; Loki and Datadog use the MCP server's existing credentials and fixed query configuration. The `start` and `end` values must include a timezone and define a half-open window no longer than 24 hours. Each selected source receives the same exact event/provider/delivery/request filters and result limit.
 
 The tool returns:
