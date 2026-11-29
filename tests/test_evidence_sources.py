@@ -964,3 +964,88 @@ def test_datadog_source_does_not_confirm_from_a_continuation_page() -> None:
     )
     assert report["status"] == "incomplete"
     assert report["root_cause"]["confirmed"] is False
+
+
+def test_datadog_source_requires_pagination_metadata_and_caps_response_size() -> None:
+    from hookstorm.evidence_sources import DatadogEvidenceSource
+    from hookstorm.receiver_evidence import ReceiverEvidenceError
+
+    start = parse_rfc3339_timestamp_ns("2026-11-28T10:00:00Z", "start")
+    end = parse_rfc3339_timestamp_ns("2026-11-28T10:30:00Z", "end")
+    client = httpx.Client(
+        transport=httpx.MockTransport(
+            lambda request: httpx.Response(
+                200,
+                json={"data": [_datadog_log()], "meta": {"status": "done"}},
+            )
+        )
+    )
+    with DatadogEvidenceSource(
+        api_key="api-private",
+        app_key="app-private",
+        client=client,
+    ) as source:
+        batch = source.search(
+            EvidenceQuery(
+                event_id="evt_datadog_1",
+                provider="stripe",
+                start_ns=start,
+                end_ns=end,
+                limit=20,
+            )
+        )
+    client.close()
+    assert batch.complete is False
+    assert batch.metadata["pagination_metadata_complete"] is False
+
+    large_client = httpx.Client(
+        transport=httpx.MockTransport(
+            lambda request: httpx.Response(
+                200,
+                content=b" " * (2 * 1024 * 1024 + 1),
+            )
+        )
+    )
+    with DatadogEvidenceSource(
+        api_key="api-private",
+        app_key="app-private",
+        client=large_client,
+    ) as source:
+        with pytest.raises(ReceiverEvidenceError, match="2 MiB"):
+            source.search(
+                EvidenceQuery(
+                    event_id="evt_datadog_1",
+                    start_ns=start,
+                    end_ns=end,
+                    limit=20,
+                )
+            )
+    large_client.close()
+
+
+def test_datadog_source_sanitizes_provider_errors_without_echoing_response_body() -> None:
+    from hookstorm.evidence_sources import DatadogEvidenceSource
+    from hookstorm.receiver_evidence import ReceiverEvidenceError
+
+    client = httpx.Client(
+        transport=httpx.MockTransport(
+            lambda request: httpx.Response(
+                403,
+                content=b"private api key rejected; do not echo this body",
+            )
+        )
+    )
+    with DatadogEvidenceSource(
+        api_key="api-private",
+        app_key="app-private",
+        client=client,
+    ) as source:
+        with pytest.raises(ReceiverEvidenceError, match="logs_read_data"):
+            source.search(
+                EvidenceQuery(
+                    event_id="evt_datadog_1",
+                    start_ns=parse_rfc3339_timestamp_ns("2026-11-28T10:00:00Z", "start"),
+                    end_ns=parse_rfc3339_timestamp_ns("2026-11-28T10:30:00Z", "end"),
+                )
+            )
+    client.close()
