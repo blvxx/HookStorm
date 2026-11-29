@@ -2243,6 +2243,24 @@ def test_guarded_replay_reservation_blocks_retry_after_ambiguous_send_error(
     assert calls["count"] == 1
     assert state["requests"] == []
 
+    investigation = _call_tool(
+        server,
+        "hookstorm_investigate_delivery",
+        {
+            "event_id": "evt_replay",
+            "start": "2026-11-28T10:00:00Z",
+            "end": "2026-11-28T11:00:00Z",
+            "sources": ["auto"],
+            "run_id": run_id,
+            "scenario_path": "scenarios/guarded-replay.yaml",
+        },
+    )
+    assert investigation["local_history"]["replay_attempt"]["state"] == "outcome_unknown"
+    assert investigation["replay_recommendation"]["status"] == "blocked"
+    assert investigation["replay_recommendation"]["reason_codes"] == [
+        "replay_attempt_already_reserved"
+    ]
+
 
 def test_guarded_replay_persists_delivery_before_post_probe_failure(
     tmp_path: Path,
