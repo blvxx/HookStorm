@@ -996,8 +996,8 @@ def test_replay_attempt_reservation_is_atomic_and_never_released(tmp_path) -> No
 
 def test_history_finds_legacy_linked_replay_runs(tmp_path) -> None:
     db = tmp_path / "history.sqlite3"
-    source = make_result("run_source_legacy")
-    replay = make_result("run_replay_legacy")
+    source = make_result("run_source_legacy1")
+    replay = make_result("run_replay_legacy2")
     replay["correlation_run_id"] = source["run_id"]
     save_run(source, db)
     save_run(replay, db)
@@ -1009,12 +1009,12 @@ def test_history_finds_legacy_linked_replay_runs(tmp_path) -> None:
     )
 
     assert result["complete"] is True
-    assert result["matching_run_ids"] == ["run_replay_legacy"]
+    assert result["matching_run_ids"] == ["run_replay_legacy2"]
 
 
 def test_history_persists_pending_post_replay_probe_before_verification(tmp_path) -> None:
     db = tmp_path / "history.sqlite3"
-    result = make_result("run_replay_pending")
+    result = make_result("run_replay_pending3")
     result["summary"]["success"] = False
     event = result["deliveries"][0]
     event_id = event["event_id"]
