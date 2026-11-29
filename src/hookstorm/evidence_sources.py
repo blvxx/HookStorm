@@ -830,8 +830,8 @@ class OtlpJsonEvidenceSource:
         if self._path.suffix.lower() == ".json":
             try:
                 documents.append(json.loads(content))
-            except json.JSONDecodeError as exc:
-                raise ReceiverEvidenceError("OTLP export file does not contain valid JSON") from exc
+            except (json.JSONDecodeError, RecursionError) as exc:
+                raise ReceiverEvidenceError("OTLP export file does not contain valid bounded JSON") from exc
         else:
             lines = content.splitlines()
             if len(lines) > _MAX_OTLP_LOG_RECORDS:
@@ -844,7 +844,7 @@ class OtlpJsonEvidenceSource:
                     continue
                 try:
                     documents.append(json.loads(line))
-                except json.JSONDecodeError:
+                except (json.JSONDecodeError, RecursionError):
                     malformed += 1
 
         records: list[dict[str, Any]] = []
