@@ -2131,3 +2131,58 @@ def test_unified_investigation_exposes_evidence_consistency_and_root_cause_expla
     assert explanation["confirmed_facts"]
     serialized = json.dumps(result)
     assert "private receiver message" not in serialized
+
+
+def test_unified_investigation_recommends_only_guarded_loopback_replay(
+    tmp_path: Path,
+) -> None:
+    scenario_path = _guarded_replay_scenario(
+        tmp_path,
+        "http://127.0.0.1:8000/state",
+    )
+    db = tmp_path / "history.sqlite3"
+    target = "http://127.0.0.1:8000/webhook"
+    run_id = _failed_run(scenario_path, target, db)
+    _investigation_receiver_evidence(
+        tmp_path,
+        event_id="evt_replay",
+        provider="github",
+        provider_delivery_id="delivery-42",
+        request_id="req-42",
+    )
+    server = create_server(
+        history_db=db,
+        scenario_root=tmp_path,
+        evidence_root=tmp_path,
+        enable_replay=True,
+    )
+
+    result = _call_tool(
+        server,
+        "hookstorm_investigate_delivery",
+        {
+            "event_id": "evt_replay",
+            "start": "2026-11-28T10:00:00Z",
+            "end": "2026-11-28T11:00:00Z",
+            "sources": ["jsonl"],
+            "evidence_path": "receiver.jsonl",
+            "provider": "github",
+            "provider_delivery_id": "delivery-42",
+            "request_id": "req-42",
+            "run_id": run_id,
+            "scenario_path": str(scenario_path),
+        },
+    )
+
+    recommendation = result["replay_recommendation"]
+    assert recommendation["status"] == "ready_for_review"
+    assert recommendation["recommended"] is True
+    assert recommendation["eligible_for_guarded_replay"] is True
+    assert recommendation["execution_started"] is False
+    assert recommendation["context"]["source_run_id"] == run_id
+    assert recommendation["context"]["target"] == target
+    assert recommendation["context"]["event_id"] == "evt_replay"
+    assert recommendation["tool"] == "hookstorm_replay_with_idempotency_guard"
+    serialized = json.dumps(recommendation)
+    assert "payload-must-not-leak" not in serialized
+    assert "header-value-must-not-leak" not in serialized
