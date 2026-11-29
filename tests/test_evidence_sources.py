@@ -511,6 +511,17 @@ def test_otlp_jsonl_supports_multiple_export_envelopes_and_observed_timestamp_fa
     assert batch.complete is True
     assert len(batch.records) == 1
     assert batch.records[0]["timestamp"] == "2026-11-28T10:15:01.123456789Z"
+    exact_start = 1795860901123456790
+    too_early = OtlpJsonEvidenceSource(path.name, root=tmp_path).search(
+        EvidenceQuery(
+            event_id="evt_otel_1",
+            provider="stripe",
+            start_ns=exact_start,
+            end_ns=exact_start + 10_000,
+        )
+    )
+    assert too_early.records == ()
+    assert too_early.complete is True
     assert batch.records[0]["event_id"] == "evt_otel_1"
 
 
