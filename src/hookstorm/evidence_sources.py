@@ -606,6 +606,11 @@ def _otlp_severity(log_record: dict[str, Any]) -> tuple[str, str | None, int | N
     normalized_text = text.strip().upper() if isinstance(text, str) else None
     if normalized_text == "":
         normalized_text = None
+    if normalized_text is not None and not re.fullmatch(
+        r"[A-Z][A-Z0-9_-]{0,31}",
+        normalized_text,
+    ):
+        return None
     text_map = {
         "TRACE": "debug",
         "DEBUG": "debug",
