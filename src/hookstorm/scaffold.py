@@ -563,7 +563,7 @@ def update_workflow_install_ref(
     matches = list(_INSTALL_REF_PATTERN.finditer(original))
     if not matches:
         raise ValueError(
-            "Expected exactly one or two pinned HookStorm install URLs "
+            "Expected exactly one pinned HookStorm install URL "
             f"in {workflow_path}, found 0"
         )
     if len(matches) > 2:
