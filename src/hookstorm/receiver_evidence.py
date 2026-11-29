@@ -180,76 +180,23 @@ def _parse_record(value: Any) -> dict[str, Any] | None:
     }
 
 
-def inspect_receiver_evidence(
-    evidence_path: str,
+def _build_evidence_report(
     *,
-    root: str | Path,
+    records: list[dict[str, Any]],
     event_id: str,
-    provider: str | None = None,
-    provider_delivery_id: str | None = None,
-    request_id: str | None = None,
+    provider: str | None,
+    provider_delivery_id: str | None,
+    request_id: str | None,
+    source: str,
+    matching_record_count: int,
+    ignored_records: int,
+    truncated: bool,
+    complete: bool,
+    metadata: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Find exact event records and confirm only an explicit, consistent receiver error code."""
-    event_id = _required_text(event_id, "event_id")
-    if provider is not None:
-        provider = _required_text(provider, "provider", 16).lower()
-        if provider not in _ALLOWED_PROVIDERS:
-            raise ReceiverEvidenceError("provider must be github, stripe, shopify, or generic")
-    if provider_delivery_id is not None:
-        provider_delivery_id = _required_text(provider_delivery_id, "provider_delivery_id")
-    if request_id is not None:
-        request_id = _required_text(request_id, "request_id")
-
-    path = _resolve_evidence_path(evidence_path, root)
-    try:
-        raw = path.read_bytes()
-    except OSError as exc:
-        raise ReceiverEvidenceError("Receiver evidence file could not be read") from exc
-    if len(raw) > _MAX_EVIDENCE_FILE_BYTES:
-        raise ReceiverEvidenceError("Receiver evidence file exceeds the 4 MiB inspection limit")
-    try:
-        content = raw.decode("utf-8")
-    except UnicodeDecodeError as exc:
-        raise ReceiverEvidenceError("Receiver evidence file must be UTF-8 JSONL") from exc
-
-    lines = content.splitlines()
-    if len(lines) > _MAX_EVIDENCE_LINES:
-        raise ReceiverEvidenceError("Receiver evidence file exceeds the 10,000-line inspection limit")
-
-    matches: list[dict[str, Any]] = []
-    ignored_records = 0
-    for line in lines:
-        if not line.strip():
-            continue
-        if len(line.encode("utf-8")) > _MAX_EVIDENCE_LINE_BYTES:
-            ignored_records += 1
-            continue
-        try:
-            parsed = json.loads(line)
-        except json.JSONDecodeError:
-            ignored_records += 1
-            continue
-        record = _parse_record(parsed)
-        if record is None:
-            ignored_records += 1
-            continue
-        if record["event_id"] != event_id:
-            continue
-        if provider is not None and record["provider"] != provider:
-            continue
-        if (
-            provider_delivery_id is not None
-            and record["provider_delivery_id"] != provider_delivery_id
-        ):
-            continue
-        if request_id is not None and record["request_id"] != request_id:
-            continue
-        matches.append(record)
-
-    matches.sort(key=lambda item: item["timestamp"])
-    truncated = len(matches) > _MAX_RETURNED_MATCHES
+    """Apply the same strict proof rules to every normalized evidence source."""
+    matches = sorted(records, key=lambda item: item["timestamp"])
     returned = matches[-_MAX_RETURNED_MATCHES:]
-
     codes = {
         record["error_code"]
         for record in matches
@@ -272,6 +219,7 @@ def inspect_receiver_evidence(
         identity_scope_specific
         and all_failures
         and len(codes) == 1
+        and complete
         and ignored_records == 0
         and not truncated
     )
@@ -287,9 +235,9 @@ def inspect_receiver_evidence(
         if not matches:
             status = "unmatched"
             reason = "No structured receiver log record matched the exact event and supplied filters."
-        elif ignored_records or truncated:
+        elif ignored_records or truncated or not complete:
             status = "incomplete"
-            reason = "Some records were skipped or the result was truncated; a root cause cannot be confirmed safely."
+            reason = "Some records were skipped or the source query was incomplete/truncated; a root cause cannot be confirmed safely."
         elif len(codes) > 1:
             status = "conflicting"
             reason = "Matching receiver records report different failure codes."
@@ -305,20 +253,20 @@ def inspect_receiver_evidence(
                 else "Matching records do not contain one consistent, allowlisted receiver failure code."
             )
 
-    return {
+    details = metadata or {}
+    result = {
         "provider": provider,
-        "source": "local_receiver_structured_logs",
-        "evidence_file": path.name,
+        "source": source,
         "event_id": event_id,
         "provider_delivery_id_filter": provider_delivery_id,
         "request_id_filter": request_id,
         "identity_scope_specific": identity_scope_specific,
         "status": status,
-        "matching_record_count": len(matches),
+        "matching_record_count": matching_record_count,
         "returned_record_count": len(returned),
-        "matches_truncated": truncated,
+        "matches_truncated": truncated or matching_record_count > len(returned),
         "evidence_integrity": {
-            "complete": ignored_records == 0 and not truncated,
+            "complete": complete and ignored_records == 0 and not truncated,
             "ignored_records": ignored_records,
             "schema": "hookstorm.receiver-evidence.v1",
         },
@@ -339,7 +287,7 @@ def inspect_receiver_evidence(
             "confirmation_basis": (
                 "Exact event identity, matching optional provider delivery/request identifiers, "
                 "explicit failed/rejected outcome, error severity, one allowlisted error code, "
-                "and a complete, untruncated evidence file."
+                "and a complete, untruncated evidence source."
                 if confirmed
                 else None
             ),
@@ -348,7 +296,51 @@ def inspect_receiver_evidence(
         "read_only": True,
         "limitations": [
             "Confirmation means the receiver's own structured log explicitly recorded this failure code for the matched event; HookStorm does not independently prove the log producer is correct.",
-            "Raw log messages, stack traces, request/response bodies, headers, and arbitrary fields are never returned.",
-            "The JSONL source must be exported from trusted receiver-side logging; provider delivery metadata alone cannot establish an internal receiver root cause.",
+            "Raw messages, stack traces, request/response bodies, headers, and arbitrary fields are never returned.",
+            "A provider delivery status alone does not establish an internal receiver root cause.",
         ],
     }
+    if "evidence_file" in details:
+        result["evidence_file"] = details["evidence_file"]
+    if "start_ns" in details:
+        result["query_window"] = {
+            "start_ns": details["start_ns"],
+            "end_ns": details["end_ns"],
+            "limit": details["limit"],
+        }
+    return result
+
+
+def inspect_receiver_evidence(
+    evidence_path: str,
+    *,
+    root: str | Path,
+    event_id: str,
+    provider: str | None = None,
+    provider_delivery_id: str | None = None,
+    request_id: str | None = None,
+) -> dict[str, Any]:
+    """Read local JSONL receiver evidence through the shared evidence-source contract."""
+    from hookstorm.evidence_sources import EvidenceQuery, JsonlEvidenceSource
+
+    query = EvidenceQuery(
+        event_id=event_id,
+        provider=provider,
+        provider_delivery_id=provider_delivery_id,
+        request_id=request_id,
+        limit=_MAX_RETURNED_MATCHES,
+    )
+    batch = JsonlEvidenceSource(evidence_path, root=root).search(query)
+    return _build_evidence_report(
+        records=list(batch.records),
+        event_id=event_id,
+        provider=provider.lower() if isinstance(provider, str) else None,
+        provider_delivery_id=provider_delivery_id,
+        request_id=request_id,
+        source=batch.source,
+        matching_record_count=int(batch.metadata.get("matching_record_count", len(batch.records))),
+        ignored_records=batch.ignored_records,
+        truncated=batch.truncated,
+        complete=batch.complete,
+        metadata=batch.metadata,
+    )
