@@ -719,13 +719,15 @@ def _normalize_otlp_log_record(
 
 def _iter_otlp_log_records(
     document: Any,
-) -> tuple[list[tuple[dict[str, Any], dict[str, str], str | None]], int]:
+    *,
+    max_records: int = _MAX_OTLP_LOG_RECORDS,
+) -> tuple[list[tuple[dict[str, Any], dict[str, str], str | None]], int, bool]:
     """Flatten one OTLP ExportLogsServiceRequest while retaining resource/scope context."""
     if not isinstance(document, dict):
-        return [], 1
+        return [], 1, False
     resource_logs = _mapping_value(document, "resourceLogs", "resource_logs")
     if not isinstance(resource_logs, list):
-        return [], 1
+        return [], 1, False
     flattened: list[tuple[dict[str, Any], dict[str, str], str | None]] = []
     malformed = 0
     for resource_log in resource_logs:
@@ -762,8 +764,10 @@ def _iter_otlp_log_records(
                 if not isinstance(record, dict):
                     malformed += 1
                     continue
+                if len(flattened) >= max_records:
+                    return flattened, malformed, True
                 flattened.append((record, resource_attributes, scope_name))
-    return flattened, malformed
+    return flattened, malformed, False
 
 
 def _resolve_otlp_export_path(value: str, root: str | Path) -> Path:
@@ -834,9 +838,20 @@ class OtlpJsonEvidenceSource:
 
         records: list[dict[str, Any]] = []
         candidate_count = 0
+        scanned_records = 0
+        source_truncated = False
         for document in documents:
-            flattened, flatten_errors = _iter_otlp_log_records(document)
+            remaining = _MAX_OTLP_LOG_RECORDS - scanned_records
+            if remaining <= 0:
+                source_truncated = True
+                break
+            flattened, flatten_errors, document_truncated = _iter_otlp_log_records(
+                document,
+                max_records=remaining,
+            )
             malformed += flatten_errors
+            scanned_records += len(flattened)
+            source_truncated = source_truncated or document_truncated
             for log_record, resource_attributes, scope_name in flattened:
                 normalized, invalid = _normalize_otlp_log_record(
                     log_record,
@@ -856,7 +871,7 @@ class OtlpJsonEvidenceSource:
                 records.append(normalized)
 
         records.sort(key=lambda item: item["timestamp"])
-        truncated = len(records) > query.limit
+        truncated = source_truncated or len(records) > query.limit
         selected = records[-query.limit :]
         return EvidenceBatch(
             source="opentelemetry_otlp_json_export",
