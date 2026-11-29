@@ -623,7 +623,9 @@ def build_replay_recommendation(
         "recommended": False,
         "eligible_for_guarded_replay": False,
         "execution_started": False,
+        "requires_confirmation": True,
         "replay_enabled": replay_enabled,
+        "provider_redelivery": False,
         "tool": "hookstorm_replay_with_idempotency_guard",
         "requirements": requirements,
         "boundaries": [
@@ -669,6 +671,16 @@ def build_replay_recommendation(
         }
 
     run = selected[0]
+    if history.get("lookback_may_be_incomplete") is True or _list(history.get("warnings")):
+        return {
+            **base,
+            "status": "blocked",
+            "headline": "Local history is incomplete; prior replay activity cannot be ruled out.",
+            "summary": "Complete the local history investigation before considering another replay. A linked prior replay may be outside the current lookback or unavailable.",
+            "reason_codes": ["local_history_incomplete"],
+            "source_run_id": selected_run_id,
+        }
+
     if run.get("kind") != "source_run" or run.get("correlation_run_id") is not None:
         return {
             **base,
