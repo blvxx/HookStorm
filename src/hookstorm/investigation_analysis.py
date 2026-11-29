@@ -138,9 +138,13 @@ def build_evidence_consistency_report(
                 }
             )
 
-    if receiver.get("evidence_integrity", {}).get("complete") is not True:
-        source_incomplete = True
-        limitations.append("Combined receiver evidence is incomplete, ignored, or truncated.")
+    receiver_integrity = _dict(receiver.get("evidence_integrity"))
+    if receiver_integrity.get("complete") is not True:
+        if source_summaries:
+            source_incomplete = True
+            limitations.append("Combined receiver evidence is incomplete, ignored, or truncated.")
+        else:
+            limitations.append("No receiver evidence source was selected or available for this investigation.")
 
     provider_status = provider.get("status")
     provider_complete = provider.get("complete")
