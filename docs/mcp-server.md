@@ -93,7 +93,7 @@ The unified tool reads only the selected receiver sources and local HookStorm hi
 
 ### Persisted idempotency evidence
 
-New guarded replays now save only the safe outcome of their read-only pre- and post-replay state probes in the replay run's history. The stored record includes the event identity, source-run correlation ID, HTTP status, latency, assertion pass/fail flags, and sanitized error/target metadata. It does **not** store the expected business values, response body, credentials, or request headers.
+New guarded replays now save only the safe outcome of their read-only pre- and post-replay state probes in the replay run's history. The stored record includes the event identity, source-run correlation ID, query-free probe target, HTTP status, latency, and assertion pass/fail flags. Raw error text, expected business values, response bodies, credentials, and request headers are not persisted.
 
 The investigation tool exposes these as ordered `before_replay` and `after_replay` checks. These probes do not have independent wall-clock timestamps in the current schema, so they are shown by known order rather than assigned invented times. Historical guarded replays created before this change do not contain persisted probe outcomes.
 
