@@ -2099,6 +2099,7 @@ def test_unified_investigation_exposes_evidence_consistency_and_root_cause_expla
         request_id="req-42",
     )
     server = create_server(
+        history_db=tmp_path / "history.sqlite3",
         scenario_root=tmp_path,
         evidence_root=tmp_path,
         enable_replay=False,
