@@ -151,6 +151,7 @@ def test_history_requires_failed_idempotency_guard_to_mark_run_unsuccessful(tmp_
     probe = {
         "performed": True,
         "method": "GET",
+        "target": "http://127.0.0.1:8000/__hookstorm/state",
         "status_code": 200,
         "latency_ms": 1.0,
         "expected_status": True,
