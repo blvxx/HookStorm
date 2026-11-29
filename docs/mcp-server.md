@@ -79,6 +79,12 @@ Scenario paths must resolve inside HOOKSTORM_MCP_SCENARIO_ROOT. The server accep
 
 Use `hookstorm_investigate_delivery(event_id, start, end, sources, ...)` when an agent should assemble one event investigation rather than call the receiver-source tools separately.
 
+For automatic source selection, pass `sources=["auto"]`. HookStorm selects JSONL/OTLP only when their file paths are explicitly supplied, Loki only when both `HOOKSTORM_LOKI_URL` and `HOOKSTORM_LOKI_SELECTOR` are configured, and Datadog only when both read credentials are configured. An omitted path or incomplete integration is reported under `source_selection.skipped`; HookStorm does not scan arbitrary directories looking for logs.
+
+Set `provider_source="auto"` to select a provider only when the provider credentials and lookup identity are sufficient. Stripe requires an `evt_...` Event ID and `HOOKSTORM_STRIPE_API_KEY`; GitHub requires a read token plus explicit owner/repository/hook/delivery IDs; Shopify requires an explicit store and an available Shopify CLI. If more than one provider is actionable and no `provider` hint narrows the choice, HookStorm skips the provider query and reports `provider_selection.status="ambiguous"`. This prevents an agent from making an arbitrary external API call. Pass an explicit `provider_source` to override automatic choice.
+
+When no receiver sources are configured, the report remains incomplete and cannot confirm a root cause. The selection report contains source names and reasons only; credential values are never included. Auto selection is read-only: it never initiates replay.
+
 The required `sources` list selects one or more of `jsonl`, `otel`, `loki`, and `datadog`. Local JSONL uses `evidence_path`; an OpenTelemetry export uses `otel_evidence_path`; Loki and Datadog use the MCP server's existing credentials and fixed query configuration. The `start` and `end` values must include a timezone and define a half-open window no longer than 24 hours. Each selected source receives the same exact event/provider/delivery/request filters and result limit.
 
 The tool returns:
@@ -89,7 +95,7 @@ The tool returns:
 - Replay runs linked through the source run's `correlation_run_id`, when they remain inside the configured history lookback.
 - A timeline combining receiver-log timestamps with local run start times, plus a separate `idempotency_state_checks` section for ordered pre/post probes.
 
-The tool reads only the receiver sources listed in `sources` and local HookStorm history by default. It does not silently contact provider APIs. To add one explicit provider source, set `provider_source` to `github`, `stripe`, or `shopify`:
+The tool reads only the receiver sources listed in `sources` and local HookStorm history by default. Use `sources=["auto"]` to select configured sources and inspect the returned `source_selection` report. It does not silently contact provider APIs. To add one explicit provider source, set `provider_source` to `github`, `stripe`, or `shopify`:
 
 | Provider source | Required / relevant arguments | Timeline meaning |
 |---|---|---|
