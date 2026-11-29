@@ -167,6 +167,7 @@ def test_provider_link_mismatch_does_not_erase_independently_confirmed_receiver_
         "count": 1,
         "records": [
             {
+                "status_code": 503,
                 "correlation": {
                     "status": "partial",
                     "target_matches": False,
@@ -194,6 +195,8 @@ def test_provider_link_mismatch_does_not_erase_independently_confirmed_receiver_
     assert consistency["status"] == "conflicting"
     assert any(item["id"] == "correlation_target_matches" for item in consistency["contradictions"])
     assert consistency["divergences"][0]["id"] == "provider_local_http_status_divergence"
+    assert any(item["id"] == "provider_http_status_observed" for item in consistency["observations"])
+    assert any(item["id"] == "local_http_status_observed" for item in consistency["observations"])
     assert explanation["status"] == "confirmed"
     assert explanation["cause"]["code"] == "signature_invalid"
     assert explanation["conflicts"]
