@@ -6,6 +6,7 @@
 
 - Add `hookstorm_investigate_delivery` to combine selected JSONL, OTLP, Loki, and Datadog receiver evidence with bounded local run/replay history into one exact-event timeline.
 - Extend `hookstorm_investigate_delivery` with an explicit optional GitHub, Stripe, or Shopify source; place provider-side records on the same timeline while keeping Stripe Event creation distinct from delivery attempts and provider observations separate from receiver root-cause evidence.
+- Add conservative MCP auto-selection for receiver evidence and provider integrations, with explicit selection reports, ambiguity handling, and incomplete/no-source fail-closed behavior.
 - Persist sanitized pre- and post-replay idempotency probe outcomes in local history; expose the known before/after order without storing expected business values or response bodies.
 - Treat a failed post-replay idempotency assertion as an unsuccessful guarded run even if the webhook HTTP request itself succeeded.
 - Add read-only GitHub repository webhook delivery listing and detail retrieval with a bounded, sanitized API response.
