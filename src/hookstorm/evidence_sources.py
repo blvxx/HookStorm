@@ -331,7 +331,7 @@ class LokiEvidenceSource:
                 not isinstance(value, str)
                 or not value
                 or len(value) > 8192
-                or any(ord(char) < 32 for char in value)
+                or any(char.isspace() or ord(char) < 32 for char in value)
             ):
                 raise ReceiverEvidenceError(f"{name} contains invalid characters")
         if self._tenant_id is not None and (
@@ -444,7 +444,17 @@ class LokiEvidenceSource:
                 continue
             for pair in stream["values"]:
                 raw_count += 1
-                if not isinstance(pair, list) or len(pair) != 2 or not isinstance(pair[1], str):
+                if (
+                    not isinstance(pair, list)
+                    or len(pair) < 2
+                    or not isinstance(pair[0], str)
+                    or not pair[0].isdigit()
+                    or not isinstance(pair[1], str)
+                ):
+                    ignored_records += 1
+                    continue
+                source_timestamp = int(pair[0])
+                if not query.start_ns <= source_timestamp < query.end_ns:
                     ignored_records += 1
                     continue
                 line = pair[1]
@@ -464,19 +474,25 @@ class LokiEvidenceSource:
 
         records.sort(key=lambda item: item["timestamp"])
         truncated = raw_count >= query.limit
+        response_warnings = payload.get("warnings", [])
+        data_warnings = payload["data"].get("warnings", [])
+        has_warnings = bool(
+            (isinstance(response_warnings, list) and response_warnings)
+            or (isinstance(data_warnings, list) and data_warnings)
+        )
         selected = records[-query.limit :]
         return EvidenceBatch(
             source="loki_http_api",
             records=tuple(selected),
-            complete=ignored_records == 0 and not truncated,
+            complete=ignored_records == 0 and not truncated and not has_warnings,
             ignored_records=ignored_records,
             truncated=truncated,
             metadata={
                 "result_count": raw_count,
-                "matching_record_count": raw_count,
+                "matching_record_count": len(records),
                 "start_ns": query.start_ns,
                 "end_ns": query.end_ns,
                 "limit": query.limit,
-                "selector": self._selector,
+                "has_warnings": has_warnings,
             },
         )
