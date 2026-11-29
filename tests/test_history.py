@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from concurrent.futures import ThreadPoolExecutor
 import math
 import os
 import sqlite3
@@ -20,6 +21,10 @@ from hookstorm.history import (
     load_history_export,
     result_metrics,
     save_run,
+    claim_replay_attempt,
+    find_linked_replay_runs,
+    get_replay_attempt,
+    update_replay_attempt,
 )
 
 
@@ -937,3 +942,107 @@ def test_history_export_rejects_deeply_nested_json(tmp_path) -> None:
 
     with pytest.raises(HistoryError, match="not valid JSON"):
         load_history_export(baseline)
+
+
+def test_replay_attempt_reservation_is_atomic_and_never_released(tmp_path) -> None:
+    db = tmp_path / "history.sqlite3"
+
+    def claim(index: int):
+        return claim_replay_attempt(
+            "run_source_atomic",
+            "evt_atomic",
+            f"attempt_{index}",
+            db,
+        )
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(claim, range(8)))
+
+    winners = [(claimed, record) for claimed, record in results if claimed]
+    losers = [(claimed, record) for claimed, record in results if not claimed]
+    assert len(winners) == 1
+    assert len(losers) == 7
+    attempt = winners[0][1]
+    assert attempt["state"] == "in_progress"
+
+    updated = update_replay_attempt(
+        "run_source_atomic",
+        "evt_atomic",
+        attempt["attempt_id"],
+        state="outcome_unknown",
+        detail_code="send_outcome_unknown",
+        path=db,
+    )
+    assert updated["state"] == "outcome_unknown"
+
+    claimed_again, existing = claim_replay_attempt(
+        "run_source_atomic",
+        "evt_atomic",
+        "attempt_after_unknown",
+        db,
+    )
+    assert claimed_again is False
+    assert existing["state"] == "outcome_unknown"
+    assert get_replay_attempt("run_source_atomic", "evt_atomic", db)["attempt_id"] == attempt["attempt_id"]
+
+
+def test_history_finds_legacy_linked_replay_runs(tmp_path) -> None:
+    db = tmp_path / "history.sqlite3"
+    source = make_result("run_source_legacy")
+    replay = make_result("run_replay_legacy")
+    replay["correlation_run_id"] = source["run_id"]
+    save_run(source, db)
+    save_run(replay, db)
+
+    result = find_linked_replay_runs(
+        source["run_id"],
+        source["deliveries"][0]["event_id"],
+        db,
+    )
+
+    assert result["complete"] is True
+    assert result["matching_run_ids"] == ["run_replay_legacy"]
+
+
+def test_history_persists_pending_post_replay_probe_before_verification(tmp_path) -> None:
+    db = tmp_path / "history.sqlite3"
+    result = make_result("run_replay_pending")
+    result["summary"]["success"] = False
+    event = result["deliveries"][0]
+    event_id = event["event_id"]
+    event_type = event["event_type"]
+    result["idempotency_guard"] = {
+        "schema_version": 1,
+        "event_id": event_id,
+        "event_type": event_type,
+        "source_run_id": "run_source_pending",
+        "verified": False,
+        "pre_replay_probe": {
+            "performed": True,
+            "method": "GET",
+            "target": "http://127.0.0.1:8000/state",
+            "status_code": 200,
+            "expected_status": True,
+            "expected_json": True,
+            "passed": True,
+            "event_id": event_id,
+            "event_type": event_type,
+            "correlation_run_id": "run_source_pending",
+        },
+        "post_replay_probe": {
+            "performed": False,
+            "passed": False,
+            "state": "pending",
+        },
+    }
+
+    save_run(result, db)
+    stored = get_run(result["run_id"], db)
+
+    assert stored["idempotency_guard"]["verified"] is False
+    assert stored["idempotency_guard"]["post_replay_probe"] == {
+        "performed": False,
+        "passed": False,
+        "state": "pending",
+    }
+    assert stored["summary"]["success"] is False
