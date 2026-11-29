@@ -495,6 +495,12 @@ def _validate_run_result(result: dict[str, Any], label: str) -> None:
             for field in ("expected_status", "expected_json"):
                 if not isinstance(probe.get(field), bool):
                     raise HistoryError(f"{label} idempotency_guard.{phase}.{field} must be a boolean")
+            if probe["passed"] is not (
+                probe["expected_status"] and probe["expected_json"]
+            ):
+                raise HistoryError(
+                    f"{label} idempotency_guard.{phase}.passed does not match its assertions"
+                )
             if phase == "pre_replay_probe" and probe["passed"] is not True:
                 raise HistoryError(f"{label} idempotency_guard pre-replay probe must pass before replay")
             if "latency_ms" in probe:
