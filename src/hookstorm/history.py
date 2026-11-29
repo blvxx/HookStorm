@@ -444,7 +444,12 @@ def _validate_run_result(result: dict[str, Any], label: str) -> None:
 
     guard = result.get("idempotency_guard")
     if guard is not None:
-        if not isinstance(guard, dict) or guard.get("schema_version") != 1:
+        guard_schema_version = guard.get("schema_version") if isinstance(guard, dict) else None
+        if (
+            not isinstance(guard, dict)
+            or isinstance(guard_schema_version, bool)
+            or guard_schema_version != 1
+        ):
             raise HistoryError(f"{label} idempotency_guard must use schema_version 1")
         for field in ("event_id", "event_type", "source_run_id"):
             value = guard.get(field)
@@ -481,7 +486,15 @@ def _validate_run_result(result: dict[str, Any], label: str) -> None:
             raise HistoryError(f"{label} idempotency_guard.verified must match the post-replay probe")
 
     verification_passed = verification is None or verification.get("passed") is True
-    expected_success = actual_passed == len(deliveries) and verification_passed
+    idempotency_guard = result.get("idempotency_guard")
+    idempotency_guard_passed = (
+        idempotency_guard is None or idempotency_guard.get("verified") is True
+    )
+    expected_success = (
+        actual_passed == len(deliveries)
+        and verification_passed
+        and idempotency_guard_passed
+    )
     if summary["success"] is not expected_success:
         raise HistoryError(
             f"{label} summary.success does not match delivery and verification outcomes"
