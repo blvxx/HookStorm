@@ -140,7 +140,13 @@ def _timestamp_ns(value: str | None) -> int | None:
     epoch = datetime(1970, 1, 1, tzinfo=UTC)
     delta = utc - epoch
     seconds = delta.days * 86_400 + delta.seconds
-    return seconds * 1_000_000_000 + delta.microseconds * 1_000
+    fractional = re.search(r"[.,](\\d+)(?:Z|[+-]\\d{2}:?\\d{2})?$", value)
+    fractional_ns = (
+        int((fractional.group(1) + "000000000")[:9])
+        if fractional is not None
+        else delta.microseconds * 1_000
+    )
+    return seconds * 1_000_000_000 + fractional_ns
 
 
 def _matches_record(record: dict[str, Any], query: EvidenceQuery) -> bool:
