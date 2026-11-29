@@ -651,10 +651,9 @@ def test_otlp_export_record_count_cap_marks_evidence_incomplete(tmp_path) -> Non
         "severityNumber": 17,
         "severityText": "ERROR",
         "attributes": [
-            {"key": "hookstorm.event_id", "value": {"stringValue": "evt_otel_1"}},
-            {"key": "hookstorm.provider", "value": {"stringValue": "stripe"}},
-            {"key": "hookstorm.outcome", "value": {"stringValue": "rejected"}},
-            {"key": "hookstorm.error_code", "value": {"stringValue": "signature_invalid"}},
+            {"key": "hookstorm.event_id", "value": {"stringValue": "e"}},
+            {"key": "hookstorm.outcome", "value": {"stringValue": "failed"}},
+            {"key": "hookstorm.error_code", "value": {"stringValue": "internal_error"}},
         ],
     }
     export = {
@@ -672,8 +671,7 @@ def test_otlp_export_record_count_cap_marks_evidence_incomplete(tmp_path) -> Non
     path.write_text(json.dumps(export), encoding="utf-8")
     batch = OtlpJsonEvidenceSource(path.name, root=tmp_path).search(
         EvidenceQuery(
-            event_id="evt_otel_1",
-            provider="stripe",
+            event_id="e",
             limit=25,
         )
     )
