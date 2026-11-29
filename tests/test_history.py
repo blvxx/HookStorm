@@ -117,7 +117,7 @@ def test_history_persists_only_sanitized_idempotency_guard_evidence(tmp_path) ->
         "expected_status": True,
         "expected_json": True,
         "passed": True,
-        "error": None,
+        "error": "private response detail must not be persisted",
         "event_id": "evt_payment_001",
         "event_type": "payment.succeeded",
         "correlation_run_id": "run_source_0",
@@ -143,6 +143,7 @@ def test_history_persists_only_sanitized_idempotency_guard_evidence(tmp_path) ->
     assert loaded["idempotency_guard"]["post_replay_probe"]["status_code"] == 200
     serialized = json.dumps(loaded)
     assert "raw_body" not in serialized
+    assert "private response detail" not in serialized
     assert "must not be persisted" not in serialized
 
 
