@@ -295,3 +295,36 @@ def test_failed_idempotency_probe_is_reported_as_fact_not_receiver_root_cause() 
     )
     assert failed["count"] == 1
     assert consistency["status"] == "insufficient_evidence"
+
+
+def test_provider_query_failure_does_not_erase_complete_receiver_cause() -> None:
+    receiver = _receiver()
+    provider = {
+        "provider": "github",
+        "source": "github_repository_webhook_delivery_api",
+        "status": "error",
+        "complete": False,
+        "count": 0,
+        "records": [],
+    }
+    history = {"runs": [], "warnings": [], "lookback_may_be_incomplete": False}
+
+    consistency = build_evidence_consistency_report(
+        event_id="evt_123",
+        receiver_evidence=receiver,
+        provider_evidence=provider,
+        local_history=history,
+        idempotency_state_checks=[],
+    )
+    explanation = build_root_cause_explanation(
+        event_id="evt_123",
+        receiver_evidence=receiver,
+        provider_evidence=provider,
+        local_history=history,
+        consistency_report=consistency,
+    )
+
+    assert consistency["status"] == "incomplete"
+    assert explanation["status"] == "confirmed"
+    assert explanation["cause"]["code"] == "signature_invalid"
+    assert explanation["limitations"]
