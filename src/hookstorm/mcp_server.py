@@ -2776,8 +2776,8 @@ def create_server(
                     else "observed_event_id_match_only"
                 ),
                 "provider_delivery_logs": (
-                    "Use the provider-specific GitHub, Stripe, or Shopify tools for provider-side "
-                    "delivery records; this tool combines receiver-side evidence with local runs."
+                    "Provider-side GitHub/Shopify records are included only when provider_source is explicitly "
+                    "selected. Stripe contributes a canonical Event-created marker, not an endpoint delivery attempt."
                 ),
                 "state_checks": (
                     "Pre/post idempotency probe results are shown only when the guarded replay "
