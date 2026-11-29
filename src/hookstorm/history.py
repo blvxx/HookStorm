@@ -9,6 +9,7 @@ import sqlite3
 import threading
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from hookstorm.json_safety import JSONNestingError, ensure_json_nesting_depth
 
@@ -217,7 +218,6 @@ def _sanitize_result(result: dict[str, Any]) -> dict[str, Any]:
             "expected_status",
             "expected_json",
             "passed",
-            "error",
             "event_id",
             "event_type",
             "correlation_run_id",
@@ -469,8 +469,34 @@ def _validate_run_result(result: dict[str, Any], label: str) -> None:
             if not isinstance(probe, dict) or not isinstance(probe.get("passed"), bool):
                 raise HistoryError(f"{label} idempotency_guard.{phase} must contain a boolean passed value")
             for field in ("event_id", "event_type", "correlation_run_id"):
-                if probe.get(field) != guard["event_id" if field == "event_id" else "event_type" if field == "event_type" else "source_run_id"]:
+                expected = (
+                    guard["event_id"]
+                    if field == "event_id"
+                    else guard["event_type"]
+                    if field == "event_type"
+                    else guard["source_run_id"]
+                )
+                if probe.get(field) != expected:
                     raise HistoryError(f"{label} idempotency_guard.{phase}.{field} does not match the guard identity")
+            if probe.get("performed") is not True or probe.get("method") != "GET":
+                raise HistoryError(f"{label} idempotency_guard.{phase} must record a performed read-only GET")
+            if not isinstance(probe.get("target"), str) or len(probe["target"]) > 2048:
+                raise HistoryError(f"{label} idempotency_guard.{phase}.target must be a bounded URL")
+            target = urlsplit(probe["target"])
+            if (
+                target.scheme not in {"http", "https"}
+                or not target.hostname
+                or target.username is not None
+                or target.password is not None
+                or target.query
+                or target.fragment
+            ):
+                raise HistoryError(f"{label} idempotency_guard.{phase}.target must be credential- and query-free")
+            for field in ("expected_status", "expected_json"):
+                if not isinstance(probe.get(field), bool):
+                    raise HistoryError(f"{label} idempotency_guard.{phase}.{field} must be a boolean")
+            if phase == "pre_replay_probe" and probe["passed"] is not True:
+                raise HistoryError(f"{label} idempotency_guard pre-replay probe must pass before replay")
             if "latency_ms" in probe:
                 _require_finite_non_negative_number(
                     probe["latency_ms"], f"{label} idempotency_guard.{phase}.latency_ms"
