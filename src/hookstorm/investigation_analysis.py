@@ -1,0 +1,494 @@
+"""Deterministic consistency checks and evidence-bounded incident explanations."""
+
+from __future__ import annotations
+
+from collections import Counter
+from typing import Any
+
+
+_CORRELATION_CONFLICT_FIELDS = {
+    "provider_guid_matches_request_header": "GitHub delivery GUID and X-GitHub-Delivery header disagree.",
+    "provider_event_guid_matches_local_event_id": "GitHub delivery GUID does not match the linked local event ID.",
+    "stripe_event_id_matches_local_event_id": "Stripe Event ID does not match the linked local event ID.",
+    "shopify_event_id_matches_local_event_id": "Shopify event ID does not match the linked local event ID.",
+    "payload_fingerprint_matches": "Provider payload fingerprint does not match the selected scenario event.",
+    "event_type_matches": "Provider event type does not match the selected scenario event type.",
+    "topic_matches": "Shopify topic does not match the selected scenario event type.",
+    "target_matches": "Provider destination and local test destination do not match.",
+    "scenario_matches_recorded_fingerprint": "The supplied scenario does not match the fingerprint saved with the local run.",
+}
+
+_STATUS_NAMES = {
+    "consistent": "No contradictions were found in the available comparable evidence.",
+    "conflicting": "One or more sources make incompatible identity or receiver-cause claims.",
+    "incomplete": "The evidence set is incomplete, so consistency cannot be fully established.",
+    "insufficient_evidence": "There is not enough comparable evidence to assess consistency.",
+}
+
+
+def _dict(value: Any) -> dict[str, Any]:
+    return value if isinstance(value, dict) else {}
+
+
+def _list(value: Any) -> list[Any]:
+    return value if isinstance(value, list) else []
+
+
+def _safe_bool(value: Any) -> bool | None:
+    return value if isinstance(value, bool) else None
+
+
+def _source_summaries(
+    receiver_evidence: dict[str, Any],
+) -> tuple[list[dict[str, Any]], set[str], bool]:
+    source_evidence = _list(receiver_evidence.get("source_evidence"))
+    summaries: list[dict[str, Any]] = []
+    confirmed_codes: set[str] = set()
+    incomplete = False
+
+    for item in source_evidence:
+        source = _dict(item)
+        root = _dict(source.get("root_cause"))
+        status = source.get("status")
+        complete = source.get("complete") is True
+        if status != "queried" or not complete:
+            incomplete = True
+        code = root.get("code") if root.get("confirmed") is True else None
+        if isinstance(code, str) and code:
+            confirmed_codes.add(code)
+        summaries.append(
+            {
+                "source": source.get("name"),
+                "status": status,
+                "complete": complete,
+                "matching_record_count": source.get("matching_record_count", 0),
+                "ignored_records": source.get("ignored_records", 0),
+                "truncated": source.get("truncated", False),
+                "confirmed_receiver_code": code,
+                "observed_error_codes": list(source.get("observed_error_codes", [])),
+                "outcome_counts": dict(source.get("outcome_counts", {})),
+            }
+        )
+    return summaries, confirmed_codes, incomplete
+
+
+def build_evidence_consistency_report(
+    *,
+    event_id: str,
+    receiver_evidence: dict[str, Any],
+    provider_evidence: dict[str, Any] | None,
+    local_history: dict[str, Any],
+    idempotency_state_checks: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Compare only evidence with an explicit identity or proof relationship.
+
+    HTTP responses from different attempts are observations, not contradictions.
+    Stripe Event creation is never treated as endpoint-delivery evidence.
+    """
+    receiver = _dict(receiver_evidence)
+    provider = _dict(provider_evidence)
+    history = _dict(local_history)
+    source_summaries, confirmed_codes, source_incomplete = _source_summaries(receiver)
+
+    contradictions: list[dict[str, Any]] = []
+    divergences: list[dict[str, Any]] = []
+    observations: list[dict[str, Any]] = []
+    limitations: list[str] = []
+
+    if len(confirmed_codes) > 1:
+        contradictions.append(
+            {
+                "id": "receiver_sources_disagree_on_cause",
+                "scope": "receiver_root_cause",
+                "sources": [item["source"] for item in source_summaries if item["confirmed_receiver_code"]],
+                "detail": "Complete receiver sources confirmed different allowlisted failure codes for the same investigation identity.",
+                "codes": sorted(confirmed_codes),
+                "blocks_receiver_root_cause": True,
+            }
+        )
+
+    receiver_root = _dict(receiver.get("root_cause"))
+    if receiver_root.get("confirmed") is True:
+        code = receiver_root.get("code")
+        stage = receiver_root.get("stage")
+        observations.append(
+            {
+                "id": "receiver_root_cause_recorded",
+                "kind": "receiver_failure",
+                "source": "combined_receiver_evidence_sources",
+                "code": code,
+                "stage": stage,
+                "detail": receiver_root.get("explanation"),
+            }
+        )
+    for summary in source_summaries:
+        if summary["status"] == "error":
+            limitations.append(f"{summary['source']}: source query failed.")
+        elif summary["complete"] is not True:
+            limitations.append(f"{summary['source']}: source evidence is incomplete.")
+        if summary["matching_record_count"]:
+            observations.append(
+                {
+                    "id": "receiver_source_observed",
+                    "kind": "receiver_source",
+                    "source": summary["source"],
+                    "matching_record_count": summary["matching_record_count"],
+                    "observed_error_codes": summary["observed_error_codes"],
+                    "outcome_counts": summary["outcome_counts"],
+                }
+            )
+
+    if receiver.get("evidence_integrity", {}).get("complete") is not True:
+        source_incomplete = True
+        limitations.append("Combined receiver evidence is incomplete, ignored, or truncated.")
+
+    provider_status = provider.get("status")
+    provider_complete = provider.get("complete")
+    if provider:
+        if provider_status in {"error"} or provider_complete is False:
+            limitations.append("Provider evidence query failed or returned an incomplete result.")
+        if provider_status == "identity_mismatch" or provider.get("identity_match") is False:
+            contradictions.append(
+                {
+                    "id": "provider_identity_mismatch",
+                    "scope": "provider_event_link",
+                    "sources": [provider.get("source")],
+                    "detail": "The fetched provider record does not match the requested delivery/Event identity.",
+                    "blocks_receiver_root_cause": False,
+                }
+            )
+        elif provider_status == "no_match":
+            observations.append(
+                {
+                    "id": "provider_record_not_found",
+                    "kind": "provider_lookup",
+                    "source": provider.get("source"),
+                    "detail": "The bounded provider query returned no record matching the requested event and supplied identifiers.",
+                }
+            )
+        elif provider_status == "observed":
+            observations.append(
+                {
+                    "id": "provider_record_observed",
+                    "kind": "provider_observation",
+                    "source": provider.get("source"),
+                    "provider": provider.get("provider"),
+                    "record_count": provider.get("count", 0),
+                    "identity_match": provider.get("identity_match"),
+                    "delivery_attempt_history_available": provider.get("delivery_attempt_history_available"),
+                }
+            )
+
+        if provider.get("provider") == "stripe":
+            if provider.get("delivery_attempt_history_available") is False:
+                limitations.append(
+                    "Stripe Events API proves canonical Event creation only; it does not provide endpoint delivery-attempt history."
+                )
+
+        correlations: list[tuple[str, dict[str, Any]]] = []
+        direct = _dict(provider.get("correlation"))
+        if direct:
+            correlations.append(("provider_local_correlation", direct))
+        for index, record_value in enumerate(_list(provider.get("records"))):
+            record = _dict(record_value)
+            correlation = _dict(record.get("correlation"))
+            if correlation:
+                correlations.append((f"provider_record_{index + 1}_correlation", correlation))
+
+        for correlation_name, correlation in correlations:
+            for field, detail in _CORRELATION_CONFLICT_FIELDS.items():
+                if correlation.get(field) is False:
+                    contradictions.append(
+                        {
+                            "id": f"correlation_{field}",
+                            "scope": "provider_local_link",
+                            "sources": [provider.get("source"), "hookstorm_local_history"],
+                            "detail": detail,
+                            "blocks_receiver_root_cause": False,
+                        }
+                    )
+            if correlation.get("status") in {"partial", "unmatched"}:
+                observations.append(
+                    {
+                        "id": "provider_local_link_not_confirmed",
+                        "kind": "correlation",
+                        "source": correlation_name,
+                        "status": correlation.get("status"),
+                        "detail": "Provider-to-local-run correlation is not confirmed; this is missing corroboration, not proof of a contradictory event.",
+                    }
+                )
+            if correlation.get("status") == "confirmed":
+                observations.append(
+                    {
+                        "id": "provider_local_link_confirmed",
+                        "kind": "correlation",
+                        "source": correlation_name,
+                        "status": "confirmed",
+                        "detail": "The provider record is linked to the local event using the adapter's stable identity, payload/type, destination, and scenario checks.",
+                    }
+                )
+            status_codes_match = _safe_bool(correlation.get("status_codes_match"))
+            if status_codes_match is False:
+                divergences.append(
+                    {
+                        "id": "provider_local_http_status_divergence",
+                        "kind": "http_status",
+                        "detail": "Provider and local run recorded different HTTP status codes. They are retained as separate observations because they may describe different attempts or environments.",
+                    }
+                )
+
+    if provider.get("status") == "observed":
+        for record_value in _list(provider.get("records")):
+            record = _dict(record_value)
+            if record.get("within_receiver_query_window") is False:
+                limitations.append(
+                    "At least one provider timestamp falls outside the receiver evidence query window."
+                )
+                break
+
+    runs = [_dict(item) for item in _list(history.get("runs"))]
+    run_event_count = sum(
+        1
+        for run in runs
+        for delivery in _list(run.get("deliveries"))
+        if _dict(delivery).get("event_id") == event_id
+    )
+    if history.get("lookback_may_be_incomplete") is True:
+        limitations.append("Local history reached its configured lookback limit; older matching runs may exist.")
+    if _list(history.get("warnings")):
+        limitations.append("One or more local history records could not be inspected.")
+
+    state_checks = [_dict(item) for item in idempotency_state_checks]
+    failed_state_checks = [
+        item for item in state_checks
+        if item.get("passed") is False
+    ]
+    if failed_state_checks:
+        observations.append(
+            {
+                "id": "idempotency_probe_failed",
+                "kind": "business_state",
+                "source": "hookstorm_idempotency_state_probe",
+                "count": len(failed_state_checks),
+                "stages": sorted(
+                    {
+                        str(item.get("stage"))
+                        for item in failed_state_checks
+                        if item.get("stage") is not None
+                    }
+                ),
+                "detail": "A saved read-only business-state assertion failed. This proves the assertion did not match; it does not identify which component caused the mismatch.",
+            }
+        )
+    passed_state_checks = [
+        item for item in state_checks
+        if item.get("passed") is True
+    ]
+    if passed_state_checks:
+        observations.append(
+            {
+                "id": "idempotency_probe_passed",
+                "kind": "business_state",
+                "source": "hookstorm_idempotency_state_probe",
+                "count": len(passed_state_checks),
+                "detail": "Saved read-only business-state assertions passed at their recorded stages.",
+            }
+        )
+
+    if contradictions:
+        status = "conflicting"
+    elif source_incomplete or (provider and (provider_status == "error" or provider_complete is False)):
+        status = "incomplete"
+    elif not source_summaries and not provider and run_event_count == 0:
+        status = "insufficient_evidence"
+        limitations.append("No receiver source, provider record, or matching local run supplied comparable evidence.")
+    elif not observations:
+        status = "insufficient_evidence"
+    else:
+        status = "consistent"
+
+    return {
+        "event_id": event_id,
+        "status": status,
+        "summary": _STATUS_NAMES[status],
+        "receiver_sources": source_summaries,
+        "observations": observations[:100],
+        "contradictions": contradictions[:50],
+        "divergences": divergences[:50],
+        "limitations": list(dict.fromkeys(limitations))[:50],
+        "local_history": {
+            "matching_runs": len(runs),
+            "matching_event_deliveries": run_event_count,
+            "lookback_may_be_incomplete": history.get("lookback_may_be_incomplete") is True,
+        },
+        "read_only": True,
+    }
+
+
+def build_root_cause_explanation(
+    *,
+    event_id: str,
+    receiver_evidence: dict[str, Any],
+    provider_evidence: dict[str, Any] | None,
+    local_history: dict[str, Any],
+    consistency_report: dict[str, Any],
+) -> dict[str, Any]:
+    """Produce a deterministic explanation without promoting correlations into causes."""
+    receiver = _dict(receiver_evidence)
+    root = _dict(receiver.get("root_cause"))
+    provider = _dict(provider_evidence)
+    history = _dict(local_history)
+    consistency = _dict(consistency_report)
+
+    receiver_conflicts = [
+        item for item in _list(consistency.get("contradictions"))
+        if _dict(item).get("blocks_receiver_root_cause") is True
+    ]
+    provider_link_conflicts = [
+        item for item in _list(consistency.get("contradictions"))
+        if _dict(item).get("blocks_receiver_root_cause") is not True
+    ]
+    consistency_observations = _list(consistency.get("observations"))
+
+    if receiver_conflicts:
+        status = "conflicted"
+        headline = "Receiver sources disagree; no single root cause can be asserted."
+        explanation = (
+            "Complete receiver sources report different allowlisted failure codes for this event. "
+            "The records must be reconciled before selecting one cause."
+        )
+        cause = None
+    elif root.get("confirmed") is True:
+        status = "confirmed"
+        code = root.get("code")
+        stage = root.get("stage")
+        headline = f"Receiver-side failure confirmed: {code}."
+        explanation = (
+            f"The structured receiver evidence explicitly records {code} at the {stage} stage. "
+            "This confirms what the receiver logged for the matched event; it does not independently "
+            "prove the log producer is correct or establish a wider infrastructure cause."
+        )
+        cause = {
+            "code": code,
+            "stage": stage,
+            "explanation": root.get("explanation"),
+            "source": root.get("source"),
+            "scope": root.get("scope", "receiver_handler"),
+        }
+        if provider_link_conflicts:
+            explanation += (
+                " Provider-to-local correlation also contains an identity or fingerprint conflict, "
+                "so the receiver finding is not promoted into a confirmed provider-delivery linkage."
+            )
+    elif consistency.get("status") == "incomplete":
+        status = "incomplete"
+        headline = "Evidence is incomplete; the root cause remains unconfirmed."
+        explanation = (
+            root.get("reason_unconfirmed")
+            or "At least one selected evidence source or local history query was incomplete."
+        )
+        cause = None
+    else:
+        status = "unconfirmed"
+        headline = "No receiver root cause is confirmed."
+        explanation = (
+            root.get("reason_unconfirmed")
+            or "The available records do not meet the receiver root-cause confirmation rules."
+        )
+        cause = None
+
+    confirmed_facts: list[dict[str, Any]] = []
+    if root.get("confirmed") is True and cause is not None:
+        confirmed_facts.append(
+            {
+                "id": "receiver_failure_code",
+                "source": "receiver_structured_logs",
+                "fact": f"Receiver logged allowlisted failure code {cause['code']} at stage {cause['stage']}.",
+            }
+        )
+
+    for observation_value in consistency_observations:
+        observation = _dict(observation_value)
+        if observation.get("id") == "provider_record_observed":
+            confirmed_facts.append(
+                {
+                    "id": "provider_observation",
+                    "source": observation.get("source"),
+                    "fact": (
+                        "Provider-side record was retrieved."
+                        if observation.get("delivery_attempt_history_available") is not False
+                        else "Stripe canonical Event was retrieved; endpoint delivery attempts are not represented."
+                    ),
+                    "record_count": observation.get("record_count"),
+                    "provider": observation.get("provider"),
+                }
+            )
+        elif observation.get("id") in {"provider_local_link_confirmed", "receiver_source_observed"}:
+            confirmed_facts.append(
+                {
+                    "id": observation.get("id"),
+                    "source": observation.get("source"),
+                    "fact": observation.get("detail")
+                    or f"Receiver source {observation.get('source')} returned matching records.",
+                }
+            )
+        elif observation.get("id") in {"idempotency_probe_passed", "idempotency_probe_failed"}:
+            confirmed_facts.append(
+                {
+                    "id": observation.get("id"),
+                    "source": observation.get("source"),
+                    "fact": observation.get("detail"),
+                    "count": observation.get("count"),
+                    "stages": observation.get("stages"),
+                }
+            )
+
+    recommendations: list[str] = []
+    if receiver_conflicts:
+        recommendations.append(
+            "Compare the per-source receiver records for the same event and reconcile timestamps, deployment, and failure codes."
+        )
+    elif status == "confirmed":
+        recommendations.append(
+            "Inspect the receiver component at the confirmed stage and use the recorded error code as the starting point."
+        )
+    elif status in {"incomplete", "unconfirmed"}:
+        recommendations.append(
+            "Collect a complete structured receiver record with event_id, provider, provider_delivery_id or request_id, outcome, severity, and an allowlisted error_code."
+        )
+
+    if provider_link_conflicts:
+        recommendations.append(
+            "Resolve provider/local identity or fingerprint mismatches before treating the provider attempt and local reproduction as the same delivery."
+        )
+    if provider.get("provider") == "stripe":
+        recommendations.append(
+            "Use receiver logs or a provider endpoint-specific delivery source to investigate endpoint attempts; a Stripe Event alone is not delivery history."
+        )
+    if any(_dict(item).get("passed") is False for item in _list(history.get("runs"))):
+        recommendations.append(
+            "Review failed local reproduction attempts separately from production-side receiver evidence."
+        )
+    if not recommendations:
+        recommendations.append(
+            "Keep the current finding scoped to the evidence boundary; do not replay until a separate guarded-replay review is completed."
+        )
+
+    return {
+        "event_id": event_id,
+        "status": status,
+        "headline": headline,
+        "explanation": explanation,
+        "cause": cause,
+        "confirmed_facts": confirmed_facts[:100],
+        "conflicts": provider_link_conflicts + receiver_conflicts,
+        "evidence_consistency": consistency.get("status"),
+        "limitations": list(_list(consistency.get("limitations")))[:50],
+        "recommended_next_steps": list(dict.fromkeys(recommendations))[:10],
+        "scope": (
+            "Receiver-handler cause is confirmed only by complete, consistent structured receiver evidence. "
+            "Provider responses, Stripe Event creation, local test failures, and business-state probe results "
+            "remain separate observations unless an explicit correlation contract confirms their relationship."
+        ),
+        "read_only": True,
+    }
