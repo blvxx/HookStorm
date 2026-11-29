@@ -552,10 +552,14 @@ def _otlp_string_attributes(
         any_value = item.get("value")
         if not isinstance(any_value, dict) or not isinstance(any_value.get("stringValue"), str):
             malformed = True
+            if key == "hookstorm.event_id":
+                result[key] = ""
             continue
         candidate = _safe_text(any_value["stringValue"], 512)
         if candidate is None:
             malformed = True
+            if key == "hookstorm.event_id":
+                result[key] = ""
             continue
         if key in result and result[key] != candidate:
             malformed = True
