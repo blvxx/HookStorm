@@ -910,6 +910,7 @@ def build_unified_investigation_report(
     evidence, execute replay, or expose payloads, headers, response bodies, or secrets.
     """
     receiver = _dict(receiver_evidence)
+    receiver_integrity = _dict(receiver.get("evidence_integrity"))
     provider = _dict(provider_evidence)
     history = _dict(local_history)
     consistency = _dict(consistency_report)
