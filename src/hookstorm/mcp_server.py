@@ -13,6 +13,7 @@ from hookstorm.config import load_scenario, scenario_fingerprint
 from hookstorm.evidence_sources import (
     DatadogEvidenceSource,
     EvidenceQuery,
+    JsonlEvidenceSource,
     LokiEvidenceSource,
     OtlpJsonEvidenceSource,
     parse_rfc3339_timestamp_ns,
@@ -25,7 +26,11 @@ from hookstorm.providers import (
     StripeEventAdapter,
     canonical_json_fingerprint,
 )
-from hookstorm.receiver_evidence import _build_evidence_report, inspect_receiver_evidence
+from hookstorm.receiver_evidence import (
+    ReceiverEvidenceError,
+    _build_evidence_report,
+    inspect_receiver_evidence,
+)
 from hookstorm.runner import probe_business_state, run_scenario
 from hookstorm.safety import validate_target
 
@@ -1186,7 +1191,7 @@ def create_server(
             "read-only receiver log searches require an exact event ID and a bounded 24-hour time window; "
             "Loki uses a fixed operator-configured label selector and Datadog queries are constructed from exact "
             "hookstorm identity fields. Neither tool accepts caller-supplied query language or a host. "
-            "Stripe Events API search is not a per-endpoint delivery-attempt log. Use the guarded replay tool when a scenario has a read-only "
+            "Stripe Events API search is not a per-endpoint delivery-attempt log. Use hookstorm_investigate_delivery to combine selected receiver evidence with local run/replay history and recorded idempotency probes. Use the guarded replay tool when a scenario has a read-only "
             "verify endpoint; it requires pre- and post-replay state assertions and keeps the same "
             "event ID and source-run correlation value."
         ),
@@ -2087,6 +2092,402 @@ def create_server(
         }
 
 
+
+    @server.tool()
+    def hookstorm_investigate_delivery(
+        event_id: str,
+        start: str,
+        end: str,
+        sources: list[str],
+        provider: str | None = None,
+        provider_delivery_id: str | None = None,
+        request_id: str | None = None,
+        evidence_path: str | None = None,
+        otel_evidence_path: str | None = None,
+        limit: int = 100,
+        run_id: str | None = None,
+        scenario_path: str | None = None,
+        lookback_runs: int = 100,
+    ) -> dict[str, Any]:
+        """Build one evidence-bounded receiver/local-run timeline for an exact event."""
+        if (run_id is None) != (scenario_path is None):
+            raise ValueError("run_id and scenario_path must be supplied together")
+        if (
+            not isinstance(sources, list)
+            or not sources
+            or len(sources) > 4
+            or any(not isinstance(item, str) for item in sources)
+            or len(set(sources)) != len(sources)
+            or any(item not in {"jsonl", "otel", "loki", "datadog"} for item in sources)
+        ):
+            raise ValueError("sources must contain unique values from jsonl, otel, loki, datadog")
+        if isinstance(lookback_runs, bool) or not isinstance(lookback_runs, int) or not 1 <= lookback_runs <= 500:
+            raise ValueError("lookback_runs must be an integer between 1 and 500")
+
+        start_ns = parse_rfc3339_timestamp_ns(start, "start")
+        end_ns = parse_rfc3339_timestamp_ns(end, "end")
+        query = validate_evidence_query(
+            EvidenceQuery(
+                event_id=event_id,
+                provider=provider,
+                provider_delivery_id=provider_delivery_id,
+                request_id=request_id,
+                start_ns=start_ns,
+                end_ns=end_ns,
+                limit=limit,
+            ),
+            require_window=True,
+        )
+
+        batches: list[tuple[str, Any]] = []
+        source_reports: list[dict[str, Any]] = []
+        source_records: list[tuple[str, dict[str, Any]]] = []
+        for source_name in sources:
+            try:
+                if source_name == "jsonl":
+                    if evidence_path is None:
+                        raise ReceiverEvidenceError(
+                            "evidence_path is required when sources includes jsonl"
+                        )
+                    batch = JsonlEvidenceSource(
+                        evidence_path,
+                        root=evidence_directory,
+                    ).search(query)
+                elif source_name == "otel":
+                    if otel_evidence_path is None:
+                        raise ReceiverEvidenceError(
+                            "otel_evidence_path is required when sources includes otel"
+                        )
+                    batch = OtlpJsonEvidenceSource(
+                        otel_evidence_path,
+                        root=evidence_directory,
+                    ).search(query)
+                elif source_name == "loki":
+                    with LokiEvidenceSource(client=loki_http_client) as adapter:
+                        batch = adapter.search(query)
+                else:
+                    with DatadogEvidenceSource(client=datadog_http_client) as adapter:
+                        batch = adapter.search(query)
+                batches.append((source_name, batch))
+                source_records.extend(
+                    (batch.source, record) for record in batch.records
+                )
+                source_reports.append(
+                    {
+                        "name": source_name,
+                        "status": "queried",
+                        "source": batch.source,
+                        "matching_record_count": int(
+                            batch.metadata.get("matching_record_count", len(batch.records))
+                        ),
+                        "returned_record_count": len(batch.records),
+                        "ignored_records": batch.ignored_records,
+                        "truncated": batch.truncated,
+                        "complete": batch.complete,
+                        "has_warnings": bool(batch.metadata.get("has_warnings", False)),
+                        "pagination_cursor_available": bool(
+                            batch.metadata.get("next_cursor")
+                        ),
+                    }
+                )
+            except ReceiverEvidenceError as exc:
+                source_reports.append(
+                    {
+                        "name": source_name,
+                        "status": "error",
+                        "complete": False,
+                        "error": str(exc),
+                    }
+                )
+
+        ignored_records = sum(batch.ignored_records for _, batch in batches)
+        truncated = any(batch.truncated for _, batch in batches)
+        all_sources_complete = (
+            len(batches) == len(sources)
+            and all(batch.complete for _, batch in batches)
+            and len(source_reports) == len(sources)
+        )
+        matching_record_count = sum(
+            int(batch.metadata.get("matching_record_count", len(batch.records)))
+            for _, batch in batches
+        )
+        evidence_report = _build_evidence_report(
+            records=[record for _, record in source_records],
+            event_id=query.event_id,
+            provider=query.provider,
+            provider_delivery_id=query.provider_delivery_id,
+            request_id=query.request_id,
+            source="combined_receiver_evidence_sources",
+            matching_record_count=matching_record_count,
+            ignored_records=ignored_records,
+            truncated=truncated,
+            complete=all_sources_complete,
+            metadata={
+                "start_ns": query.start_ns,
+                "end_ns": query.end_ns,
+                "limit": query.limit,
+            },
+        )
+        evidence_report["source_reports"] = source_reports
+
+        summaries = list_runs(history_db, limit=lookback_runs)
+        run_records: dict[str, dict[str, Any]] = {}
+        history_warnings: list[str] = []
+        for summary in summaries:
+            try:
+                stored = get_run(summary["run_id"], history_db)
+            except HistoryError as exc:
+                history_warnings.append(str(exc))
+                continue
+            run_records[stored["run_id"]] = stored
+
+        requested_run: dict[str, Any] | None = None
+        scenario: dict[str, Any] | None = None
+        if run_id is not None and scenario_path is not None:
+            requested_run = get_run(run_id, history_db)
+            run_records[requested_run["run_id"]] = requested_run
+            _, scenario = _load_scenario(scenario_path, root)
+
+        matching_runs = {
+            key: stored
+            for key, stored in run_records.items()
+            if any(
+                item.get("event_id") == query.event_id
+                for item in stored.get("deliveries", [])
+            )
+        }
+        source_run_ids = (
+            {
+                key
+                for key, stored in matching_runs.items()
+                if stored.get("correlation_run_id") is None
+            }
+            if requested_run is None
+            else {requested_run["run_id"]}
+        )
+        if requested_run is not None:
+            parent_id = requested_run.get("correlation_run_id")
+            if parent_id:
+                source_run_ids.add(parent_id)
+                if parent_id not in run_records:
+                    try:
+                        parent = get_run(parent_id, history_db)
+                        run_records[parent_id] = parent
+                        if any(item.get("event_id") == query.event_id for item in parent.get("deliveries", [])):
+                            matching_runs[parent_id] = parent
+                    except HistoryError as exc:
+                        history_warnings.append(str(exc))
+
+        matching_runs = {
+            key: stored
+            for key, stored in matching_runs.items()
+            if key in source_run_ids or stored.get("correlation_run_id") in source_run_ids
+        }
+        local_runs: list[dict[str, Any]] = []
+        timeline: list[dict[str, Any]] = []
+        state_checks: list[dict[str, Any]] = []
+        for key, stored in matching_runs.items():
+            is_replay = stored.get("correlation_run_id") is not None
+            deliveries = [
+                item for item in stored.get("deliveries", [])
+                if item.get("event_id") == query.event_id
+            ]
+            if not deliveries:
+                continue
+            correlation = None
+            if requested_run is not None and key == requested_run["run_id"] and scenario is not None:
+                correlation = _receiver_evidence_local_correlation(
+                    query.event_id,
+                    stored,
+                    scenario,
+                )
+            local_runs.append(
+                {
+                    "run_id": key,
+                    "correlation_run_id": stored.get("correlation_run_id"),
+                    "kind": "replay" if is_replay else "source_run",
+                    "scenario": stored.get("scenario"),
+                    "scenario_fingerprint": stored.get("scenario_fingerprint"),
+                    "started_at": stored.get("started_at"),
+                    "target": _normalized_target(stored.get("target")),
+                    "summary": stored.get("summary"),
+                    "local_correlation": (
+                        correlation
+                        if correlation is not None
+                        else {
+                            "status": "not_verified",
+                            "reason": (
+                                "Supply run_id and scenario_path together to verify the stored "
+                                "scenario fingerprint and event-to-delivery link."
+                            ),
+                        }
+                    ),
+                    "deliveries": [
+                        {
+                            "event_type": item.get("event_type"),
+                            "event_id": item.get("event_id"),
+                            "duplicate_index": item.get("duplicate_index", 0),
+                            "passed": bool(item.get("passed")),
+                            "attempts": [
+                                _attempt_summary(attempt)
+                                for attempt in item.get("attempts", [])
+                            ],
+                            "diagnosis": (
+                                _diagnose_delivery(item)
+                                if not item.get("passed")
+                                else None
+                            ),
+                        }
+                        for item in deliveries
+                    ],
+                }
+            )
+            for item in deliveries:
+                timeline.append(
+                    {
+                        "timestamp": stored.get("started_at"),
+                        "timestamp_basis": "hookstorm_run_started_at",
+                        "kind": "hookstorm_replay" if is_replay else "hookstorm_run",
+                        "source": "hookstorm_local_history",
+                        "run_id": key,
+                        "correlation_run_id": stored.get("correlation_run_id"),
+                        "event_id": query.event_id,
+                        "event_type": item.get("event_type"),
+                        "duplicate_index": item.get("duplicate_index", 0),
+                        "passed": bool(item.get("passed")),
+                        "attempt_count": len(item.get("attempts", [])),
+                        "diagnosis": (
+                            _diagnose_delivery(item)
+                            if not item.get("passed")
+                            else None
+                        ),
+                    }
+                )
+
+            guard = stored.get("idempotency_guard")
+            if isinstance(guard, dict) and guard.get("event_id") == query.event_id:
+                for phase, label in (
+                    ("pre_replay_probe", "before_replay"),
+                    ("post_replay_probe", "after_replay"),
+                ):
+                    probe = guard.get(phase, {})
+                    state_checks.append(
+                        {
+                            "run_id": key,
+                            "source_run_id": guard.get("source_run_id"),
+                            "event_id": query.event_id,
+                            "event_type": guard.get("event_type"),
+                            "stage": label,
+                            "performed": probe.get("performed"),
+                            "method": probe.get("method"),
+                            "target": probe.get("target"),
+                            "status_code": probe.get("status_code"),
+                            "latency_ms": probe.get("latency_ms"),
+                            "passed": probe.get("passed"),
+                            "expected_status": probe.get("expected_status"),
+                            "expected_json": probe.get("expected_json"),
+                            "guard_verified": guard.get("verified"),
+                        }
+                    )
+            verification = stored.get("verification")
+            if isinstance(verification, dict):
+                state_checks.append(
+                    {
+                        "run_id": key,
+                        "event_id": query.event_id,
+                        "stage": "scenario_post_run_verification",
+                        "method": verification.get("method"),
+                        "target": verification.get("target"),
+                        "status_code": verification.get("status_code"),
+                        "latency_ms": verification.get("latency_ms"),
+                        "passed": verification.get("passed"),
+                        "error": verification.get("error"),
+                    }
+                )
+
+        receiver_timeline = [
+            {
+                "timestamp": record.get("timestamp"),
+                "timestamp_basis": "receiver_log_timestamp",
+                "kind": "receiver_log",
+                "source": source,
+                "provider": record.get("provider"),
+                "provider_delivery_id": record.get("provider_delivery_id"),
+                "event_id": record.get("event_id"),
+                "event_type": record.get("event_type"),
+                "request_id": record.get("request_id"),
+                "trace_id": record.get("trace_id"),
+                "span_id": record.get("span_id"),
+                "component": record.get("component"),
+                "severity": record.get("severity"),
+                "outcome": record.get("outcome"),
+                "error_code": record.get("error_code"),
+            }
+            for source, record in source_records
+        ]
+        timeline = receiver_timeline + timeline
+
+        def _timeline_sort_key(item: dict[str, Any]) -> tuple[int, str, str]:
+            raw_timestamp = item.get("timestamp")
+            try:
+                timestamp_ns = (
+                    parse_rfc3339_timestamp_ns(raw_timestamp, "timeline timestamp")
+                    if isinstance(raw_timestamp, str)
+                    else 2**63
+                )
+            except ReceiverEvidenceError:
+                timestamp_ns = 2**63
+            return timestamp_ns, item["kind"], item.get("run_id", "")
+
+        timeline.sort(key=_timeline_sort_key)
+        timeline_truncated = len(timeline) > 400
+        timeline = timeline[:400]
+
+        return {
+            "event_id": query.event_id,
+            "query_window": {
+                "start": start,
+                "end": end,
+                "max_hours": 24,
+                "limit_per_source": query.limit,
+            },
+            "identity_filters": {
+                "provider": query.provider,
+                "provider_delivery_id": query.provider_delivery_id,
+                "request_id": query.request_id,
+            },
+            "receiver_evidence": evidence_report,
+            "local_history": {
+                "lookback_runs": lookback_runs,
+                "searched_runs": len(summaries),
+                "matching_runs": len(local_runs),
+                "runs": local_runs,
+                "warnings": history_warnings[:20],
+                "lookback_may_be_incomplete": len(summaries) == lookback_runs,
+            },
+            "timeline": timeline,
+            "timeline_truncated": timeline_truncated,
+            "idempotency_state_checks": state_checks,
+            "proof_boundaries": {
+                "receiver_root_cause": evidence_report["root_cause"],
+                "local_run_link": (
+                    "confirmed_only_with_run_id_and_matching_scenario_fingerprint"
+                    if run_id is not None
+                    else "observed_event_id_match_only"
+                ),
+                "provider_delivery_logs": (
+                    "Use the provider-specific GitHub, Stripe, or Shopify tools for provider-side "
+                    "delivery records; this tool combines receiver-side evidence with local runs."
+                ),
+                "state_checks": (
+                    "Pre/post idempotency probe results are shown only when the guarded replay "
+                    "stored them in local history. Probe assertions and response bodies are never persisted."
+                ),
+            },
+            "read_only": True,
+        }
+
+
     @server.tool()
     async def hookstorm_replay_with_idempotency_guard(
         run_id: str,
@@ -2191,6 +2592,43 @@ def create_server(
             safe_target,
             correlation_run_id=run_id,
         )
+        after = await probe_business_state(
+            verify_config,
+            run_id,
+            event_id=event_id,
+            event_type=event["id"],
+            expected_json=expected_processed_json,
+        )
+        probe_fields = (
+            "performed",
+            "method",
+            "target",
+            "status_code",
+            "latency_ms",
+            "expected_status",
+            "expected_json",
+            "passed",
+            "error",
+            "event_id",
+            "event_type",
+            "correlation_run_id",
+        )
+        result["summary"]["success"] = bool(
+            result["summary"]["success"] and after["passed"]
+        )
+        result["idempotency_guard"] = {
+            "schema_version": 1,
+            "event_id": event_id,
+            "event_type": event["id"],
+            "source_run_id": run_id,
+            "verified": bool(after["passed"]),
+            "pre_replay_probe": {
+                key: before[key] for key in probe_fields if key in before
+            },
+            "post_replay_probe": {
+                key: after[key] for key in probe_fields if key in after
+            },
+        }
         try:
             save_run(result, history_db)
             history_saved = True
@@ -2199,13 +2637,6 @@ def create_server(
             history_saved = False
             history_warning = str(exc)
 
-        after = await probe_business_state(
-            verify_config,
-            run_id,
-            event_id=event_id,
-            event_type=event["id"],
-            expected_json=expected_processed_json,
-        )
         return {
             "executed": True,
             "replay_enabled": True,

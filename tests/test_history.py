@@ -106,6 +106,109 @@ def test_save_list_and_get_run_round_trip(tmp_path) -> None:
     assert loaded["deliveries"] == result["deliveries"]
     assert loaded["history"]["database_run_id"] == "run_001"
 
+def test_history_persists_only_sanitized_idempotency_guard_evidence(tmp_path) -> None:
+    result = make_result("run_guarded0")
+    probe = {
+        "performed": True,
+        "method": "GET",
+        "target": "http://127.0.0.1:8000/__hookstorm/state",
+        "status_code": 200,
+        "latency_ms": 2.5,
+        "expected_status": True,
+        "expected_json": True,
+        "passed": True,
+        "error": "private response detail must not be persisted",
+        "event_id": "evt_payment_001",
+        "event_type": "payment.succeeded",
+        "correlation_run_id": "run_source_0",
+        "raw_body": "must not be persisted",
+        "secret": "must not be persisted",
+    }
+    result["idempotency_guard"] = {
+        "schema_version": 1,
+        "event_id": "evt_payment_001",
+        "event_type": "payment.succeeded",
+        "source_run_id": "run_source_0",
+        "verified": True,
+        "pre_replay_probe": {**probe, "expected_json": True, "passed": True},
+        "post_replay_probe": probe,
+    }
+
+    database = tmp_path / "guard-history.sqlite3"
+    save_run(result, database)
+    loaded = get_run("run_guarded0", database)
+
+    assert loaded["idempotency_guard"]["verified"] is True
+    assert loaded["idempotency_guard"]["source_run_id"] == "run_source_0"
+    assert loaded["idempotency_guard"]["post_replay_probe"]["status_code"] == 200
+    serialized = json.dumps(loaded)
+    assert "raw_body" not in serialized
+    assert "private response detail" not in serialized
+    assert "must not be persisted" not in serialized
+
+
+def test_history_requires_failed_idempotency_guard_to_mark_run_unsuccessful(tmp_path) -> None:
+    result = make_result("run_guarded2")
+    probe = {
+        "performed": True,
+        "method": "GET",
+        "target": "http://127.0.0.1:8000/__hookstorm/state",
+        "status_code": 200,
+        "latency_ms": 1.0,
+        "expected_status": True,
+        "expected_json": False,
+        "passed": False,
+        "error": "assertion mismatch at $.processed",
+        "event_id": "evt_payment_001",
+        "event_type": "payment.succeeded",
+        "correlation_run_id": "run_source_2",
+    }
+    result["summary"]["success"] = False
+    result["idempotency_guard"] = {
+        "schema_version": 1,
+        "event_id": "evt_payment_001",
+        "event_type": "payment.succeeded",
+        "source_run_id": "run_source_2",
+        "verified": False,
+        "pre_replay_probe": {**probe, "expected_json": True, "passed": True, "error": None},
+        "post_replay_probe": probe,
+    }
+    database = tmp_path / "guard-failed.sqlite3"
+    save_run(result, database)
+    loaded = get_run("run_guarded2", database)
+    assert loaded["summary"]["success"] is False
+    assert loaded["idempotency_guard"]["verified"] is False
+
+
+def test_history_rejects_idempotency_guard_probe_for_another_event(tmp_path) -> None:
+    result = make_result("run_guarded1")
+    probe = {
+        "performed": True,
+        "method": "GET",
+        "status_code": 200,
+        "latency_ms": 1.0,
+        "expected_status": True,
+        "expected_json": True,
+        "passed": True,
+        "error": None,
+        "event_id": "evt_other",
+        "event_type": "payment.succeeded",
+        "correlation_run_id": "run_source_1",
+    }
+    result["idempotency_guard"] = {
+        "schema_version": 1,
+        "event_id": "evt_payment_001",
+        "event_type": "payment.succeeded",
+        "source_run_id": "run_source_1",
+        "verified": True,
+        "pre_replay_probe": probe,
+        "post_replay_probe": probe,
+    }
+
+    with pytest.raises(HistoryError, match="does not match the guard identity"):
+        save_run(result, tmp_path / "guard-invalid.sqlite3")
+
+
 def test_in_memory_history_persists_across_connections() -> None:
     result = make_result("run_memory0")
 

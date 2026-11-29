@@ -4,6 +4,9 @@
 
 ### MCP provider integrations
 
+- Add `hookstorm_investigate_delivery` to combine selected JSONL, OTLP, Loki, and Datadog receiver evidence with bounded local run/replay history into one exact-event timeline.
+- Persist sanitized pre- and post-replay idempotency probe outcomes in local history; expose the known before/after order without storing expected business values or response bodies.
+- Treat a failed post-replay idempotency assertion as an unsuccessful guarded run even if the webhook HTTP request itself succeeded.
 - Add read-only GitHub repository webhook delivery listing and detail retrieval with a bounded, sanitized API response.
 - Add Stripe Event retrieval with canonical payload fingerprints while explicitly distinguishing Event objects from per-endpoint delivery attempt history.
 - Add Shopify webhook delivery log retrieval through the authenticated Shopify CLI 5.1+ JSON interface.

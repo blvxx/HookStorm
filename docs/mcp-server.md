@@ -73,6 +73,31 @@ Scenario paths must resolve inside HOOKSTORM_MCP_SCENARIO_ROOT. The server accep
 | hookstorm_inspect_otel_evidence | Normalize a trusted OpenTelemetry OTLP JSON export and inspect exact webhook identity attributes, trace/span context, and receiver errors |
 | hookstorm_search_loki_receiver_evidence | Search a configured Loki stream for an exact event in a bounded time window; optionally link evidence to a local run |
 | hookstorm_search_datadog_receiver_evidence | Search Datadog receiver logs for an exact event in a bounded time window with optional local-run correlation |
+| hookstorm_investigate_delivery | Combine selected receiver evidence sources, local HookStorm runs, correlated replays, and saved idempotency checks into one event timeline |
+
+### Unified delivery investigation
+
+Use `hookstorm_investigate_delivery(event_id, start, end, sources, ...)` when an agent should assemble one event investigation rather than call the receiver-source tools separately.
+
+The required `sources` list selects one or more of `jsonl`, `otel`, `loki`, and `datadog`. Local JSONL uses `evidence_path`; an OpenTelemetry export uses `otel_evidence_path`; Loki and Datadog use the MCP server's existing credentials and fixed query configuration. The `start` and `end` values must include a timezone and define a half-open window no longer than 24 hours. Each selected source receives the same exact event/provider/delivery/request filters and result limit.
+
+The tool returns:
+
+- A combined receiver-evidence result. A source error, query warning, truncated result, malformed record, or incomplete page suppresses overall root-cause confirmation, even when another source contains a plausible failure.
+- Per-source completeness and result counts, so the agent can distinguish "no match" from "source could not be queried".
+- Local HookStorm runs that contain the event, with retries, outcomes, deterministic local diagnoses, and correlation IDs. Set both `run_id` and `scenario_path` to verify the selected run against its saved scenario fingerprint; without them, history matches are observations, not confirmed joins.
+- Replay runs linked through the source run's `correlation_run_id`, when they remain inside the configured history lookback.
+- A timeline combining receiver-log timestamps with local run start times, plus a separate `idempotency_state_checks` section for ordered pre/post probes.
+
+The unified tool reads only the selected receiver sources and local HookStorm history. Provider-side GitHub, Stripe, and Shopify delivery records remain available through their dedicated provider tools; the investigation report carries provider/delivery/request identifiers from receiver logs but does not silently issue provider API requests. Provider delivery timestamps are therefore not fabricated or inferred.
+
+### Persisted idempotency evidence
+
+New guarded replays now save only the safe outcome of their read-only pre- and post-replay state probes in the replay run's history. The stored record includes the event identity, source-run correlation ID, query-free probe target, HTTP status, latency, and assertion pass/fail flags. Raw error text, expected business values, response bodies, credentials, and request headers are not persisted.
+
+The investigation tool exposes these as ordered `before_replay` and `after_replay` checks. These probes do not have independent wall-clock timestamps in the current schema, so they are shown by known order rather than assigned invented times. Historical guarded replays created before this change do not contain persisted probe outcomes.
+
+A replay run is now marked unsuccessful in overall run history when its post-replay idempotency assertion fails, even when the webhook POST itself received an expected HTTP acknowledgement. This keeps transport success distinct from business-state success.
 
 ### Search recent deliveries
 
