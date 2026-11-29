@@ -1247,3 +1247,88 @@ def test_loki_receiver_evidence_tool_confirms_and_links_exact_local_run(
     assert "private receiver log message" not in serialized
     assert "private receiver stack trace" not in serialized
     assert "loki-private-token" not in serialized
+
+
+def test_otel_evidence_tool_confirms_receiver_failure_and_links_local_run(
+    tmp_path: Path,
+) -> None:
+    scenario_path = _scenario_file(tmp_path)
+    db = tmp_path / "history.sqlite3"
+    run_id = _failed_run(
+        scenario_path,
+        "http://127.0.0.1:8000/webhook",
+        db,
+    )
+    export = {
+        "resourceLogs": [
+            {
+                "resource": {
+                    "attributes": [
+                        {"key": "service.name", "value": {"stringValue": "orders-api"}}
+                    ]
+                },
+                "scopeLogs": [
+                    {
+                        "scope": {"name": "com.example.webhooks"},
+                        "logRecords": [
+                            {
+                                "timeUnixNano": "1795860900123456789",
+                                "severityNumber": 17,
+                                "severityText": "ERROR",
+                                "traceId": "0123456789abcdef0123456789abcdef",
+                                "spanId": "0123456789abcdef",
+                                "body": {
+                                    "stringValue": (
+                                        "private raw body and stack trace must not be returned"
+                                    )
+                                },
+                                "attributes": [
+                                    {"key": "hookstorm.event_id", "value": {"stringValue": "evt_replay"}},
+                                    {"key": "hookstorm.provider", "value": {"stringValue": "stripe"}},
+                                    {"key": "hookstorm.provider_delivery_id", "value": {"stringValue": "evt_replay"}},
+                                    {"key": "hookstorm.event_type", "value": {"stringValue": "ping"}},
+                                    {"key": "hookstorm.request_id", "value": {"stringValue": "req_otel"}},
+                                    {"key": "hookstorm.outcome", "value": {"stringValue": "rejected"}},
+                                    {"key": "hookstorm.error_code", "value": {"stringValue": "signature_invalid"}},
+                                ],
+                            }
+                        ],
+                    }
+                ],
+            }
+        ]
+    }
+    (tmp_path / "otel-export.json").write_text(json.dumps(export), encoding="utf-8")
+
+    server = create_server(
+        history_db=db,
+        scenario_root=tmp_path,
+        evidence_root=tmp_path,
+        enable_replay=False,
+    )
+    result = _call_tool(
+        server,
+        "hookstorm_inspect_otel_evidence",
+        {
+            "evidence_path": "otel-export.json",
+            "event_id": "evt_replay",
+            "provider": "stripe",
+            "provider_delivery_id": "evt_replay",
+            "request_id": "req_otel",
+            "run_id": run_id,
+            "scenario_path": "scenarios/replay.yaml",
+        },
+    )
+
+    assert result["source"] == "opentelemetry_otlp_json_export"
+    assert result["status"] == "confirmed"
+    assert result["root_cause"]["confirmed"] is True
+    assert result["root_cause"]["code"] == "signature_invalid"
+    assert result["local_correlation"]["status"] == "confirmed"
+    assert result["local_correlation"]["local_event"]["passed"] is False
+    assert result["matches"][0]["trace_id"] == "0123456789abcdef0123456789abcdef"
+    assert result["matches"][0]["span_id"] == "0123456789abcdef"
+    assert result["matches"][0]["component"] == "orders-api"
+    serialized = json.dumps(result)
+    assert "private raw body" not in serialized
+    assert "stack trace must not be returned" not in serialized
