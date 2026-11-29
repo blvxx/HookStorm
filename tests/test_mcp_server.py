@@ -1155,3 +1155,95 @@ def test_inspect_receiver_evidence_tool_links_exact_local_run(
     serialized = json.dumps(result)
     assert "customer payload secret" not in serialized
     assert "private stacktrace" not in serialized
+
+
+def test_loki_receiver_evidence_tool_confirms_and_links_exact_local_run(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("HOOKSTORM_LOKI_URL", "https://logs.example.test")
+    monkeypatch.setenv("HOOKSTORM_LOKI_SELECTOR", '{app="hookstorm-receiver"}')
+    monkeypatch.setenv("HOOKSTORM_LOKI_TENANT", "tenant-123")
+    monkeypatch.setenv("HOOKSTORM_LOKI_BEARER_TOKEN", "loki-private-token")
+
+    scenario_path = _scenario_file(tmp_path)
+    db = tmp_path / "history.sqlite3"
+    run_id = _failed_run(
+        scenario_path,
+        "http://127.0.0.1:8000/webhook",
+        db,
+    )
+    evidence = {
+        "schema_version": 1,
+        "timestamp": "2026-11-28T10:15:00Z",
+        "provider": "stripe",
+        "provider_delivery_id": "evt_replay",
+        "event_id": "evt_replay",
+        "event_type": "ping",
+        "request_id": "req_123",
+        "trace_id": "trace_123",
+        "component": "webhook-handler",
+        "severity": "error",
+        "outcome": "rejected",
+        "error_code": "signature_invalid",
+        "message": "private receiver log message",
+        "stacktrace": "private receiver stack trace",
+    }
+    timestamp_ns = 1795860900000000000
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/loki/api/v1/query_range"
+        assert "event_id=" in request.url.params["query"]
+        assert request.headers["X-Scope-OrgID"] == "tenant-123"
+        assert request.headers["Authorization"] == "Bearer loki-private-token"
+        return httpx.Response(
+            200,
+            json={
+                "status": "success",
+                "data": {
+                    "resultType": "streams",
+                    "result": [
+                        {
+                            "stream": {"app": "hookstorm-receiver"},
+                            "values": [[str(timestamp_ns), json.dumps(evidence)]],
+                        }
+                    ],
+                },
+            },
+        )
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    server = create_server(
+        history_db=db,
+        scenario_root=tmp_path,
+        evidence_root=tmp_path,
+        enable_replay=False,
+        loki_http_client=client,
+    )
+    result = _call_tool(
+        server,
+        "hookstorm_search_loki_receiver_evidence",
+        {
+            "event_id": "evt_replay",
+            "start": "2026-11-28T10:00:00Z",
+            "end": "2026-11-28T10:30:00Z",
+            "provider": "stripe",
+            "provider_delivery_id": "evt_replay",
+            "request_id": "req_123",
+            "run_id": run_id,
+            "scenario_path": "scenarios/replay.yaml",
+        },
+    )
+    client.close()
+
+    assert result["source"] == "loki_http_api"
+    assert result["status"] == "confirmed"
+    assert result["root_cause"]["confirmed"] is True
+    assert result["root_cause"]["code"] == "signature_invalid"
+    assert result["local_correlation"]["status"] == "confirmed"
+    assert result["local_correlation"]["local_event"]["passed"] is False
+    assert result["read_only"] is True
+    serialized = json.dumps(result)
+    assert "private receiver log message" not in serialized
+    assert "private receiver stack trace" not in serialized
+    assert "loki-private-token" not in serialized
