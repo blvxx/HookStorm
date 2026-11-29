@@ -1316,7 +1316,8 @@ def find_linked_replay_runs(
         _initialize(connection)
         rows = connection.execute(
             """
-            SELECT run_id, result_json
+            SELECT run_id, scenario, started_at, target, success,
+                   total_deliveries, passed, failed, attempts, duration_ms, result_json
             FROM runs
             WHERE run_id != ?
             ORDER BY rowid DESC
