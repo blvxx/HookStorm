@@ -164,6 +164,71 @@ def test_rejects_payload_over_one_megabyte() -> None:
         validate_scenario(data)
 
 
+def test_load_scenario_rejects_files_over_the_byte_limit(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr("hookstorm.config._MAX_SCENARIO_FILE_BYTES", 128)
+    scenario_path = tmp_path / "oversized.yaml"
+    scenario_path.write_bytes(b"#" + b"x" * 128)
+
+    with pytest.raises(ScenarioError, match="Scenario file exceeds the 128-byte limit"):
+        load_scenario(scenario_path)
+
+
+def test_load_scenario_rejects_excessive_yaml_aliases(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr("hookstorm.config._MAX_YAML_ALIASES", 2)
+    scenario_path = tmp_path / "aliases.yaml"
+    scenario_path.write_text(
+        "version: 1\n"
+        "name: aliases\n"
+        "events:\n"
+        "  - id: ping\n"
+        "    event_id: evt_aliases\n"
+        "    payload:\n"
+        "      original: &shared {ok: true}\n"
+        "      copy1: *shared\n"
+        "      copy2: *shared\n"
+        "      copy3: *shared\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ScenarioError, match="more than 2 aliases"):
+        load_scenario(scenario_path)
+
+
+def test_rejects_scenario_payloads_over_the_aggregate_limit(monkeypatch) -> None:
+    monkeypatch.setattr("hookstorm.config._MAX_SCENARIO_PAYLOAD_BYTES", 550)
+    data = valid_scenario()
+    data["events"] = [
+        {"id": f"event.{index}", "event_id": f"evt_{index}", "payload": {"blob": "x" * 300}}
+        for index in range(2)
+    ]
+
+    with pytest.raises(ScenarioError, match="aggregate payload-size limit"):
+        validate_scenario(data)
+
+
+@pytest.mark.parametrize("scope", ["global", "event"])
+def test_rejects_fault_attempts_beyond_the_retry_budget(scope: str) -> None:
+    data = valid_scenario()
+    data["retry"] = {"max_attempts": 2}
+    delivery = {"fault_injection": {"connect_error_attempts": [3]}}
+    if scope == "global":
+        data["delivery"] = delivery
+    else:
+        data["events"][0]["delivery"] = delivery
+
+    with pytest.raises(ScenarioError, match="retry.max_attempts=2"):
+        validate_scenario(data)
+
+
+def test_accepts_fault_attempt_at_the_retry_budget_boundary() -> None:
+    data = valid_scenario()
+    data["retry"] = {"max_attempts": 2}
+    data["delivery"] = {"fault_injection": {"response_loss_attempts": [2]}}
+
+    normalized = validate_scenario(data)
+    assert normalized["delivery"]["fault_injection"]["response_loss_attempts"] == [2]
+
+
 def test_rejects_scenarios_with_excessive_worst_case_attempts() -> None:
     data = valid_scenario()
     data["delivery"] = {"duplicate_count": 100}
