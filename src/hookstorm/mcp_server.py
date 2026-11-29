@@ -172,7 +172,6 @@ def _auto_select_provider_source(
         configured_shopify_cli
         and (
             shopify_cli_runner is not None
-            or bool(env.get("HOOKSTORM_SHOPIFY_CLI", "").strip())
             or shutil.which(configured_shopify_cli) is not None
         )
     )
