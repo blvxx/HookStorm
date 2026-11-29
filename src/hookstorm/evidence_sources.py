@@ -532,8 +532,10 @@ def _otlp_string_attributes(
     allowed: set[str] = _OTEL_EVIDENCE_ATTRIBUTES,
 ) -> tuple[dict[str, str], bool]:
     """Extract only explicitly named string attributes; never inspect Body or arbitrary values."""
-    if not isinstance(value, list):
+    if value is None:
         return {}, False
+    if not isinstance(value, list):
+        return {}, True
     result: dict[str, str] = {}
     malformed = False
     for item in value:
@@ -644,8 +646,9 @@ def _normalize_otlp_log_record(
     )
     event_id = attributes.get("hookstorm.event_id")
     # Ordinary application logs without a HookStorm event identity are outside this source.
+    # A malformed attribute collection is incomplete even when its event identity is unreadable.
     if event_id is None:
-        return None, False
+        return None, malformed_attributes
     if malformed_attributes:
         return None, True
 
