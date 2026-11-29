@@ -237,6 +237,7 @@ def _sanitize_result(result: dict[str, Any]) -> dict[str, Any]:
             "expected_status",
             "expected_json",
             "passed",
+            "state",
             "event_id",
             "event_type",
             "correlation_run_id",
@@ -487,6 +488,12 @@ def _validate_run_result(result: dict[str, Any], label: str) -> None:
             probe = guard.get(phase)
             if not isinstance(probe, dict) or not isinstance(probe.get("passed"), bool):
                 raise HistoryError(f"{label} idempotency_guard.{phase} must contain a boolean passed value")
+            if phase == "post_replay_probe" and probe.get("state") in {"pending", "unavailable"}:
+                if probe.get("performed") is not False or probe.get("passed") is not False:
+                    raise HistoryError(
+                        f"{label} idempotency_guard.{phase} pending state must be explicitly unperformed"
+                    )
+                continue
             for field in ("event_id", "event_type", "correlation_run_id"):
                 expected = (
                     guard["event_id"]
