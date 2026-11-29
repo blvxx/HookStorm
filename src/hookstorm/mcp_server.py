@@ -1191,7 +1191,7 @@ def create_server(
             "read-only receiver log searches require an exact event ID and a bounded 24-hour time window; "
             "Loki uses a fixed operator-configured label selector and Datadog queries are constructed from exact "
             "hookstorm identity fields. Neither tool accepts caller-supplied query language or a host. "
-            "Stripe Events API search is not a per-endpoint delivery-attempt log. Use the guarded replay tool when a scenario has a read-only "
+            "Stripe Events API search is not a per-endpoint delivery-attempt log. Use hookstorm_investigate_delivery to combine selected receiver evidence with local run/replay history and recorded idempotency probes. Use the guarded replay tool when a scenario has a read-only "
             "verify endpoint; it requires pre- and post-replay state assertions and keeps the same "
             "event ID and source-run correlation value."
         ),
