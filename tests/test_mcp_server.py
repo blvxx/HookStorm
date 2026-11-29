@@ -2272,14 +2272,25 @@ def test_guarded_replay_persists_delivery_before_post_probe_failure(
     db = tmp_path / "history.sqlite3"
     run_id = _failed_run(scenario_path, base, db)
     original_probe = mcp_server_module.probe_business_state
+    original_run = mcp_server_module.run_scenario
     calls = {"count": 0}
+    captured = {}
+
+    async def capture_run(*args, **kwargs):
+        result = await original_run(*args, **kwargs)
+        captured["run_id"] = result["run_id"]
+        return result
 
     async def fail_post_probe(*args, **kwargs):
         calls["count"] += 1
         if calls["count"] == 2:
+            saved = get_run(captured["run_id"], db)
+            assert saved["summary"]["success"] is False
+            assert saved["idempotency_guard"]["post_replay_probe"]["state"] == "pending"
             raise httpx.ReadTimeout("simulated state endpoint timeout")
         return await original_probe(*args, **kwargs)
 
+    monkeypatch.setattr(mcp_server_module, "run_scenario", capture_run)
     monkeypatch.setattr(mcp_server_module, "probe_business_state", fail_post_probe)
     server = create_server(
         history_db=db,
