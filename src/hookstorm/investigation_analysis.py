@@ -1,7 +1,5 @@
 """Deterministic consistency checks and evidence-bounded incident explanations."""
 
-from __future__ import annotations
-
 import typing
 
 
