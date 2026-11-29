@@ -1099,8 +1099,7 @@ def _validate_replay_identity(source_run_id: str, event_id: str) -> None:
             not isinstance(value, str)
             or not value.strip()
             or len(value) > 256
-            or not value.isascii()
-            or any(ord(character) < 33 or ord(character) > 126 for character in value)
+            or any(ord(character) < 33 or ord(character) == 127 for character in value)
         ):
             raise HistoryError(
                 f"Replay {label} must contain 1–256 printable ASCII characters"
