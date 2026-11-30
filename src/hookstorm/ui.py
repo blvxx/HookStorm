@@ -974,10 +974,8 @@ def create_server(
                 raise RuntimeError("The investigation service is being initialized. Retry in a moment.")
             try:
                 if self.server.investigation_tool is None:
-                    from hookstorm.mcp_server import (
-                        create_server as create_mcp_server,
-                        get_local_investigation_handler,
-                    )
+                    from hookstorm.mcp_server import create_server as create_mcp_server
+                    from hookstorm.mcp_server import get_local_investigation_handler
 
                     self.server.investigation_server = create_mcp_server(
                         history_db=self.server.history_db,
