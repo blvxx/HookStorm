@@ -255,7 +255,7 @@ _INDEX_HTML = r"""<!doctype html>
           </div>
           <div>
             <label for="investigation-evidence-path">Receiver JSONL / NDJSON path</label>
-            <input id="investigation-evidence-path" type="text" placeholder="logs/receiver.jsonl" autocomplete="off>
+            <input id="investigation-evidence-path" type="text" placeholder="logs/receiver.jsonl" autocomplete="off">
             <div class="field-help">Relative to the evidence directory. Leave blank when using configured Loki/Datadog or OTLP only.</div>
           </div>
           <div>
