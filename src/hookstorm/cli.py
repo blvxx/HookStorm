@@ -14,6 +14,7 @@ from pathlib import Path
 from hookstorm import __version__
 from hookstorm.config import load_scenario
 from hookstorm.demo import run_demo
+from hookstorm.ui import run_ui
 from hookstorm.doctor import build_preflight_document, run_preflight
 from hookstorm.history import (
     HistoryError,
@@ -128,6 +129,22 @@ def _parser() -> argparse.ArgumentParser:
     )
     demo.add_argument("--output", help="report path (default: hookstorm-demo-report.<format>)")
     demo.add_argument("--format", choices=("html", "json", "junit"), default="html")
+
+    ui = subparsers.add_parser(
+        "ui", help="start the local-only browser console for scenarios and run history"
+    )
+    ui.add_argument(
+        "--scenarios-dir",
+        default="scenarios",
+        help="directory containing top-level YAML scenarios (default: scenarios)",
+    )
+    ui.add_argument("--history-db", help="local history database path")
+    ui.add_argument("--port", type=int, default=8765, help="loopback port (default: 8765)")
+    ui.add_argument(
+        "--open-browser",
+        action="store_true",
+        help="open the local console in the default browser",
+    )
 
     update_workflow = subparsers.add_parser(
         "update-workflow", help="refresh the HookStorm version pin in a generated CI workflow"
@@ -731,6 +748,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _update_workflow_command(args)
         if args.command == "demo":
             return run_demo(output=args.output, report_format=args.format)
+        if args.command == "ui":
+            return run_ui(
+                scenarios_dir=args.scenarios_dir,
+                history_db=args.history_db,
+                port=args.port,
+                open_browser=args.open_browser,
+            )
         if args.command == "watch":
             return _watch_command(args)
         if args.command == "run":
