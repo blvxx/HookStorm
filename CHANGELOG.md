@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a local-only browser console via `hookstorm ui` for selecting YAML scenarios, running them through the existing core, and inspecting sanitized local run history. Keep the UI loopback-bound and remote targets disabled.
+
 ## 0.1.0a1 — First public alpha preview (2026-11-29)
 
 ### Generated workflow pin
