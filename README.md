@@ -318,7 +318,7 @@ python -m build --sdist --wheel --outdir dist
 python scripts/smoke_wheel.py --all
 ```
 
-CI tests Python 3.11–3.14 on Ubuntu, plus Python 3.12 on Windows and macOS. Each matrix job runs lint and tests, builds a wheel and source distribution, and smoke-tests both installed artifacts.
+CI tests Python 3.11–3.14 on Ubuntu, plus Python 3.12 on Windows and macOS. Each matrix job runs lint and tests, builds a wheel and source distribution, and smoke-tests both installed artifacts, including the self-contained retry/duplicate demo.
 
 ## License
 
