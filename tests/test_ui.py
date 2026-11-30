@@ -7,6 +7,7 @@ from urllib.request import Request, urlopen
 
 import pytest
 
+from hookstorm.history import save_run
 from hookstorm.ui import create_server
 
 
@@ -176,3 +177,144 @@ def test_local_ui_rejects_symbolic_link_scenarios(ui_server, tmp_path) -> None:
     with pytest.raises(HTTPError) as error:
         urlopen(request, timeout=5)
     assert error.value.code == 400
+
+
+def test_local_ui_exposes_sanitized_read_only_mcp_investigation(ui_server, tmp_path) -> None:
+    server, base_url = ui_server
+    _write_scenario(tmp_path)
+    database = tmp_path / "history.sqlite3"
+    result = {
+        "schema_version": 1,
+        "tool": "HookStorm",
+        "version": "0.1.0a1",
+        "run_id": "run_ui_investigation_1",
+        "scenario": "UI local scenario",
+        "started_at": "2026-11-30T12:00:00+00:00",
+        "target": "http://127.0.0.1:8000/webhook",
+        "duration_ms": 12.0,
+        "summary": {
+            "total_deliveries": 1,
+            "passed": 1,
+            "failed": 0,
+            "attempts": 1,
+            "success": True,
+        },
+        "deliveries": [
+            {
+                "event_type": "ping",
+                "event_id": "evt_ui_local_001",
+                "duplicate_index": 0,
+                "passed": True,
+                "attempts": [
+                    {
+                        "attempt": 1,
+                        "status_code": 200,
+                        "latency_ms": 12.0,
+                        "error": None,
+                        "expected_status": True,
+                        "expected_json": True,
+                        "passed": True,
+                    }
+                ],
+            }
+        ],
+    }
+    save_run(result, database)
+    calls = []
+
+    def fake_investigator(**kwargs):
+        calls.append(kwargs)
+        return {
+            "event_id": "evt_ui_local_001",
+            "read_only": True,
+            "investigation_report": {
+                "schema_version": 1,
+                "event_id": "evt_ui_local_001",
+                "status": "unconfirmed",
+                "headline": "Receiver cause not confirmed",
+                "summary": "Only local history was found.",
+                "findings": [],
+                "evidence": {
+                    "consistency_status": "insufficient_evidence",
+                    "local_history": {"matching_runs": 1},
+                },
+                "limitations": ["No receiver evidence source was configured."],
+                "actions": {"recommended_next_steps": ["Add receiver evidence."]},
+                "replay": {"status": "blocked"},
+            },
+            "receiver_evidence": {
+                "root_cause": {"confirmed": False, "code": None},
+                "evidence_integrity": {"complete": False},
+                "source_reports": [],
+                "source_evidence": [],
+                "matching_record_count": 0,
+                "records": [{"payload": "do-not-return-this-record"}],
+            },
+            "provider_evidence": {
+                "provider": "github",
+                "source": "github_repository_webhook_delivery_api",
+                "status": "observed",
+                "complete": True,
+                "count": 1,
+                "records": [{"payload": "do-not-return-provider-payload", "headers": {"secret": "no"}}],
+                "limitations": ["Provider response is not receiver root-cause proof."],
+            },
+            "source_selection": {"mode": "auto", "selected": []},
+            "provider_selection": {"mode": "explicit", "selected": "github"},
+            "evidence_consistency": {"status": "insufficient_evidence"},
+            "root_cause_explanation": {"status": "unconfirmed"},
+            "replay_recommendation": {"status": "blocked", "eligible_for_guarded_replay": False},
+            "proof_boundaries": {"receiver_root_cause": "structured receiver evidence only"},
+            "timeline": [
+                {
+                    "timestamp": "2026-11-30T12:00:00Z",
+                    "kind": "provider_delivery_attempt",
+                    "source": "github_repository_webhook_delivery_api",
+                    "event_id": "evt_ui_local_001",
+                    "status_code": 500,
+                    "body": "do-not-return-body",
+                    "headers": {"secret": "do-not-return-header"},
+                }
+            ],
+            "timeline_truncated": False,
+        }
+
+    server.investigation_tool = fake_investigator
+    origin = f"http://127.0.0.1:{server.server_port}"
+    request = Request(
+        base_url + "/api/investigations",
+        data=json.dumps(
+            {
+                "event_id": "evt_ui_local_001",
+                "run_id": "run_ui_investigation_1",
+                "scenario": "local.yaml",
+                "start": "2026-11-30T00:00:00Z",
+                "end": "2026-11-30T23:59:59Z",
+                "sources": ["auto"],
+                "provider_source": "off",
+            }
+        ).encode("utf-8"),
+        headers={
+            "Origin": origin,
+            "Content-Type": "application/json",
+            "X-HookStorm-Request": "1",
+        },
+    )
+    with urlopen(request, timeout=5) as response:
+        assert response.status == 200
+        document = json.loads(response.read().decode("utf-8"))
+
+    investigation = document["investigation"]
+    assert investigation["read_only"] is True
+    assert investigation["investigation_report"]["status"] == "unconfirmed"
+    assert investigation["timeline"][0]["kind"] == "provider_delivery_attempt"
+    assert "do-not-return-this-record" not in json.dumps(investigation)
+    assert "do-not-return-provider-payload" not in json.dumps(investigation)
+    assert "do-not-return-body" not in json.dumps(investigation)
+    assert "do-not-return-header" not in json.dumps(investigation)
+    assert len(calls) == 1
+    assert calls[0]["event_id"] == "evt_ui_local_001"
+    assert calls[0]["run_id"] == "run_ui_investigation_1"
+    assert calls[0]["scenario_path"] == "local.yaml"
+    assert calls[0]["sources"] == ["auto"]
+    assert calls[0]["provider_source"] is None
