@@ -125,7 +125,8 @@ _INDEX_HTML = r"""<!doctype html>
     .form-grid label { margin-top: 12px; }
     .field-help { color: #8190a8; font-size: 10px; line-height: 1.45; margin-top: 5px; }
     .source-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 9px; }
-    .source-chip { font-size: 11px; color: #b8c7dc; border: 1px solid #34435d; border-radius: 8px; padding: 7px 9px; background: #101a2d; }
+    .source-chip { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; margin: 0; font-size: 11px; color: #b8c7dc; border: 1px solid #34435d; border-radius: 8px; padding: 8px 10px; background: #101a2d; }
+    .source-chip input { width: auto; min-height: 0; margin: 0; accent-color: var(--blue); }
     .source-chip input { width: auto; min-height: 0; margin: 0 5px 0 0; accent-color: var(--blue); }
     .run-investigation { max-width: 260px; }
     .investigation-result { border-top: 1px solid var(--line); margin-top: 22px; padding-top: 20px; }
@@ -267,15 +268,15 @@ _INDEX_HTML = r"""<!doctype html>
 
         <div class="form-grid">
           <div>
-            <label for="investigation-sources">Receiver evidence sources (select multiple)</label>
-            <select id="investigation-sources" multiple size="5">
-              <option value="auto" selected>Auto-select configured sources</option>
-              <option value="jsonl">JSONL / NDJSON file</option>
-              <option value="otel">OTLP JSON export</option>
-              <option value="loki">Loki (configured locally)</option>
-              <option value="datadog">Datadog Logs (configured locally)</option>
-            </select>
-            <div class="field-help">Choose several sources to compare them on one timeline. Auto-select must be used by itself.</div>
+            <label>Receiver evidence sources</label>
+            <div class="source-row" id="investigation-sources">
+              <label class="source-chip"><input type="checkbox" name="investigation-source" value="auto" checked> Auto-select configured sources</label>
+              <label class="source-chip"><input type="checkbox" name="investigation-source" value="jsonl"> JSONL / NDJSON</label>
+              <label class="source-chip"><input type="checkbox" name="investigation-source" value="otel"> OTLP JSON</label>
+              <label class="source-chip"><input type="checkbox" name="investigation-source" value="loki"> Loki</label>
+              <label class="source-chip"><input type="checkbox" name="investigation-source" value="datadog"> Datadog</label>
+            </div>
+            <div class="field-help">Choose one or more sources to compare them on one timeline. Auto-select must be used by itself.</div>
           </div>
           <div>
             <label for="investigation-request-id">Optional request ID</label>
@@ -288,6 +289,22 @@ _INDEX_HTML = r"""<!doctype html>
           <div>
             <label for="investigation-shopify-store">Shopify store (for Shopify source)</label>
             <input id="investigation-shopify-store" type="text" maxlength="256" placeholder="store.myshopify.com" autocomplete="off">
+          </div>
+          <div>
+            <label for="investigation-shopify-since">Shopify lookback start</label>
+            <input id="investigation-shopify-since" type="text" maxlength="32" value="24h" placeholder="24h, 6h, 30m" autocomplete="off">
+          </div>
+          <div>
+            <label for="investigation-shopify-until">Shopify lookback end (optional)</label>
+            <input id="investigation-shopify-until" type="text" maxlength="32" placeholder="12h, 1h" autocomplete="off">
+          </div>
+          <div>
+            <label for="investigation-shopify-status">Shopify delivery status</label>
+            <select id="investigation-shopify-status">
+              <option value="failure" selected>Failures</option>
+              <option value="success">Successes</option>
+              <option value="any">All statuses</option>
+            </select>
           </div>
         </div>
 
@@ -462,6 +479,25 @@ _INDEX_HTML = r"""<!doctype html>
     async function loadRuns() {
       const data = await api("/api/runs");
       renderHistory(data.runs);
+    }
+
+    function selectedInvestigationSources() {
+      return Array.from(document.querySelectorAll('input[name="investigation-source"]:checked'))
+        .map((input) => input.value);
+    }
+
+    function configureInvestigationSourceChecks() {
+      const checks = Array.from(document.querySelectorAll('input[name="investigation-source"]'));
+      const auto = checks.find((input) => input.value === "auto");
+      for (const check of checks) {
+        check.addEventListener("change", () => {
+          if (check.value === "auto" && check.checked) {
+            for (const other of checks) if (other !== auto) other.checked = false;
+          } else if (check.checked && auto) {
+            auto.checked = false;
+          }
+        });
+      }
     }
 
     function investigationStatus(message, kind) {
@@ -670,7 +706,7 @@ _INDEX_HTML = r"""<!doctype html>
         investigationStatus("Select an event ID, local run, and matching YAML scenario.", "error");
         return;
       }
-      const selectedSources = Array.from($("investigation-sources").selectedOptions).map((option) => option.value);
+      const selectedSources = selectedInvestigationSources();
       if (!selectedSources.length || (selectedSources.includes("auto") && selectedSources.length > 1)) {
         investigationStatus("Choose one or more receiver sources. Auto-select must be used by itself.", "error");
         return;
@@ -698,7 +734,10 @@ _INDEX_HTML = r"""<!doctype html>
         github_repo: $("investigation-github-repo").value.trim() || null,
         github_hook_id: $("investigation-github-hook").value.trim() || null,
         github_delivery_id: $("investigation-github-delivery").value.trim() || null,
-        shopify_store: $("investigation-shopify-store").value.trim() || null
+        shopify_store: $("investigation-shopify-store").value.trim() || null,
+        shopify_since: $("investigation-shopify-since").value.trim() || "24h",
+        shopify_until: $("investigation-shopify-until").value.trim() || null,
+        shopify_status: $("investigation-shopify-status").value
       };
       const submit = $("investigation-submit");
       submit.disabled = true;
@@ -753,6 +792,7 @@ _INDEX_HTML = r"""<!doctype html>
     $("refresh").addEventListener("click", refreshAll);
     scenarioSelect.addEventListener("change", () => { runButton.disabled = !scenarioSelect.value; });
     setDefaultInvestigationWindow();
+    configureInvestigationSourceChecks();
     refreshAll();
   </script>
 </body>
