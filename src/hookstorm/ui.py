@@ -1,0 +1,572 @@
+"""Local-only browser interface for HookStorm."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import os
+import re
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+from urllib.parse import unquote, urlsplit
+
+from hookstorm import __version__
+from hookstorm.config import load_scenario
+from hookstorm.history import HistoryError, get_run, list_runs, save_run
+from hookstorm.runner import run_scenario
+
+_MAX_REQUEST_BYTES = 16 * 1024
+_RUN_ID_PATTERN = re.compile(r"[A-Za-z0-9_-]{1,128}\Z")
+_SCENARIO_SUFFIXES = {".yaml", ".yml"}
+
+_INDEX_HTML = r"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>HookStorm · Local Console</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1020; --panel: #121a2d; --line: #27344b;
+      --muted: #91a0b8; --text: #edf3ff; --blue: #70a7ff;
+      --green: #42d6a4; --red: #ff7b83;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; color: var(--text);
+      background: radial-gradient(900px 500px at 85% -10%, rgba(65,117,204,.20), transparent 60%), var(--bg);
+    }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    .shell { max-width: 1440px; margin: 0 auto; padding: 34px 30px 60px; }
+    header { display: flex; justify-content: space-between; gap: 24px; align-items: flex-start; margin-bottom: 30px; }
+    .brand { display: flex; gap: 14px; align-items: center; }
+    .mark {
+      width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center;
+      color: #07101f; font-weight: 900; font-size: 19px;
+      background: linear-gradient(145deg, #9cc4ff, #4c87ec); box-shadow: 0 10px 35px rgba(67,130,233,.26);
+    }
+    h1 { margin: 0; font-size: 25px; letter-spacing: -.7px; }
+    .subhead { margin: 5px 0 0; color: var(--muted); font-size: 13px; }
+    .local-pill {
+      display: inline-flex; align-items: center; gap: 8px; border: 1px solid #285a52;
+      background: rgba(32,132,103,.12); color: #9cebd0; border-radius: 999px;
+      padding: 9px 13px; font-size: 12px; font-weight: 700; letter-spacing: .3px;
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 12px rgba(66,214,164,.75); }
+    .intro { margin: 0 0 24px; max-width: 760px; color: #b7c4d9; line-height: 1.6; font-size: 14px; }
+    .stats { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; margin-bottom: 18px; }
+    .stat, .panel {
+      background: linear-gradient(180deg, rgba(23,34,56,.96), rgba(17,26,45,.96));
+      border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 16px 55px rgba(0,0,0,.13);
+    }
+    .stat { padding: 18px 20px; }
+    .stat-label { color: var(--muted); font-size: 12px; }
+    .stat-value { font-size: 28px; font-weight: 760; letter-spacing: -.8px; margin-top: 7px; }
+    .stat-note { font-size: 11px; color: #70819d; margin-top: 3px; }
+    .workspace { display: grid; grid-template-columns: minmax(310px,.82fr) minmax(0,1.5fr); gap: 16px; align-items: start; }
+    .panel { padding: 22px; min-width: 0; }
+    .panel-head { display: flex; justify-content: space-between; gap: 15px; align-items: center; margin-bottom: 18px; }
+    h2 { font-size: 16px; margin: 0; letter-spacing: -.2px; }
+    .eyebrow { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; font-weight: 700; }
+    label { color: #bdc9dc; display: block; font-size: 12px; margin: 17px 0 8px; }
+    input, select {
+      width: 100%; color: var(--text); background: #0d1628;
+      border: 1px solid #34435d; border-radius: 10px; padding: 12px 13px; outline: none; min-height: 43px;
+    }
+    input:focus, select:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(112,167,255,.12); }
+    .help { color: #8190a8; font-size: 11px; line-height: 1.5; margin-top: 8px; }
+    .primary {
+      width: 100%; border: 0; border-radius: 10px; padding: 13px 15px; margin-top: 20px;
+      color: #07101f; font-weight: 800; background: linear-gradient(135deg,#9cc4ff,#67a0f4);
+      box-shadow: 0 8px 22px rgba(76,135,236,.18);
+    }
+    .primary:disabled { cursor: not-allowed; opacity: .46; box-shadow: none; }
+    .secondary { border: 1px solid #34435d; border-radius: 9px; color: #c9d6e9; background: #111b2d; padding: 8px 11px; font-size: 12px; }
+    .status { display: none; margin-top: 14px; padding: 10px 12px; border-radius: 9px; font-size: 12px; line-height: 1.5; }
+    .status.visible { display: block; }
+    .status.info { color: #b7d2ff; background: rgba(68,125,208,.12); border: 1px solid rgba(112,167,255,.22); }
+    .status.success { color: #9cebd0; background: rgba(32,132,103,.12); border: 1px solid rgba(66,214,164,.2); }
+    .status.error { color: #ffc0c3; background: rgba(172,59,68,.12); border: 1px solid rgba(255,123,131,.2); }
+    .right-stack { display: grid; gap: 16px; }
+    .history-list { display: grid; gap: 8px; }
+    .history-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 15px; text-align: left;
+      width: 100%; border: 1px solid #283650; border-radius: 11px; padding: 12px 13px;
+      background: rgba(10,18,33,.52); color: var(--text);
+    }
+    .history-item:hover, .history-item:focus-visible { border-color: #638cc8; background: rgba(34,55,87,.45); outline: none; }
+    .history-name { font-size: 12px; font-weight: 700; overflow-wrap: anywhere; }
+    .history-meta { color: var(--muted); font-size: 11px; margin-top: 5px; }
+    .result-tag { border-radius: 7px; padding: 5px 8px; font-size: 10px; font-weight: 800; letter-spacing: .5px; flex: 0 0 auto; }
+    .pass { color: #9cebd0; background: rgba(66,214,164,.12); }
+    .fail { color: #ffc0c3; background: rgba(255,123,131,.12); }
+    .empty { color: #8190a8; font-size: 12px; line-height: 1.6; padding: 16px 4px; }
+    .detail { border-top: 1px solid var(--line); margin-top: 17px; padding-top: 17px; }
+    .detail-title { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-bottom: 7px; }
+    .detail-title strong { font-size: 13px; overflow-wrap: anywhere; }
+    .detail-meta { color: var(--muted); font-size: 11px; line-height: 1.6; }
+    .delivery { background: rgba(9,16,30,.52); border: 1px solid #27344b; border-radius: 11px; padding: 12px; margin-top: 9px; }
+    .delivery-top { display: flex; justify-content: space-between; gap: 10px; align-items: start; }
+    .delivery-name { font-size: 12px; font-weight: 700; overflow-wrap: anywhere; }
+    .delivery-id { color: #7f91ae; font-size: 10px; margin-top: 4px; overflow-wrap: anywhere; }
+    .attempts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .attempt { border-radius: 7px; padding: 5px 7px; font-size: 10px; background: #202d43; color: #c8d6ed; }
+    .attempt.bad { background: rgba(172,59,68,.15); color: #ffafb5; }
+    .verify { margin-top: 12px; color: #b8c5d9; font-size: 11px; line-height: 1.6; }
+    footer { margin-top: 22px; color: #6f809b; font-size: 11px; line-height: 1.6; }
+    @media (max-width: 850px) { .workspace { grid-template-columns: 1fr; } header { align-items: flex-start; flex-direction: column; } }
+    @media (max-width: 560px) {
+      .shell { padding: 22px 15px 40px; }
+      .stats { grid-template-columns: 1fr; gap: 9px; }
+      .stat { padding: 14px 16px; } .stat-value { font-size: 23px; } .panel { padding: 17px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div class="brand">
+        <div class="mark">H</div>
+        <div>
+          <h1>HookStorm <span style="color:#7e9bc6;font-weight:500">/ Local Console</span></h1>
+          <p class="subhead">Webhook reliability testing · version <span id="version">—</span></p>
+        </div>
+      </div>
+      <div class="local-pill"><span class="dot"></span> LOOPBACK ONLY · THIS MACHINE</div>
+    </header>
+
+    <p class="intro">Run your existing YAML scenarios against a local receiver and inspect sanitized run history. The browser console does not contain a second test engine: each run is executed by HookStorm's existing core.</p>
+
+    <section class="stats" aria-label="Recent activity">
+      <div class="stat"><div class="stat-label">Runs in recent history</div><div class="stat-value" id="stat-runs">—</div><div class="stat-note">Latest 30 entries</div></div>
+      <div class="stat"><div class="stat-label">Successful runs</div><div class="stat-value" id="stat-pass">—</div><div class="stat-note">Within this view</div></div>
+      <div class="stat"><div class="stat-label">HTTP attempts</div><div class="stat-value" id="stat-attempts">—</div><div class="stat-note">Across recent runs</div></div>
+    </section>
+
+    <section class="workspace">
+      <div class="panel">
+        <div class="panel-head"><div><div class="eyebrow">01 / Run a test</div><h2 style="margin-top:5px">Scenario runner</h2></div></div>
+        <label for="scenario">YAML scenario</label>
+        <select id="scenario"><option value="">Loading scenarios…</option></select>
+        <div class="help" id="scenario-help">Choose a scenario from the configured directory.</div>
+
+        <label for="target">Local receiver URL</label>
+        <input id="target" type="url" spellcheck="false" value="http://127.0.0.1:8000/webhook" autocomplete="off">
+        <div class="help">Only loopback targets are accepted in this UI. Remote hosts are rejected by HookStorm's existing target-safety checks.</div>
+
+        <button class="primary" id="run" type="button" disabled>Run scenario</button>
+        <div class="status" id="status" role="status" aria-live="polite"></div>
+        <div class="help" style="margin-top:18px">Signing and verification secrets are read from the HookStorm process environment. They are never requested by this page or sent back to the browser.</div>
+      </div>
+
+      <div class="right-stack">
+        <div class="panel">
+          <div class="panel-head">
+            <div><div class="eyebrow">02 / Local database</div><h2 style="margin-top:5px">Recent runs</h2></div>
+            <button class="secondary" id="refresh" type="button">Refresh</button>
+          </div>
+          <div id="history" class="history-list"><div class="empty">Loading run history…</div></div>
+          <div id="detail" class="detail" hidden></div>
+        </div>
+      </div>
+    </section>
+
+    <footer>Local-only preview. The server binds to 127.0.0.1, rejects unexpected Host/Origin headers, and exposes no CORS API. Runs are serialized. Use a development receiver or an isolated staging receiver you are authorized to test.</footer>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const scenarioSelect = $("scenario");
+    const runButton = $("run");
+    const targetInput = $("target");
+    const historyBox = $("history");
+    const detailBox = $("detail");
+
+    function node(tag, className, value) {
+      const element = document.createElement(tag);
+      if (className) element.className = className;
+      if (value !== undefined) element.textContent = String(value);
+      return element;
+    }
+
+    async function api(path, options) {
+      const response = await fetch(path, Object.assign({cache: "no-store"}, options || {}));
+      let data = {};
+      try { data = await response.json(); } catch (_error) {}
+      if (!response.ok) throw new Error(data.error || ("Request failed (" + response.status + ")"));
+      return data;
+    }
+
+    function showStatus(message, kind) {
+      const box = $("status");
+      box.textContent = message;
+      box.className = "status visible " + kind;
+    }
+
+    function renderScenarios(items) {
+      scenarioSelect.replaceChildren();
+      const placeholder = node("option", "", items.length ? "Select a scenario…" : "No YAML scenarios found");
+      placeholder.value = "";
+      scenarioSelect.appendChild(placeholder);
+      for (const item of items) {
+        const option = node("option", "", item.valid ? (item.name + " · " + item.events + " event(s)") : (item.file + " · invalid YAML"));
+        option.value = item.file;
+        option.disabled = !item.valid;
+        scenarioSelect.appendChild(option);
+      }
+      $("scenario-help").textContent = items.length
+        ? "Found " + items.filter((item) => item.valid).length + " valid scenario(s) in the configured directory."
+        : "Run hookstorm init or start the UI with --scenarios-dir examples.";
+      runButton.disabled = !items.some((item) => item.valid);
+    }
+
+    function renderHistory(items) {
+      $("stat-runs").textContent = String(items.length);
+      $("stat-pass").textContent = String(items.filter((item) => item.success).length);
+      $("stat-attempts").textContent = String(items.reduce((sum, item) => sum + Number(item.attempts || 0), 0));
+      historyBox.replaceChildren();
+      if (!items.length) {
+        historyBox.appendChild(node("div", "empty", "No runs in local history yet. Select a scenario and run it against your local receiver."));
+        return;
+      }
+      for (const item of items) {
+        const button = node("button", "history-item");
+        button.type = "button";
+        const info = node("div");
+        info.appendChild(node("div", "history-name", item.scenario || "Unnamed scenario"));
+        info.appendChild(node("div", "history-meta", (item.started_at || "") + " · " + item.passed + "/" + item.total_deliveries + " passed · " + Number(item.duration_ms || 0).toFixed(0) + " ms"));
+        const badge = node("span", "result-tag " + (item.success ? "pass" : "fail"), item.success ? "PASS" : "FAIL");
+        button.append(info, badge);
+        button.addEventListener("click", () => showRun(item.run_id));
+        historyBox.appendChild(button);
+      }
+    }
+
+    function renderRun(run) {
+      detailBox.hidden = false;
+      detailBox.replaceChildren();
+      const summary = run.summary || {};
+      const heading = node("div", "detail-title");
+      heading.appendChild(node("strong", "", (run.scenario || "Run") + " · " + (summary.success ? "PASS" : "FAIL")));
+      heading.appendChild(node("span", "result-tag " + (summary.success ? "pass" : "fail"), summary.success ? "PASS" : "FAIL"));
+      detailBox.appendChild(heading);
+      detailBox.appendChild(node("div", "detail-meta", "Run ID: " + run.run_id + " · " + run.started_at));
+      detailBox.appendChild(node("div", "detail-meta", "Deliveries: " + summary.passed + "/" + summary.total_deliveries + " · HTTP attempts: " + summary.attempts + " · Duration: " + Number(run.duration_ms || 0).toFixed(0) + " ms"));
+      for (const delivery of (run.deliveries || [])) {
+        const card = node("div", "delivery");
+        const top = node("div", "delivery-top");
+        const title = node("div");
+        title.appendChild(node("div", "delivery-name", delivery.event_type || "delivery"));
+        title.appendChild(node("div", "delivery-id", "Event ID: " + (delivery.event_id || "—") + " · duplicate " + (delivery.duplicate_index || 0)));
+        top.append(title, node("span", "result-tag " + (delivery.passed ? "pass" : "fail"), delivery.passed ? "PASS" : "FAIL"));
+        card.appendChild(top);
+        const attempts = node("div", "attempts");
+        for (const attempt of (delivery.attempts || [])) {
+          const label = "Attempt " + attempt.attempt + " · HTTP " + (attempt.status_code == null ? "ERR" : attempt.status_code) + " · " + Number(attempt.latency_ms || 0).toFixed(1) + " ms";
+          attempts.appendChild(node("span", "attempt " + (attempt.passed ? "" : "bad"), label));
+        }
+        card.appendChild(attempts);
+        const latest = (delivery.attempts || []).slice(-1)[0];
+        if (latest && latest.error) card.appendChild(node("div", "help", latest.error));
+        detailBox.appendChild(card);
+      }
+      if (run.verification) {
+        const verify = run.verification;
+        detailBox.appendChild(node("div", "verify", "Business-state verification: " + (verify.passed ? "PASS" : "FAIL") + " · HTTP " + (verify.status_code == null ? "ERR" : verify.status_code)));
+      }
+    }
+
+    async function showRun(runId) {
+      try {
+        const data = await api("/api/runs/" + encodeURIComponent(runId));
+        renderRun(data.run);
+      } catch (error) {
+        showStatus(error.message, "error");
+      }
+    }
+
+    async function loadRuns() {
+      const data = await api("/api/runs");
+      renderHistory(data.runs);
+    }
+
+    async function refreshAll() {
+      try {
+        const results = await Promise.all([api("/api/health"), api("/api/scenarios"), api("/api/runs")]);
+        $("version").textContent = results[0].version;
+        renderScenarios(results[1].scenarios);
+        renderHistory(results[2].runs);
+      } catch (error) {
+        showStatus(error.message, "error");
+      }
+    }
+
+    runButton.addEventListener("click", async () => {
+      if (!scenarioSelect.value || !targetInput.value.trim()) return;
+      runButton.disabled = true;
+      showStatus("Running the selected scenario through HookStorm core…", "info");
+      try {
+        const data = await api("/api/runs", {
+          method: "POST",
+          headers: {"Content-Type": "application/json", "X-HookStorm-Request": "1"},
+          body: JSON.stringify({scenario: scenarioSelect.value, target: targetInput.value.trim()})
+        });
+        await loadRuns();
+        renderRun(data.run);
+        showStatus(data.run.summary.success ? "Run completed successfully." : "Run completed with failed assertions. Inspect the result below.", data.run.summary.success ? "success" : "error");
+      } catch (error) {
+        showStatus(error.message, "error");
+      } finally {
+        runButton.disabled = !scenarioSelect.value;
+      }
+    });
+
+    $("refresh").addEventListener("click", refreshAll);
+    scenarioSelect.addEventListener("change", () => { runButton.disabled = !scenarioSelect.value; });
+    refreshAll();
+  </script>
+</body>
+</html>
+"""
+
+
+def create_server(
+    *,
+    scenarios_dir: str | Path = "scenarios",
+    history_db: str | Path | None = None,
+    port: int = 8765,
+) -> ThreadingHTTPServer:
+    """Create the loopback-only HTTP server; port=0 is useful for tests."""
+    if isinstance(port, bool) or not isinstance(port, int) or not 0 <= port <= 65535:
+        raise ValueError("UI port must be between 0 and 65535")
+
+    scenario_root = Path(scenarios_dir).expanduser().resolve()
+    if not scenario_root.is_dir():
+        raise ValueError(
+            f"Scenario directory does not exist: {scenario_root}. "
+            "Run 'hookstorm init' or pass --scenarios-dir."
+        )
+
+    class Handler(BaseHTTPRequestHandler):
+        server_version = "HookStormLocalUI"
+        sys_version = ""
+
+        def log_message(self, _format: str, *_args: object) -> None:
+            return
+
+        def _send(self, status: int, body: bytes, content_type: str) -> None:
+            self.send_response(status)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+            self.send_header(
+                "Content-Security-Policy",
+                "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
+                "connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+            )
+            self.end_headers()
+            if body:
+                self.wfile.write(body)
+
+        def _json(self, status: int, document: dict[str, Any]) -> None:
+            body = json.dumps(document, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            self._send(status, body, "application/json; charset=utf-8")
+
+        def _host_allowed(self) -> bool:
+            expected = f"127.0.0.1:{self.server.server_port}"
+            return self.headers.get("Host", "").lower() == expected
+
+        def _origin_allowed(self) -> bool:
+            expected = f"http://127.0.0.1:{self.server.server_port}"
+            return self.headers.get("Origin") == expected
+
+        def _scenario_path(self, selected: object) -> Path:
+            if (
+                not isinstance(selected, str)
+                or not selected
+                or len(selected) > 255
+                or Path(selected).name != selected
+                or Path(selected).suffix.lower() not in _SCENARIO_SUFFIXES
+            ):
+                raise ValueError("Choose a YAML scenario from the configured directory.")
+            candidate = scenario_root / selected
+            if candidate.is_symlink():
+                raise ValueError("Symbolic-link scenarios are not available in the local UI.")
+            try:
+                resolved = candidate.resolve(strict=True)
+            except OSError as exc:
+                raise ValueError("The selected scenario file is not available.") from exc
+            if resolved.parent != scenario_root or not resolved.is_file():
+                raise ValueError("The selected scenario is outside the configured directory.")
+            return resolved
+
+        def do_GET(self) -> None:  # noqa: N802 - stdlib handler API
+            if not self._host_allowed():
+                self._json(403, {"error": "Unexpected Host header."})
+                return
+            path = urlsplit(self.path).path
+            if path == "/":
+                self._send(200, _INDEX_HTML.encode("utf-8"), "text/html; charset=utf-8")
+                return
+            if path == "/api/health":
+                self._json(200, {"ok": True, "version": __version__, "loopback_only": True})
+                return
+            if path == "/api/scenarios":
+                items = []
+                for scenario_file in sorted(scenario_root.iterdir()):
+                    if (
+                        not scenario_file.is_file()
+                        or scenario_file.is_symlink()
+                        or scenario_file.suffix.lower() not in _SCENARIO_SUFFIXES
+                    ):
+                        continue
+                    try:
+                        scenario = load_scenario(scenario_file)
+                        items.append(
+                            {
+                                "file": scenario_file.name,
+                                "name": scenario["name"],
+                                "events": len(scenario["events"]),
+                                "valid": True,
+                            }
+                        )
+                    except Exception:
+                        items.append(
+                            {
+                                "file": scenario_file.name,
+                                "name": scenario_file.name,
+                                "events": 0,
+                                "valid": False,
+                            }
+                        )
+                self._json(200, {"scenarios": items})
+                return
+            if path == "/api/runs":
+                try:
+                    self._json(200, {"runs": list_runs(self.server.history_db, limit=30)})
+                except HistoryError as exc:
+                    self._json(500, {"error": str(exc)[:400]})
+                return
+            prefix = "/api/runs/"
+            if path.startswith(prefix):
+                run_id = unquote(path[len(prefix):])
+                if not _RUN_ID_PATTERN.fullmatch(run_id):
+                    self._json(400, {"error": "Invalid run identifier."})
+                    return
+                try:
+                    self._json(200, {"run": get_run(run_id, self.server.history_db)})
+                except HistoryError:
+                    self._json(404, {"error": "Run not found in local history."})
+                return
+            self._json(404, {"error": "Not found."})
+
+        def do_POST(self) -> None:  # noqa: N802 - stdlib handler API
+            if not self._host_allowed():
+                self._json(403, {"error": "Unexpected Host header."})
+                return
+            if not self._origin_allowed() or self.headers.get("X-HookStorm-Request") != "1":
+                self._json(403, {"error": "Request origin was not accepted."})
+                return
+            if urlsplit(self.path).path != "/api/runs":
+                self._json(404, {"error": "Not found."})
+                return
+            media_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
+            if media_type != "application/json":
+                self._json(415, {"error": "Send an application/json request."})
+                return
+            try:
+                length = int(self.headers.get("Content-Length", ""))
+            except ValueError:
+                self._json(400, {"error": "A valid Content-Length header is required."})
+                return
+            if length <= 0 or length > _MAX_REQUEST_BYTES:
+                self._json(413, {"error": "Request body must be between 1 byte and 16 KiB."})
+                return
+            try:
+                payload = json.loads(self.rfile.read(length).decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                self._json(400, {"error": "Request body must be valid UTF-8 JSON."})
+                return
+            if not isinstance(payload, dict):
+                self._json(400, {"error": "Request body must be a JSON object."})
+                return
+
+            try:
+                scenario_path = self._scenario_path(payload.get("scenario"))
+                target = payload.get("target")
+                if not isinstance(target, str) or not target.strip() or len(target) > 2048:
+                    raise ValueError("Enter a receiver URL no longer than 2048 characters.")
+                scenario = load_scenario(scenario_path)
+            except (OSError, ValueError) as exc:
+                self._json(400, {"error": str(exc)[:400]})
+                return
+
+            if not self.server.run_lock.acquire(blocking=False):
+                self._json(409, {"error": "Another HookStorm UI run is already in progress."})
+                return
+            try:
+                result = asyncio.run(
+                    run_scenario(
+                        scenario,
+                        target.strip(),
+                        allow_remote=False,
+                        allow_insecure_http=False,
+                        secret=os.getenv("HOOKSTORM_SECRET"),
+                    )
+                )
+                run_id = save_run(result, self.server.history_db)
+                stored = get_run(run_id, self.server.history_db)
+                self._json(201, {"run": stored})
+            except (HistoryError, ValueError, OSError) as exc:
+                self._json(400, {"error": str(exc)[:400]})
+            except Exception:
+                logging.getLogger(__name__).exception("Unexpected local UI run failure")
+                self._json(500, {"error": "HookStorm could not complete the run. Check the terminal output."})
+            finally:
+                self.server.run_lock.release()
+
+    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    server.daemon_threads = True
+    server.scenario_root = scenario_root
+    server.history_db = history_db
+    server.run_lock = threading.Lock()
+    return server
+
+
+def run_ui(
+    *,
+    scenarios_dir: str | Path = "scenarios",
+    history_db: str | Path | None = None,
+    port: int = 8765,
+    open_browser: bool = False,
+) -> int:
+    """Serve the browser console on IPv4 loopback only."""
+    if not 1 <= port <= 65535:
+        raise ValueError("UI port must be between 1 and 65535")
+    server = create_server(scenarios_dir=scenarios_dir, history_db=history_db, port=port)
+    url = f"http://127.0.0.1:{server.server_port}/"
+    print(f"HookStorm Local Console: {url}")
+    print(f"Scenario directory: {server.scenario_root}")
+    print("Remote targets are disabled in the UI. Press Ctrl+C to stop.")
+    if open_browser:
+        import webbrowser
+
+        webbrowser.open(url)
+    try:
+        server.serve_forever(poll_interval=0.25)
+    except KeyboardInterrupt:
+        print("\nStopping HookStorm Local Console.")
+    finally:
+        server.server_close()
+    return 0
