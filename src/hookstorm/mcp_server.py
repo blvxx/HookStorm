@@ -57,6 +57,17 @@ from hookstorm.safety import validate_target
 _MAX_SCENARIO_FILE_BYTES = 2 * 1024 * 1024
 _MAX_SCENARIO_LIST_ITEMS = 100
 
+_LOCAL_INVESTIGATION_HANDLERS: dict[int, Any] = {}
+
+
+def get_local_investigation_handler(server: Any) -> Any:
+    """Return the read-only investigation callback registered on a local MCP server."""
+    handler = _LOCAL_INVESTIGATION_HANDLERS.get(id(server))
+    if handler is None:
+        raise RuntimeError("The local MCP server did not register its investigation handler")
+    return handler
+
+
 
 def _enabled(value: str | None) -> bool:
     return (value or "").strip().lower() in {"1", "true", "yes", "on"}
@@ -3175,6 +3186,11 @@ def create_server(
             "proof_boundaries": proof_boundaries,
             "read_only": True,
         }
+
+
+    # Expose the exact same registered, read-only MCP tool to the optional local
+    # browser console. This avoids a second provider/evidence correlation engine.
+    _LOCAL_INVESTIGATION_HANDLERS[id(server)] = hookstorm_investigate_delivery
 
 
     @server.tool()
