@@ -480,6 +480,22 @@ def test_demo_runs_locally_and_writes_a_report(tmp_path, capsys) -> None:
     assert report.is_file()
 
 
+def test_demo_json_report_contains_retry_and_duplicate_assertions(tmp_path, capsys) -> None:
+    import json
+
+    report = tmp_path / "demo.json"
+
+    assert main(["demo", "--format", "json", "--output", str(report)]) == 0
+    capsys.readouterr()
+
+    payload = json.loads(report.read_text(encoding="utf-8"))
+    summary = payload["summary"]
+    assert summary["success"] is True
+    assert summary["passed"] == 2
+    assert summary["total_deliveries"] == 2
+    assert summary["attempts"] == 4
+
+
 def test_init_template_flag_selects_provider_and_event(tmp_path, monkeypatch, capsys) -> None:
     from hookstorm.config import load_scenario
 
