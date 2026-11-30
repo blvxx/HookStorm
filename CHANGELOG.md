@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Extend clean-install wheel/source-distribution smoke tests to run the bundled local retry/duplicate demo and verify its JSON result, not only CLI initialization and scenario validation.
+- Add English and Russian commit-then-drop technical walkthroughs, plus a platform-aware organic promotion kit aligned with current Hacker News and DEV Community rules.
 ## 0.1.0a1 — First public alpha preview (2026-11-29)
 
 ### Generated workflow pin
