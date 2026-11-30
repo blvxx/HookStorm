@@ -266,6 +266,30 @@ def test_local_ui_exposes_sanitized_read_only_mcp_investigation(ui_server, tmp_p
                 "records": [{"payload": "do-not-return-provider-payload", "headers": {"secret": "no"}}],
                 "limitations": ["Provider response is not receiver root-cause proof."],
             },
+            "local_history": {
+                "matching_runs": 1,
+                "runs": [
+                    {
+                        "run_id": "run_ui_investigation_1",
+                        "kind": "source_run",
+                        "scenario": "UI local scenario",
+                        "started_at": "2026-11-30T12:00:00+00:00",
+                        "local_correlation": {
+                            "status": "confirmed",
+                            "scenario_matches_recorded_fingerprint": True,
+                            "scenario_event_found": True,
+                            "local_delivery_found": True,
+                            "local_event": {
+                                "event_type": "ping",
+                                "passed": True,
+                                "attempt_count": 1,
+                                "payload": "do-not-return-local-payload",
+                            },
+                            "secret": "do-not-return-local-secret",
+                        },
+                    }
+                ],
+            },
             "source_selection": {"mode": "auto", "selected": []},
             "provider_selection": {"mode": "explicit", "selected": "github"},
             "evidence_consistency": {"status": "insufficient_evidence"},
@@ -322,6 +346,14 @@ def test_local_ui_exposes_sanitized_read_only_mcp_investigation(ui_server, tmp_p
     assert "do-not-return-provider-payload" not in json.dumps(investigation)
     assert "do-not-return-body" not in json.dumps(investigation)
     assert "do-not-return-header" not in json.dumps(investigation)
+    assert "do-not-return-local-payload" not in json.dumps(investigation)
+    assert "do-not-return-local-secret" not in json.dumps(investigation)
+    assert investigation["local_history"]["runs"][0]["local_correlation"]["status"] == "confirmed"
+    assert investigation["local_history"]["runs"][0]["local_correlation"]["local_event"] == {
+        "event_type": "ping",
+        "passed": True,
+        "attempt_count": 1,
+    }
     assert len(calls) == 1
     assert calls[0]["event_id"] == "evt_ui_local_001"
     assert calls[0]["run_id"] == "run_ui_investigation_1"
