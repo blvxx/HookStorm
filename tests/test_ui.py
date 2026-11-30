@@ -316,5 +316,5 @@ def test_local_ui_exposes_sanitized_read_only_mcp_investigation(ui_server, tmp_p
     assert calls[0]["event_id"] == "evt_ui_local_001"
     assert calls[0]["run_id"] == "run_ui_investigation_1"
     assert calls[0]["scenario_path"] == "local.yaml"
-    assert calls[0]["sources"] == ["auto"]
+    assert calls[0]["sources"] == ["jsonl", "otel"]
     assert calls[0]["provider_source"] is None
