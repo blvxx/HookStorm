@@ -59,7 +59,8 @@ From a run's delivery card, choose **Investigate this event**. The panel pre-fil
 
 The receiver source selector supports:
 
-- **Auto-select configured sources** — reads a JSONL/NDJSON or OTLP file only when its path is supplied, and queries Loki/Datadog only when the corresponding environment configuration is complete.
+- **Auto-select configured sources** — reads JSONL/NDJSON or OTLP files only when their paths are supplied, and queries Loki/Datadog only when the corresponding environment configuration is complete. Auto-select must be used by itself.
+- **Multiple explicit sources** — select JSONL, OTLP, Loki, and/or Datadog together to compare their evidence on one timeline.
 - **JSONL / NDJSON** and **OTLP JSON export** — enter a path relative to `--evidence-dir`.
 - **Loki** and **Datadog** — configure their URLs, selectors, site, and read credentials in the HookStorm process environment. See the [MCP server configuration](mcp-server.md).
 
