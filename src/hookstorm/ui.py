@@ -224,7 +224,7 @@ _INDEX_HTML = r"""<!doctype html>
       $("scenario-help").textContent = items.length
         ? "Found " + items.filter((item) => item.valid).length + " valid scenario(s) in the configured directory."
         : "Run hookstorm init or start the UI with --scenarios-dir examples.";
-      runButton.disabled = !items.some((item) => item.valid);
+      runButton.disabled = true;
     }
 
     function renderHistory(items) {
