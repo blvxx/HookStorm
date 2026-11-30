@@ -65,6 +65,7 @@ The receiver source selector supports:
 - **Loki** and **Datadog** — configure their URLs, selectors, site, and read credentials in the HookStorm process environment. See the [MCP server configuration](mcp-server.md).
 
 Provider lookup is separately selectable. Automatic selection queries a provider only when exactly one configured provider has sufficient identifiers. GitHub needs owner/repository/hook/delivery IDs and `HOOKSTORM_GITHUB_TOKEN`; Stripe needs a Stripe Event ID and `HOOKSTORM_STRIPE_API_KEY`; Shopify needs a store and an authenticated Shopify CLI 5.1+ session. More detail is in the [provider integration guide](mcp-server.md).
+For Shopify, choose a relative `since` window (up to 24 hours), optionally an `until` offset for an earlier window within 24 hours, and whether to retrieve failures, successes, or all statuses.
 
 The result shows one timeline plus separate receiver, provider, and local-history summaries; evidence consistency, findings, proof boundaries, and advisory replay status are also shown. Only complete, consistent structured receiver evidence can confirm a receiver-side root cause. GitHub/Shopify provider records are delivery observations; Stripe Events are Event-created markers, not endpoint delivery attempts.
 
