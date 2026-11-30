@@ -551,11 +551,18 @@ _INDEX_HTML = r"""<!doctype html>
             (provider.delivery_attempt_history_available === false ? " · no endpoint delivery-attempt history" : "")
           : "No provider record was queried. Provider selection: " + (((data.provider_selection || {}).status) || "disabled")
       );
+      const localHistory = data.local_history || {};
+      const localLinks = Array.isArray(localHistory.runs) ? localHistory.runs : [];
+      const correlationLabels = localLinks.map((item) => {
+        const link = item.local_correlation || {};
+        return (item.kind || "run") + ": " + (link.status || "not verified");
+      });
       appendTextCard(
         summaryGrid,
-        "Local history correlation",
-        "Matching runs: " + (evidence.local_history && evidence.local_history.matching_runs != null ? evidence.local_history.matching_runs : 0) +
-          " · Scenario link: " + (rootCause.status === "confirmed" ? "see confirmed facts" : "not established as root-cause evidence")
+        "Local run / scenario correlation",
+        "Matching runs: " + (localHistory.matching_runs == null ? 0 : localHistory.matching_runs) +
+          (correlationLabels.length ? " · " + correlationLabels.join("; ") : " · no exact local scenario link available") +
+          " · This confirms identity linkage only, not receiver root cause."
       );
       appendTextCard(
         summaryGrid,
@@ -840,6 +847,51 @@ def _investigation_view(result: dict[str, Any]) -> dict[str, Any]:
             "matching_record_count": receiver.get("matching_record_count", 0),
         }
 
+    history = result.get("local_history")
+    history_view = None
+    if isinstance(history, dict):
+        safe_runs = []
+        for item in history.get("runs", []):
+            if not isinstance(item, dict):
+                continue
+            correlation = item.get("local_correlation")
+            safe_correlation = None
+            if isinstance(correlation, dict):
+                local_event = correlation.get("local_event")
+                safe_correlation = {
+                    "status": correlation.get("status"),
+                    "scenario_matches_recorded_fingerprint": correlation.get(
+                        "scenario_matches_recorded_fingerprint"
+                    ),
+                    "scenario_event_found": correlation.get("scenario_event_found"),
+                    "local_delivery_found": correlation.get("local_delivery_found"),
+                    "local_event": (
+                        {
+                            "event_type": local_event.get("event_type"),
+                            "passed": local_event.get("passed"),
+                            "attempt_count": local_event.get("attempt_count"),
+                        }
+                        if isinstance(local_event, dict)
+                        else None
+                    ),
+                }
+            safe_runs.append(
+                {
+                    "run_id": item.get("run_id"),
+                    "kind": item.get("kind"),
+                    "scenario": item.get("scenario"),
+                    "started_at": item.get("started_at"),
+                    "local_correlation": safe_correlation,
+                }
+            )
+        history_view = {
+            "lookback_runs": history.get("lookback_runs"),
+            "searched_runs": history.get("searched_runs"),
+            "matching_runs": history.get("matching_runs"),
+            "lookback_may_be_incomplete": history.get("lookback_may_be_incomplete"),
+            "runs": safe_runs[:100],
+        }
+
     timeline_keys = (
         "timestamp",
         "timestamp_basis",
@@ -884,6 +936,7 @@ def _investigation_view(result: dict[str, Any]) -> dict[str, Any]:
         "investigation_report": result.get("investigation_report"),
         "receiver_evidence": receiver_view,
         "provider_evidence": provider_view,
+        "local_history": history_view,
         "source_selection": result.get("source_selection"),
         "provider_selection": result.get("provider_selection"),
         "evidence_consistency": result.get("evidence_consistency"),
