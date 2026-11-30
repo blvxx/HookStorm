@@ -41,6 +41,34 @@ Stop the server with Ctrl+C.
 
 Use the CLI when you need to create HTML, JSON, or JUnit reports, compare baselines, or use advanced options that are not exposed in this first UI version.
 
+## Unified delivery investigation
+
+The investigation panel reuses HookStorm's existing MCP `hookstorm_investigate_delivery` tool. The ordinary scenario runner and run-history panel work without MCP; the unified investigation panel requires the optional MCP extra:
+
+~~~bash
+python -m pip install 'hookstorm[mcp]'
+~~~
+
+Start the UI with the directory that contains your YAML scenarios and the trusted evidence-file root:
+
+~~~bash
+hookstorm ui --scenarios-dir examples --evidence-dir .
+~~~
+
+From a run's delivery card, choose **Investigate this event**. The panel pre-fills the event ID and local run. Select the YAML file that was used for that run; MCP verifies the saved scenario fingerprint before marking the local event link as confirmed. Choose an evidence time window of no more than 24 hours.
+
+The receiver source selector supports:
+
+- **Auto-select configured sources** — reads a JSONL/NDJSON or OTLP file only when its path is supplied, and queries Loki/Datadog only when the corresponding environment configuration is complete.
+- **JSONL / NDJSON** and **OTLP JSON export** — enter a path relative to `--evidence-dir`.
+- **Loki** and **Datadog** — configure their URLs, selectors, site, and read credentials in the HookStorm process environment. See the [MCP server configuration](mcp-server.md).
+
+Provider lookup is separately selectable. Automatic selection queries a provider only when exactly one configured provider has sufficient identifiers. GitHub needs owner/repository/hook/delivery IDs and `HOOKSTORM_GITHUB_TOKEN`; Stripe needs a Stripe Event ID and `HOOKSTORM_STRIPE_API_KEY`; Shopify needs a store and an authenticated Shopify CLI 5.1+ session. More detail is in the [provider integration guide](mcp-server.md).
+
+The result shows one timeline plus separate receiver, provider, and local-history summaries; evidence consistency, findings, proof boundaries, and advisory replay status are also shown. Only complete, consistent structured receiver evidence can confirm a receiver-side root cause. GitHub/Shopify provider records are delivery observations; Stripe Events are Event-created markers, not endpoint delivery attempts.
+
+The browser endpoint returns bounded summaries and timeline fields, not raw request payloads, response bodies, headers, or credentials. The panel is read-only: it does not replay events or ask providers to redeliver. Guarded replay, when needed, remains a separate MCP operation with its own checks and explicit confirmation.
+
 ## Security boundary
 
 The console is deliberately local-only:
