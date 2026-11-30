@@ -291,7 +291,10 @@ def test_local_ui_exposes_sanitized_read_only_mcp_investigation(ui_server, tmp_p
                 "start": "2026-11-30T00:00:00Z",
                 "end": "2026-11-30T23:59:59Z",
                 "sources": ["jsonl", "otel"],
-                "provider_source": "off",
+                "provider_source": "shopify",
+                "shopify_since": "6h",
+                "shopify_until": "2h",
+                "shopify_status": "any",
             }
         ).encode("utf-8"),
         headers={
@@ -317,4 +320,8 @@ def test_local_ui_exposes_sanitized_read_only_mcp_investigation(ui_server, tmp_p
     assert calls[0]["run_id"] == "run_ui_investigation_1"
     assert calls[0]["scenario_path"] == "local.yaml"
     assert calls[0]["sources"] == ["jsonl", "otel"]
+    assert calls[0]["provider_source"] == "shopify"
+    assert calls[0]["shopify_since"] == "6h"
+    assert calls[0]["shopify_until"] == "2h"
+    assert calls[0]["shopify_status"] is None
     assert calls[0]["provider_source"] is None
