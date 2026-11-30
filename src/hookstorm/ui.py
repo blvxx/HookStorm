@@ -1039,7 +1039,10 @@ def create_server(
             provider_source = payload.get("provider_source", "auto")
             if provider_source == "off":
                 provider_source = None
-            if provider_source not in {None, "auto", "github", "stripe", "shopify"}:
+            if provider_source is not None and (
+                not isinstance(provider_source, str)
+                or provider_source not in {"auto", "github", "stripe", "shopify"}
+            ):
                 self._json(400, {"error": "Choose a supported provider source."})
                 return
 
@@ -1059,12 +1062,12 @@ def create_server(
                 value = payload.get(name)
                 if value is None or value == "":
                     return None
-                if isinstance(value, bool):
+                if isinstance(value, bool) or not (
+                    isinstance(value, int)
+                    or (isinstance(value, str) and value.isdecimal())
+                ):
                     raise ValueError(f"{name} must be a positive integer.")
-                try:
-                    parsed = int(value)
-                except (TypeError, ValueError) as exc:
-                    raise ValueError(f"{name} must be a positive integer.") from exc
+                parsed = int(value)
                 if parsed < 1:
                     raise ValueError(f"{name} must be a positive integer.")
                 return parsed
