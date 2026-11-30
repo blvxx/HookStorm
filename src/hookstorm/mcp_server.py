@@ -68,7 +68,6 @@ def get_local_investigation_handler(server: Any) -> Any:
     return handler
 
 
-
 def _enabled(value: str | None) -> bool:
     return (value or "").strip().lower() in {"1", "true", "yes", "on"}
 
@@ -3187,11 +3186,9 @@ def create_server(
             "read_only": True,
         }
 
-
     # Expose the exact same registered, read-only MCP tool to the optional local
     # browser console. This avoids a second provider/evidence correlation engine.
     _LOCAL_INVESTIGATION_HANDLERS[id(server)] = hookstorm_investigate_delivery
-
 
     @server.tool()
     async def hookstorm_replay_with_idempotency_guard(
