@@ -114,6 +114,15 @@ hookstorm ui
 
 Для примеров из репозитория используйте `hookstorm ui --scenarios-dir examples`. Панель откроется по адресу `http://127.0.0.1:8765/` (или выведет его в терминал), использует существующее ядро HookStorm и локальную историю запусков. UI принимает только loopback-цели. Подробнее: [инструкция и границы безопасности](docs/local-web-ui.ru.md).
 
+Чтобы включить единое расследование receiver/provider/local history, установите дополнительный MCP-модуль и настройте read-only credentials источников:
+
+```bash
+python -m pip install 'hookstorm[mcp]'
+hookstorm ui --scenarios-dir examples --evidence-dir .
+```
+
+Панель использует существующий `hookstorm_investigate_delivery`: она не раскрывает сырые payload и не запускает replay. Инструкции: [руководство по расследованию](docs/local-web-ui.ru.md) и [настройка MCP-источников](docs/mcp-server.md).
+
 ## Сценарий — это обычный YAML
 
 Пример отправляет событие создания заказа, повторяет запрос при выбранных HTTP-статусах и проверяет ответ:
