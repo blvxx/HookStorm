@@ -842,11 +842,11 @@ def create_server(
         mcp_scenario_root = working_root
     except ValueError:
         mcp_scenario_root = scenario_root
-    resolved_evidence_root = (
-        Path(evidence_dir).expanduser().resolve()
+    resolved_evidence_root = Path(
+        evidence_dir
         if evidence_dir is not None
-        else working_root
-    )
+        else os.getenv("HOOKSTORM_MCP_EVIDENCE_ROOT", str(working_root))
+    ).expanduser().resolve()
     if not resolved_evidence_root.is_dir():
         raise ValueError(f"Evidence directory does not exist: {resolved_evidence_root}")
 
