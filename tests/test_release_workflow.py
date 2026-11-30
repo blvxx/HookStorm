@@ -94,6 +94,13 @@ def test_release_workflow_smoke_tests_wheel_and_source_distribution() -> None:
     assert '"validate"' in package_smoke
     assert '"--all"' in package_smoke
     assert "smoke-scenario.yaml" in package_smoke
+    assert '"demo"' in package_smoke
+    assert '"--format"' in package_smoke
+    assert '"json"' in package_smoke
+    assert "demo-report.json" in package_smoke
+    assert "summary['success'] is True" in package_smoke
+    assert "summary['total_deliveries'] == 2" in package_smoke
+    assert "summary['attempts'] == 4" in package_smoke
     assert "examples/" not in package_smoke
 
     smoke_test_index = steps.index(smoke_test)
