@@ -15,6 +15,7 @@ from hookstorm.mcp_server import (
     _auto_select_provider_source,
     _auto_select_receiver_sources,
     create_server,
+    get_local_investigation_handler,
 )
 
 try:
@@ -2376,3 +2377,16 @@ def test_guarded_replay_claim_survives_run_history_save_failure(
     assert second["executed"] is False
     assert second["reason_code"] == "replay_already_reserved"
     assert len(state["requests"]) == 1
+
+
+def test_create_server_exposes_the_same_read_only_investigation_handler_to_local_ui(
+    tmp_path: Path,
+) -> None:
+    service = create_server(
+        history_db=tmp_path / "history.sqlite3",
+        scenario_root=tmp_path,
+        evidence_root=tmp_path,
+        enable_replay=False,
+    )
+    handler = get_local_investigation_handler(service)
+    assert callable(handler)
