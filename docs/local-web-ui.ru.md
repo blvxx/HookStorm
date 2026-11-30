@@ -65,6 +65,7 @@ hookstorm ui --scenarios-dir examples --evidence-dir .
 - **Loki** и **Datadog** — URL, selector/site и read credentials настраиваются в переменных окружения HookStorm. Подробности: [конфигурация MCP server](mcp-server.md).
 
 Источник провайдера выбирается отдельно. Автовыбор обращается к провайдеру только тогда, когда ровно один настроенный источник имеет достаточно идентификаторов. Для GitHub нужны owner/repository/hook/delivery ID и `HOOKSTORM_GITHUB_TOKEN`; для Stripe — Stripe Event ID и `HOOKSTORM_STRIPE_API_KEY`; для Shopify — store и авторизованная Shopify CLI 5.1+. Подробности: [интеграции провайдеров](mcp-server.md).
+Для Shopify можно задать относительное окно `since` (не более 24 часов), необязательный `until` для более раннего интервала в пределах 24 часов и фильтр: неудачи, успешные доставки или все статусы.
 
 Результат объединяет timeline и отдельные сводки receiver, provider и локальной истории, а также показывает согласованность evidence, findings, границы доказательств и статус рекомендации replay. Подтвердить внутреннюю причину сбоя может только полное и согласованное структурированное receiver evidence. Записи GitHub/Shopify отражают наблюдения доставки у провайдера; Stripe Events показывают создание Event, а не попытку доставки на конкретный endpoint.
 
