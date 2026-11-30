@@ -114,6 +114,15 @@ hookstorm ui
 
 To use the repository's example scenarios, run `hookstorm ui --scenarios-dir examples`. The console opens at `http://127.0.0.1:8765/` (or prints the URL); it uses the existing HookStorm core and local run history. The UI accepts loopback targets only. See the [security boundary and usage guide](docs/local-web-ui.md).
 
+To enable the unified receiver/provider/local-history investigation panel, install the optional MCP extra and set up read-only source credentials:
+
+```bash
+python -m pip install 'hookstorm[mcp]'
+hookstorm ui --scenarios-dir examples --evidence-dir .
+```
+
+The panel reuses `hookstorm_investigate_delivery`; it does not expose raw payloads or execute replay. See the [investigation guide](docs/local-web-ui.md) and [MCP source configuration](docs/mcp-server.md).
+
 ## A scenario is just YAML
 
 This small example sends an order event, retries selected HTTP statuses, and checks the response:
