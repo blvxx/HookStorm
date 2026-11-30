@@ -14,7 +14,6 @@ from pathlib import Path
 from hookstorm import __version__
 from hookstorm.config import load_scenario
 from hookstorm.demo import run_demo
-from hookstorm.ui import run_ui
 from hookstorm.doctor import build_preflight_document, run_preflight
 from hookstorm.history import (
     HistoryError,
@@ -34,6 +33,7 @@ from hookstorm.scaffold import (
     template_defaults,
     update_workflow_install_ref,
 )
+from hookstorm.ui import run_ui
 
 
 def _add_execution_arguments(parser: argparse.ArgumentParser) -> None:
