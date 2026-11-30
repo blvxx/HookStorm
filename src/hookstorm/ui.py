@@ -337,10 +337,106 @@ _INDEX_HTML = r"""<!doctype html>
 """
 
 
+
+
+
+def _investigation_view(result: dict[str, Any]) -> dict[str, Any]:
+    """Return only the bounded, privacy-safe investigation presentation model."""
+    provider = result.get("provider_evidence")
+    provider_view = None
+    if isinstance(provider, dict):
+        provider_view = {
+            key: provider.get(key)
+            for key in (
+                "provider",
+                "source",
+                "status",
+                "complete",
+                "count",
+                "searched_count",
+                "delivery_attempt_history_available",
+                "identity_match",
+                "limitations",
+                "error",
+                "query",
+                "correlation",
+            )
+            if key in provider
+        }
+
+    receiver = result.get("receiver_evidence")
+    receiver_view = None
+    if isinstance(receiver, dict):
+        integrity = receiver.get("evidence_integrity")
+        receiver_view = {
+            "root_cause": receiver.get("root_cause"),
+            "evidence_integrity": integrity if isinstance(integrity, dict) else {},
+            "source_reports": receiver.get("source_reports", []),
+            "source_evidence": receiver.get("source_evidence", []),
+            "matching_record_count": receiver.get("matching_record_count", 0),
+        }
+
+    timeline_keys = (
+        "timestamp",
+        "timestamp_basis",
+        "kind",
+        "source",
+        "provider",
+        "run_id",
+        "correlation_run_id",
+        "event_id",
+        "event_type",
+        "duplicate_index",
+        "passed",
+        "attempt_count",
+        "provider_delivery_id",
+        "provider_record_id",
+        "request_id",
+        "trace_id",
+        "span_id",
+        "component",
+        "severity",
+        "outcome",
+        "error_code",
+        "status",
+        "status_code",
+        "duration_ms",
+        "attempt",
+        "redelivery",
+        "pending_webhooks",
+        "livemode",
+        "within_receiver_query_window",
+        "correlation_status",
+        "diagnosis",
+    )
+    timeline = [
+        {key: item[key] for key in timeline_keys if key in item}
+        for item in result.get("timeline", [])
+        if isinstance(item, dict)
+    ]
+
+    return {
+        "event_id": result.get("event_id"),
+        "investigation_report": result.get("investigation_report"),
+        "receiver_evidence": receiver_view,
+        "provider_evidence": provider_view,
+        "source_selection": result.get("source_selection"),
+        "provider_selection": result.get("provider_selection"),
+        "evidence_consistency": result.get("evidence_consistency"),
+        "root_cause_explanation": result.get("root_cause_explanation"),
+        "replay_recommendation": result.get("replay_recommendation"),
+        "proof_boundaries": result.get("proof_boundaries"),
+        "timeline": timeline[:400],
+        "timeline_truncated": result.get("timeline_truncated") is True,
+        "read_only": result.get("read_only") is True,
+    }
+
+
 def create_server(
     *,
     scenarios_dir: str | Path = "scenarios",
     history_db: str | Path | None = None,
+    evidence_dir: str | Path | None = None,
     port: int = 8765,
 ) -> ThreadingHTTPServer:
     """Create the loopback-only HTTP server; port=0 is useful for tests."""
@@ -353,6 +449,19 @@ def create_server(
             f"Scenario directory does not exist: {scenario_root}. "
             "Run 'hookstorm init' or pass --scenarios-dir."
         )
+    working_root = Path.cwd().resolve()
+    try:
+        scenario_root.relative_to(working_root)
+        mcp_scenario_root = working_root
+    except ValueError:
+        mcp_scenario_root = scenario_root
+    resolved_evidence_root = (
+        Path(evidence_dir).expanduser().resolve()
+        if evidence_dir is not None
+        else working_root
+    )
+    if not resolved_evidence_root.is_dir():
+        raise ValueError(f"Evidence directory does not exist: {resolved_evidence_root}")
 
     class Handler(BaseHTTPRequestHandler):
         server_version = "HookStormLocalUI"
@@ -471,6 +580,167 @@ def create_server(
                 return
             self._json(404, {"error": "Not found."})
 
+        def _get_investigation_handler(self):
+            if self.server.investigation_tool is not None:
+                return self.server.investigation_tool
+            if not self.server.investigation_lock.acquire(blocking=False):
+                raise RuntimeError("The investigation service is being initialized. Retry in a moment.")
+            try:
+                if self.server.investigation_tool is None:
+                    from hookstorm.mcp_server import (
+                        create_server as create_mcp_server,
+                        get_local_investigation_handler,
+                    )
+
+                    self.server.investigation_server = create_mcp_server(
+                        history_db=self.server.history_db,
+                        scenario_root=self.server.mcp_scenario_root,
+                        evidence_root=self.server.evidence_root,
+                        enable_replay=False,
+                    )
+                    self.server.investigation_tool = get_local_investigation_handler(
+                        self.server.investigation_server
+                    )
+                return self.server.investigation_tool
+            finally:
+                self.server.investigation_lock.release()
+
+        def _handle_investigation(self, payload: dict[str, Any]) -> None:
+            event_id = payload.get("event_id")
+            run_id = payload.get("run_id")
+            if (
+                not isinstance(event_id, str)
+                or not event_id.strip()
+                or len(event_id) > 256
+                or any(ord(char) < 32 for char in event_id)
+            ):
+                self._json(400, {"error": "Enter a valid event ID."})
+                return
+            if not isinstance(run_id, str) or not _RUN_ID_PATTERN.fullmatch(run_id):
+                self._json(400, {"error": "Select a valid local run to correlate."})
+                return
+
+            try:
+                scenario_path = self._scenario_path(payload.get("scenario"))
+                stored_run = get_run(run_id, self.server.history_db)
+                if not any(
+                    item.get("event_id") == event_id
+                    for item in stored_run.get("deliveries", [])
+                ):
+                    raise ValueError("The selected run does not contain this event ID.")
+                scenario_reference = str(scenario_path.relative_to(self.server.mcp_scenario_root))
+            except (OSError, ValueError, HistoryError) as exc:
+                self._json(400, {"error": str(exc)[:400]})
+                return
+
+            sources = payload.get("sources", ["auto"])
+            if (
+                not isinstance(sources, list)
+                or not sources
+                or len(sources) > 4
+                or any(not isinstance(item, str) for item in sources)
+                or len(set(sources)) != len(sources)
+                or (
+                    sources != ["auto"]
+                    and any(item not in {"jsonl", "otel", "loki", "datadog"} for item in sources)
+                )
+                or ("auto" in sources and sources != ["auto"])
+            ):
+                self._json(400, {"error": "Choose auto or one or more valid receiver evidence sources."})
+                return
+
+            provider_source = payload.get("provider_source", "auto")
+            if provider_source == "off":
+                provider_source = None
+            if provider_source not in {None, "auto", "github", "stripe", "shopify"}:
+                self._json(400, {"error": "Choose a supported provider source."})
+                return
+
+            def optional_text(name: str, maximum: int = 1024) -> str | None:
+                value = payload.get(name)
+                if value is None or value == "":
+                    return None
+                if (
+                    not isinstance(value, str)
+                    or len(value) > maximum
+                    or any(ord(char) < 32 for char in value)
+                ):
+                    raise ValueError(f"{name} must be a text value no longer than {maximum} characters.")
+                return value
+
+            def optional_positive_integer(name: str) -> int | None:
+                value = payload.get(name)
+                if value is None or value == "":
+                    return None
+                if isinstance(value, bool):
+                    raise ValueError(f"{name} must be a positive integer.")
+                try:
+                    parsed = int(value)
+                except (TypeError, ValueError) as exc:
+                    raise ValueError(f"{name} must be a positive integer.") from exc
+                if parsed < 1:
+                    raise ValueError(f"{name} must be a positive integer.")
+                return parsed
+
+            try:
+                start = optional_text("start", 80)
+                end = optional_text("end", 80)
+                if not start or not end:
+                    raise ValueError("Provide both start and end timestamps.")
+                tool_arguments = {
+                    "event_id": event_id,
+                    "start": start,
+                    "end": end,
+                    "sources": sources,
+                    "limit": 100,
+                    "run_id": run_id,
+                    "scenario_path": scenario_reference,
+                    "lookback_runs": 100,
+                    "provider_source": provider_source,
+                    "evidence_path": optional_text("evidence_path", 1024),
+                    "otel_evidence_path": optional_text("otel_evidence_path", 1024),
+                    "request_id": optional_text("request_id", 256),
+                    "provider_delivery_id": optional_text("provider_delivery_id", 256),
+                    "github_owner": optional_text("github_owner", 100),
+                    "github_repo": optional_text("github_repo", 100),
+                    "github_hook_id": optional_positive_integer("github_hook_id"),
+                    "github_delivery_id": optional_positive_integer("github_delivery_id"),
+                    "shopify_store": optional_text("shopify_store", 256),
+                    "shopify_client_id": optional_text("shopify_client_id", 256),
+                    "shopify_since": optional_text("shopify_since", 32) or "24h",
+                    "shopify_until": optional_text("shopify_until", 64),
+                    "shopify_status": optional_text("shopify_status", 32) or "failure",
+                }
+            except ValueError as exc:
+                self._json(400, {"error": str(exc)[:400]})
+                return
+
+            if not self.server.investigation_run_lock.acquire(blocking=False):
+                self._json(409, {"error": "Another investigation is already running."})
+                return
+            try:
+                investigator = self._get_investigation_handler()
+                result = investigator(**tool_arguments)
+                self._json(200, {"investigation": _investigation_view(result)})
+            except RuntimeError as exc:
+                self._json(
+                    503,
+                    {
+                        "error": (
+                            "Delivery investigation requires the optional MCP dependencies. "
+                            "Install HookStorm with: python -m pip install 'hookstorm[mcp]'."
+                        ),
+                        "detail": str(exc)[:200],
+                    },
+                )
+            except (HistoryError, ValueError, OSError) as exc:
+                self._json(400, {"error": str(exc)[:400]})
+            except Exception:
+                logging.getLogger(__name__).exception("Unexpected local investigation failure")
+                self._json(502, {"error": "The investigation could not complete. Check the HookStorm terminal output."})
+            finally:
+                self.server.investigation_run_lock.release()
+
         def do_POST(self) -> None:  # noqa: N802 - stdlib handler API
             if not self._host_allowed():
                 self._json(403, {"error": "Unexpected Host header."})
@@ -478,7 +748,8 @@ def create_server(
             if not self._origin_allowed() or self.headers.get("X-HookStorm-Request") != "1":
                 self._json(403, {"error": "Request origin was not accepted."})
                 return
-            if urlsplit(self.path).path != "/api/runs":
+            request_path = urlsplit(self.path).path
+            if request_path not in {"/api/runs", "/api/investigations"}:
                 self._json(404, {"error": "Not found."})
                 return
             media_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
@@ -500,6 +771,10 @@ def create_server(
                 return
             if not isinstance(payload, dict):
                 self._json(400, {"error": "Request body must be a JSON object."})
+                return
+
+            if request_path == "/api/investigations":
+                self._handle_investigation(payload)
                 return
 
             try:
@@ -540,6 +815,12 @@ def create_server(
     server.daemon_threads = True
     server.scenario_root = scenario_root
     server.history_db = history_db
+    server.mcp_scenario_root = mcp_scenario_root
+    server.evidence_root = resolved_evidence_root
+    server.investigation_server = None
+    server.investigation_tool = None
+    server.investigation_lock = threading.Lock()
+    server.investigation_run_lock = threading.Lock()
     server.run_lock = threading.Lock()
     return server
 
@@ -548,16 +829,23 @@ def run_ui(
     *,
     scenarios_dir: str | Path = "scenarios",
     history_db: str | Path | None = None,
+    evidence_dir: str | Path | None = None,
     port: int = 8765,
     open_browser: bool = False,
 ) -> int:
     """Serve the browser console on IPv4 loopback only."""
     if not 1 <= port <= 65535:
         raise ValueError("UI port must be between 1 and 65535")
-    server = create_server(scenarios_dir=scenarios_dir, history_db=history_db, port=port)
+    server = create_server(
+        scenarios_dir=scenarios_dir,
+        history_db=history_db,
+        evidence_dir=evidence_dir,
+        port=port,
+    )
     url = f"http://127.0.0.1:{server.server_port}/"
     print(f"HookStorm Local Console: {url}")
     print(f"Scenario directory: {server.scenario_root}")
+    print(f"Receiver evidence directory: {server.evidence_root}")
     print("Remote targets are disabled in the UI. Press Ctrl+C to stop.")
     if open_browser:
         import webbrowser
