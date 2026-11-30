@@ -7,6 +7,7 @@ from urllib.request import Request, urlopen
 
 import pytest
 
+from hookstorm.config import load_scenario, scenario_fingerprint
 from hookstorm.history import save_run
 from hookstorm.ui import create_server
 
@@ -63,7 +64,13 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
     with urlopen(base_url + "/api/scenarios", timeout=5) as response:
         scenarios = json.loads(response.read().decode("utf-8"))["scenarios"]
     assert scenarios == [
-        {"file": "local.yaml", "name": "UI local scenario", "events": 1, "valid": True}
+        {
+            "file": "local.yaml",
+            "name": "UI local scenario",
+            "events": 1,
+            "fingerprint": scenario_fingerprint(load_scenario(tmp_path / "local.yaml")),
+            "valid": True,
+        }
     ]
 
 
