@@ -109,6 +109,10 @@ def _smoke_distribution(distribution: Path) -> None:
             check=True,
             cwd=temporary,
         )
+        if not demo_report.is_file():
+            raise SystemExit(
+                f"Installed HookStorm demo did not create its report for {distribution.name}"
+            )
         subprocess.run(
             [
                 str(python),
@@ -127,11 +131,6 @@ def _smoke_distribution(distribution: Path) -> None:
             check=True,
             cwd=temporary,
         )
-        if not demo_report.is_file():
-            raise SystemExit(
-                f"Installed HookStorm demo did not create its report for {distribution.name}"
-            )
-
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
