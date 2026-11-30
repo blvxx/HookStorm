@@ -290,7 +290,7 @@ def test_local_ui_exposes_sanitized_read_only_mcp_investigation(ui_server, tmp_p
                 "scenario": "local.yaml",
                 "start": "2026-11-30T00:00:00Z",
                 "end": "2026-11-30T23:59:59Z",
-                "sources": ["auto"],
+                "sources": ["jsonl", "otel"],
                 "provider_source": "off",
             }
         ).encode("utf-8"),
