@@ -303,6 +303,9 @@ JSON-baseline позволяет сравнивать запуски между 
 - [Участие в разработке](CONTRIBUTING.md)
 - [Чек-лист релиза](docs/release-checklist.md)
 - [План проверки спроса (англ.)](docs/user-validation.md)
+- [Сценарий потери подтверждения после commit (рус.)](docs/articles/webhook-acknowledgement-loss.ru.md)
+- [Технический walkthrough (англ.)](docs/articles/webhook-acknowledgement-loss.md)
+- [План продвижения и правила площадок (русский/английский)](docs/promotion-kit.md)
 
 ## Разработка
 
