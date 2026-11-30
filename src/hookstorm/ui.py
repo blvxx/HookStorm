@@ -120,12 +120,42 @@ _INDEX_HTML = r"""<!doctype html>
     .attempt { border-radius: 7px; padding: 5px 7px; font-size: 10px; background: #202d43; color: #c8d6ed; }
     .attempt.bad { background: rgba(172,59,68,.15); color: #ffafb5; }
     .verify { margin-top: 12px; color: #b8c5d9; font-size: 11px; line-height: 1.6; }
+    .investigation-panel { margin-top: 16px; }
+    .form-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
+    .form-grid label { margin-top: 12px; }
+    .field-help { color: #8190a8; font-size: 10px; line-height: 1.45; margin-top: 5px; }
+    .source-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 9px; }
+    .source-chip { font-size: 11px; color: #b8c7dc; border: 1px solid #34435d; border-radius: 8px; padding: 7px 9px; background: #101a2d; }
+    .source-chip input { width: auto; min-height: 0; margin: 0 5px 0 0; accent-color: var(--blue); }
+    .run-investigation { max-width: 260px; }
+    .investigation-result { border-top: 1px solid var(--line); margin-top: 22px; padding-top: 20px; }
+    .investigation-summary { border: 1px solid #34435d; border-radius: 13px; padding: 16px; background: rgba(8,15,28,.48); }
+    .investigation-summary h3 { margin: 9px 0 7px; font-size: 17px; }
+    .investigation-summary p { margin: 0; color: #b6c4d9; font-size: 12px; line-height: 1.6; }
+    .state-tag { display: inline-flex; align-items: center; border-radius: 7px; padding: 5px 8px; font-size: 10px; font-weight: 800; letter-spacing: .5px; text-transform: uppercase; background: #263248; color: #c6d3e6; }
+    .state-tag.confirmed { background: rgba(66,214,164,.13); color: #9cebd0; }
+    .state-tag.conflicted { background: rgba(255,123,131,.14); color: #ffc0c3; }
+    .state-tag.incomplete { background: rgba(242,200,121,.13); color: #f2d89e; }
+    .investigation-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-top: 13px; }
+    .evidence-card { min-width: 0; border: 1px solid #293751; border-radius: 11px; padding: 13px; background: rgba(13,22,40,.58); }
+    .evidence-card h4 { margin: 0 0 8px; font-size: 12px; }
+    .evidence-card p { margin: 5px 0 0; color: #a7b6cd; font-size: 11px; line-height: 1.55; overflow-wrap: anywhere; }
+    .evidence-card ul { margin: 8px 0 0; padding-left: 17px; color: #a7b6cd; font-size: 11px; line-height: 1.65; }
+    .timeline-list { display: grid; gap: 7px; margin-top: 10px; }
+    .timeline-entry { display: grid; grid-template-columns: minmax(125px,.38fr) minmax(0,1fr); gap: 12px; border: 1px solid #27344b; border-radius: 9px; padding: 10px 11px; background: rgba(8,15,28,.45); }
+    .timeline-time { color: #8497b4; font-size: 10px; line-height: 1.55; overflow-wrap: anywhere; }
+    .timeline-title { color: #e2eaf7; font-size: 11px; font-weight: 700; overflow-wrap: anywhere; }
+    .timeline-meta { color: #90a1bb; font-size: 10px; line-height: 1.55; margin-top: 4px; overflow-wrap: anywhere; }
+    .subsection-title { margin: 19px 0 8px; font-size: 12px; font-weight: 800; letter-spacing: .35px; color: #cbd7e8; }
+    .read-only-note { color: #8293ac; font-size: 10px; line-height: 1.5; margin-top: 8px; }
     footer { margin-top: 22px; color: #6f809b; font-size: 11px; line-height: 1.6; }
     @media (max-width: 850px) { .workspace { grid-template-columns: 1fr; } header { align-items: flex-start; flex-direction: column; } }
     @media (max-width: 560px) {
       .shell { padding: 22px 15px 40px; }
       .stats { grid-template-columns: 1fr; gap: 9px; }
       .stat { padding: 14px 16px; } .stat-value { font-size: 23px; } .panel { padding: 17px; }
+      .form-grid, .investigation-grid { grid-template-columns: 1fr; }
+      .timeline-entry { grid-template-columns: 1fr; gap: 4px; }
     }
   </style>
 </head>
@@ -178,6 +208,104 @@ _INDEX_HTML = r"""<!doctype html>
       </div>
     </section>
 
+    <section class="panel investigation-panel" id="investigation-panel">
+      <div class="panel-head">
+        <div>
+          <div class="eyebrow">03 / Evidence correlation</div>
+          <h2 style="margin-top:5px">Unified delivery investigation</h2>
+          <p class="subhead">Join receiver evidence, provider-side observations, and a selected local HookStorm run.</p>
+        </div>
+      </div>
+      <form id="investigation-form">
+        <div class="form-grid">
+          <div>
+            <label for="investigation-event-id">Event ID</label>
+            <input id="investigation-event-id" type="text" maxlength="256" placeholder="evt_… or your receiver event ID" autocomplete="off" required>
+          </div>
+          <div>
+            <label for="investigation-run-id">Local HookStorm run</label>
+            <select id="investigation-run-id" required><option value="">Select a local run…</option></select>
+          </div>
+          <div>
+            <label for="investigation-scenario">Scenario used by that run</label>
+            <select id="investigation-scenario" required><option value="">Select the matching YAML scenario…</option></select>
+            <div class="field-help">The MCP correlation check compares the scenario fingerprint stored in the run.</div>
+          </div>
+          <div>
+            <label for="investigation-provider">Provider source</label>
+            <select id="investigation-provider">
+              <option value="auto" selected>Auto-select configured provider</option>
+              <option value="off">Do not query a provider</option>
+              <option value="github">GitHub delivery API</option>
+              <option value="stripe">Stripe Event API</option>
+              <option value="shopify">Shopify CLI logs</option>
+            </select>
+            <div class="field-help">Provider credentials are read from environment variables, never from browser form fields.</div>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div>
+            <label for="investigation-start">Start of evidence window</label>
+            <input id="investigation-start" type="datetime-local" required>
+          </div>
+          <div>
+            <label for="investigation-end">End of evidence window</label>
+            <input id="investigation-end" type="datetime-local" required>
+          </div>
+          <div>
+            <label for="investigation-evidence-path">Receiver JSONL / NDJSON path</label>
+            <input id="investigation-evidence-path" type="text" placeholder="logs/receiver.jsonl" autocomplete="off>
+            <div class="field-help">Relative to the evidence directory. Leave blank when using configured Loki/Datadog or OTLP only.</div>
+          </div>
+          <div>
+            <label for="investigation-otel-path">OpenTelemetry OTLP JSON export path</label>
+            <input id="investigation-otel-path" type="text" placeholder="exports/otel-logs.json" autocomplete="off">
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div>
+            <label for="investigation-sources">Receiver evidence source selection</label>
+            <select id="investigation-sources">
+              <option value="auto" selected>Auto-select configured sources</option>
+              <option value="jsonl">JSONL / NDJSON file</option>
+              <option value="otel">OTLP JSON export</option>
+              <option value="loki">Loki (configured locally)</option>
+              <option value="datadog">Datadog Logs (configured locally)</option>
+            </select>
+          </div>
+          <div>
+            <label for="investigation-request-id">Optional request ID</label>
+            <input id="investigation-request-id" type="text" maxlength="256" placeholder="Exact receiver/provider request ID" autocomplete="off">
+          </div>
+          <div>
+            <label for="investigation-provider-delivery-id">Optional provider delivery ID</label>
+            <input id="investigation-provider-delivery-id" type="text" maxlength="256" placeholder="Provider delivery identifier" autocomplete="off">
+          </div>
+          <div>
+            <label for="investigation-shopify-store">Shopify store (for Shopify source)</label>
+            <input id="investigation-shopify-store" type="text" maxlength="256" placeholder="store.myshopify.com" autocomplete="off">
+          </div>
+        </div>
+
+        <details style="margin-top:14px">
+          <summary class="help" style="cursor:pointer">GitHub delivery identifiers (required only for GitHub source)</summary>
+          <div class="form-grid">
+            <div><label for="investigation-github-owner">GitHub owner</label><input id="investigation-github-owner" maxlength="100" placeholder="organization-or-user" autocomplete="off"></div>
+            <div><label for="investigation-github-repo">Repository</label><input id="investigation-github-repo" maxlength="100" placeholder="repository" autocomplete="off"></div>
+            <div><label for="investigation-github-hook">Webhook hook ID</label><input id="investigation-github-hook" type="number" min="1" step="1" placeholder="123456"></div>
+            <div><label for="investigation-github-delivery">GitHub delivery ID</label><input id="investigation-github-delivery" type="number" min="1" step="1" placeholder="987654"></div>
+          </div>
+        </details>
+
+        <button class="primary run-investigation" id="investigation-submit" type="submit">Build unified investigation</button>
+        <div class="status" id="investigation-status" role="status" aria-live="polite"></div>
+      </form>
+      <div class="read-only-note">Read-only analysis. Provider adapters never request redelivery. The report distinguishes provider HTTP observations from receiver-side root-cause evidence; replay remains a separate, explicitly guarded MCP operation.</div>
+      <div class="investigation-result" id="investigation-result" hidden></div>
+    </section>
+
     <footer>Local-only preview. The server binds to 127.0.0.1, rejects unexpected Host/Origin headers, and exposes no CORS API. Runs are serialized. Use a development receiver or an isolated staging receiver you are authorized to test.</footer>
   </main>
 
@@ -188,6 +316,7 @@ _INDEX_HTML = r"""<!doctype html>
     const targetInput = $("target");
     const historyBox = $("history");
     const detailBox = $("detail");
+    const investigationResult = $("investigation-result");
 
     function node(tag, className, value) {
       const element = document.createElement(tag);
@@ -215,12 +344,22 @@ _INDEX_HTML = r"""<!doctype html>
       const placeholder = node("option", "", items.length ? "Select a scenario…" : "No YAML scenarios found");
       placeholder.value = "";
       scenarioSelect.appendChild(placeholder);
+      const investigationScenario = $("investigation-scenario");
+      const previousInvestigationScenario = investigationScenario.value;
+      investigationScenario.replaceChildren();
+      const investigationPlaceholder = node("option", "", "Select the matching YAML scenario…");
+      investigationPlaceholder.value = "";
+      investigationScenario.appendChild(investigationPlaceholder);
       for (const item of items) {
         const option = node("option", "", item.valid ? (item.name + " · " + item.events + " event(s)") : (item.file + " · invalid YAML"));
         option.value = item.file;
+        option.dataset.name = item.name;
         option.disabled = !item.valid;
         scenarioSelect.appendChild(option);
+        const investigationOption = option.cloneNode(true);
+        investigationScenario.appendChild(investigationOption);
       }
+      if (previousInvestigationScenario) investigationScenario.value = previousInvestigationScenario;
       $("scenario-help").textContent = items.length
         ? "Found " + items.filter((item) => item.valid).length + " valid scenario(s) in the configured directory."
         : "Run hookstorm init or start the UI with --scenarios-dir examples.";
@@ -231,6 +370,18 @@ _INDEX_HTML = r"""<!doctype html>
       $("stat-runs").textContent = String(items.length);
       $("stat-pass").textContent = String(items.filter((item) => item.success).length);
       $("stat-attempts").textContent = String(items.reduce((sum, item) => sum + Number(item.attempts || 0), 0));
+      const runSelect = $("investigation-run-id");
+      const selectedRun = runSelect.value;
+      runSelect.replaceChildren();
+      const runPlaceholder = node("option", "", items.length ? "Select a local run…" : "No local runs yet");
+      runPlaceholder.value = "";
+      runSelect.appendChild(runPlaceholder);
+      for (const item of items) {
+        const option = node("option", "", (item.scenario || "Run") + " · " + item.run_id + " · " + (item.passed || 0) + "/" + (item.total_deliveries || 0));
+        option.value = item.run_id;
+        runSelect.appendChild(option);
+      }
+      if (selectedRun) runSelect.value = selectedRun;
       historyBox.replaceChildren();
       if (!items.length) {
         historyBox.appendChild(node("div", "empty", "No runs in local history yet. Select a scenario and run it against your local receiver."));
@@ -275,6 +426,20 @@ _INDEX_HTML = r"""<!doctype html>
         card.appendChild(attempts);
         const latest = (delivery.attempts || []).slice(-1)[0];
         if (latest && latest.error) card.appendChild(node("div", "help", latest.error));
+        const investigateButton = node("button", "secondary", "Investigate this event");
+        investigateButton.type = "button";
+        investigateButton.style.marginTop = "10px";
+        investigateButton.addEventListener("click", () => {
+          $("investigation-event-id").value = delivery.event_id || "";
+          $("investigation-run-id").value = run.run_id || "";
+          const matchingScenario = Array.from($("investigation-scenario").options).find(
+            (option) => option.dataset.name === run.scenario
+          );
+          if (matchingScenario) $("investigation-scenario").value = matchingScenario.value;
+          $("investigation-panel").scrollIntoView({behavior: "smooth", block: "start"});
+          $("investigation-event-id").focus();
+        });
+        card.appendChild(investigateButton);
         detailBox.appendChild(card);
       }
       if (run.verification) {
@@ -296,6 +461,227 @@ _INDEX_HTML = r"""<!doctype html>
       const data = await api("/api/runs");
       renderHistory(data.runs);
     }
+
+    function investigationStatus(message, kind) {
+      const box = $("investigation-status");
+      box.textContent = message;
+      box.className = "status visible " + kind;
+    }
+
+    function appendTextCard(parent, heading, body, className) {
+      const card = node("section", className || "evidence-card");
+      card.appendChild(node("h4", "", heading));
+      if (body !== undefined && body !== null && body !== "") {
+        card.appendChild(node("p", "", body));
+      }
+      parent.appendChild(card);
+      return card;
+    }
+
+    function renderInvestigation(data) {
+      investigationResult.hidden = false;
+      investigationResult.replaceChildren();
+      const report = data.investigation_report || {};
+      const evidence = report.evidence || {};
+      const rootCause = report.root_cause || {};
+      const state = report.status || "unconfirmed";
+      const summary = node("section", "investigation-summary");
+      summary.appendChild(node("span", "state-tag " + state, state.replaceAll("_", " ")));
+      summary.appendChild(node("h3", "", report.headline || "Investigation assembled"));
+      summary.appendChild(node("p", "", report.summary || "Review the evidence and proof boundaries below."));
+      summary.appendChild(node("p", "detail-meta", "Event: " + (report.event_id || data.event_id || "—") + " · Read-only: " + (data.read_only ? "yes" : "no")));
+      investigationResult.appendChild(summary);
+
+      const summaryGrid = node("div", "investigation-grid");
+      const receiver = data.receiver_evidence || {};
+      const integrity = receiver.evidence_integrity || {};
+      appendTextCard(
+        summaryGrid,
+        "Receiver evidence",
+        "Matching records: " + (receiver.matching_record_count || 0) +
+          " · Complete: " + (integrity.complete === true ? "yes" : "no") +
+          " · Root cause: " + ((receiver.root_cause || {}).confirmed ? "confirmed" : "not confirmed")
+      );
+      const provider = data.provider_evidence;
+      appendTextCard(
+        summaryGrid,
+        "Provider observation",
+        provider
+          ? (provider.provider || "Provider") + " · " + (provider.status || "unknown") +
+            " · Records: " + (provider.count == null ? 0 : provider.count) +
+            (provider.delivery_attempt_history_available === false ? " · no endpoint delivery-attempt history" : "")
+          : "No provider record was queried. Provider selection: " + (((data.provider_selection || {}).status) || "disabled")
+      );
+      appendTextCard(
+        summaryGrid,
+        "Local history correlation",
+        "Matching runs: " + (evidence.local_history && evidence.local_history.matching_runs != null ? evidence.local_history.matching_runs : 0) +
+          " · Scenario link: " + (rootCause.status === "confirmed" ? "see confirmed facts" : "not established as root-cause evidence")
+      );
+      appendTextCard(
+        summaryGrid,
+        "Evidence consistency",
+        (evidence.consistency_status || "insufficient_evidence") +
+          " · Contradictions: " + (evidence.contradiction_count || 0) +
+          " · Divergences: " + (evidence.divergence_count || 0)
+      );
+      investigationResult.appendChild(summaryGrid);
+
+      const findings = Array.isArray(report.findings) ? report.findings : [];
+      if (findings.length) {
+        investigationResult.appendChild(node("div", "subsection-title", "Findings"));
+        const findingGrid = node("div", "investigation-grid");
+        for (const finding of findings.slice(0, 30)) {
+          const card = node("section", "evidence-card");
+          card.appendChild(node("span", "state-tag " + (finding.status || "observed"), finding.status || "observed"));
+          card.appendChild(node("h4", "", finding.title || finding.id || "Finding"));
+          card.appendChild(node("p", "", finding.detail || ""));
+          findingGrid.appendChild(card);
+        }
+        investigationResult.appendChild(findingGrid);
+      }
+
+      const sourceCards = [];
+      for (const source of (receiver.source_reports || [])) {
+        const card = node("section", "evidence-card");
+        card.appendChild(node("h4", "", (source.name || source.source || "Receiver source") + " · " + (source.status || "unknown")));
+        card.appendChild(node("p", "", "Complete: " + (source.complete === true ? "yes" : "no") +
+          " · Matching: " + (source.matching_record_count || 0) +
+          " · Returned: " + (source.returned_record_count || 0) +
+          " · Truncated: " + (source.truncated ? "yes" : "no")));
+        if (source.error) card.appendChild(node("p", "", source.error));
+        sourceCards.push(card);
+      }
+      if (sourceCards.length) {
+        investigationResult.appendChild(node("div", "subsection-title", "Receiver source coverage"));
+        const sourceGrid = node("div", "investigation-grid");
+        sourceCards.forEach((card) => sourceGrid.appendChild(card));
+        investigationResult.appendChild(sourceGrid);
+      }
+
+      const limitations = Array.isArray(report.limitations) ? report.limitations : [];
+      const nextSteps = report.actions && Array.isArray(report.actions.recommended_next_steps)
+        ? report.actions.recommended_next_steps : [];
+      if (limitations.length || nextSteps.length) {
+        const notesGrid = node("div", "investigation-grid");
+        const limitationCard = node("section", "evidence-card");
+        limitationCard.appendChild(node("h4", "", "Limitations and proof boundaries"));
+        const limitationList = node("ul");
+        for (const item of limitations.slice(0, 20)) limitationList.appendChild(node("li", "", item));
+        limitationCard.appendChild(limitationList);
+        notesGrid.appendChild(limitationCard);
+        const nextCard = node("section", "evidence-card");
+        nextCard.appendChild(node("h4", "", "Recommended next steps"));
+        const nextList = node("ul");
+        for (const item of nextSteps.slice(0, 10)) nextList.appendChild(node("li", "", item));
+        nextCard.appendChild(nextList);
+        nextCard.appendChild(node("p", "", "Guarded replay: " + ((report.replay || {}).status || "not evaluated") + ". This screen never executes replay."));
+        notesGrid.appendChild(nextCard);
+        investigationResult.appendChild(notesGrid);
+      }
+
+      const timeline = Array.isArray(data.timeline) ? data.timeline : [];
+      investigationResult.appendChild(node("div", "subsection-title", "Unified timeline · " + timeline.length + " event(s)"));
+      if (!timeline.length) {
+        investigationResult.appendChild(node("div", "empty", "No records matched the selected event and time window. The local run remains available above."));
+      } else {
+        const timelineList = node("div", "timeline-list");
+        for (const item of timeline.slice(0, 100)) {
+          const entry = node("div", "timeline-entry");
+          entry.appendChild(node("div", "timeline-time", item.timestamp || "Timestamp unavailable"));
+          const detail = node("div");
+          const title = [item.kind, item.source].filter(Boolean).join(" · ") || "Evidence record";
+          detail.appendChild(node("div", "timeline-title", title));
+          const identity = [
+            item.provider || "",
+            item.event_type || "",
+            item.event_id ? ("event " + item.event_id) : "",
+            item.provider_delivery_id ? ("delivery " + item.provider_delivery_id) : "",
+            item.request_id ? ("request " + item.request_id) : "",
+            item.status_code != null ? ("HTTP " + item.status_code) : "",
+            item.outcome || "",
+            item.error_code || "",
+            item.passed === true ? "PASS" : item.passed === false ? "FAIL" : "",
+          ].filter(Boolean).join(" · ");
+          detail.appendChild(node("div", "timeline-meta", identity || "Observation recorded; no additional identity fields."));
+          if (item.diagnosis && item.diagnosis.next_step) detail.appendChild(node("div", "timeline-meta", item.diagnosis.next_step));
+          entry.appendChild(detail);
+          timelineList.appendChild(entry);
+        }
+        investigationResult.appendChild(timelineList);
+        if (timeline.length > 100 || data.timeline_truncated) {
+          investigationResult.appendChild(node("div", "help", "Showing the first 100 timeline entries. The source report remains bounded to 400 entries."));
+        }
+      }
+
+      if (data.timeline_truncated) {
+        investigationResult.appendChild(node("div", "help", "The combined timeline was truncated at the server safety limit."));
+      }
+    }
+
+    function setDefaultInvestigationWindow() {
+      const end = new Date();
+      const start = new Date(end.getTime() - 24 * 60 * 60 * 1000);
+      const localValue = (date) => {
+        const shifted = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+        return shifted.toISOString().slice(0, 16);
+      };
+      $("investigation-start").value = localValue(start);
+      $("investigation-end").value = localValue(end);
+    }
+
+    $("investigation-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const eventId = $("investigation-event-id").value.trim();
+      const runId = $("investigation-run-id").value;
+      const scenario = $("investigation-scenario").value;
+      if (!eventId || !runId || !scenario) {
+        investigationStatus("Select an event ID, local run, and matching YAML scenario.", "error");
+        return;
+      }
+      const startValue = $("investigation-start").value;
+      const endValue = $("investigation-end").value;
+      if (!startValue || !endValue || new Date(startValue) >= new Date(endValue)) {
+        investigationStatus("The evidence window must have a valid start before its end.", "error");
+        return;
+      }
+      const toIso = (value) => new Date(value).toISOString();
+      const body = {
+        event_id: eventId,
+        run_id: runId,
+        scenario,
+        start: toIso(startValue),
+        end: toIso(endValue),
+        sources: [$("investigation-sources").value],
+        provider_source: $("investigation-provider").value,
+        evidence_path: $("investigation-evidence-path").value.trim() || null,
+        otel_evidence_path: $("investigation-otel-path").value.trim() || null,
+        request_id: $("investigation-request-id").value.trim() || null,
+        provider_delivery_id: $("investigation-provider-delivery-id").value.trim() || null,
+        github_owner: $("investigation-github-owner").value.trim() || null,
+        github_repo: $("investigation-github-repo").value.trim() || null,
+        github_hook_id: $("investigation-github-hook").value.trim() || null,
+        github_delivery_id: $("investigation-github-delivery").value.trim() || null,
+        shopify_store: $("investigation-shopify-store").value.trim() || null
+      };
+      const submit = $("investigation-submit");
+      submit.disabled = true;
+      investigationStatus("Querying selected read-only evidence sources and correlating the local run…", "info");
+      investigationResult.hidden = true;
+      try {
+        const response = await api("/api/investigations", {
+          method: "POST",
+          headers: {"Content-Type": "application/json", "X-HookStorm-Request": "1"},
+          body: JSON.stringify(body)
+        });
+        renderInvestigation(response.investigation);
+        investigationStatus("Investigation completed. Review the proof boundaries before treating an explanation as confirmed.", "success");
+      } catch (error) {
+        investigationStatus(error.message, "error");
+      } finally {
+        submit.disabled = false;
+      }
+    });
 
     async function refreshAll() {
       try {
@@ -330,6 +716,7 @@ _INDEX_HTML = r"""<!doctype html>
 
     $("refresh").addEventListener("click", refreshAll);
     scenarioSelect.addEventListener("change", () => { runButton.disabled = !scenarioSelect.value; });
+    setDefaultInvestigationWindow();
     refreshAll();
   </script>
 </body>
