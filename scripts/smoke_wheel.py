@@ -94,6 +94,44 @@ def _smoke_distribution(distribution: Path) -> None:
             cwd=temporary,
         )
 
+        # The zero-setup demo is the primary first-run experience. Exercise it
+        # from the installed distribution, not from the source checkout.
+        demo_report = Path(temporary) / "demo-report.json"
+        subprocess.run(
+            [
+                str(cli),
+                "demo",
+                "--format",
+                "json",
+                "--output",
+                str(demo_report),
+            ],
+            check=True,
+            cwd=temporary,
+        )
+        subprocess.run(
+            [
+                str(python),
+                "-c",
+                (
+                    "import json, sys; "
+                    "report = json.loads(open(sys.argv[1], encoding='utf-8').read()); "
+                    "summary = report['summary']; "
+                    "assert summary['success'] is True; "
+                    "assert summary['passed'] == 2; "
+                    "assert summary['total_deliveries'] == 2; "
+                    "assert summary['attempts'] == 4"
+                ),
+                str(demo_report),
+            ],
+            check=True,
+            cwd=temporary,
+        )
+        if not demo_report.is_file():
+            raise SystemExit(
+                f"Installed HookStorm demo did not create its report for {distribution.name}"
+            )
+
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
