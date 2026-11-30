@@ -45,7 +45,7 @@ events:
 
 def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path) -> None:
     _write_scenario(tmp_path)
-    server, base_url = ui_server
+    _, base_url = ui_server
 
     with urlopen(base_url + "/", timeout=5) as response:
         html = response.read().decode("utf-8")
