@@ -52,6 +52,7 @@ hookstorm demo
 ```
 
 For the full receiver-log-to-MCP-investigation demonstration, see the [end-to-end demo walkthrough](docs/demo-walkthrough.md).
+For the browser-based local console, see the [Local Web UI guide](docs/local-web-ui.md).
 
 ### 1. Install from source
 
@@ -102,6 +103,16 @@ hookstorm run examples/payment-retry.yaml \
 ```
 
 The demo endpoint returns HTTP 503 once, then accepts the retry. HookStorm writes an HTML report to `hookstorm-report.html` by default.
+
+### Local browser interface
+
+Start the local console from a project with YAML scenarios:
+
+```bash
+hookstorm ui
+```
+
+To use the repository's example scenarios, run `hookstorm ui --scenarios-dir examples`. The console opens at `http://127.0.0.1:8765/` (or prints the URL); it uses the existing HookStorm core and local run history. The UI accepts loopback targets only. See the [security boundary and usage guide](docs/local-web-ui.md).
 
 ## A scenario is just YAML
 
