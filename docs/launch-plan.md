@@ -46,6 +46,8 @@ Engineering capability and successful CI runs do not yet prove that independent 
 - A clean README first screen: one-sentence pitch, demo clip, install command, quickstart, feature list, safety boundary, and links to MCP docs.
 - One copy-ready sample scenario demonstrating an edge case, with expected output checked into the repository.
 - A release note with exact tested Python versions, commands, and CI status. Do not make test or compatibility claims that have not passed on the release commit.
+- A practical article based on the [commit-then-drop walkthrough](articles/webhook-acknowledgement-loss.md), with a Russian companion for Russian-language channels.
+- The [promotion kit](promotion-kit.md), including channel-specific restrictions and an activation scorecard. Treat it as an execution aid, not proof of demand.
 
 ## Organic distribution sequence
 
@@ -93,21 +95,19 @@ Do not treat a star spike as product validation. Track whether visitors install 
 
 ## Ready-to-adapt launch copy
 
-### Show HN draft
+### Show HN preparation
 
-**Title:** Show HN: HookStorm – test webhook retries, duplicates, and ambiguous acknowledgements locally
+Do not use an AI-generated or AI-edited submission or comment on Hacker News. The current [Hacker News guidelines](https://news.ycombinator.com/newsguidelines.html) explicitly prohibit generated text, and the [Show HN guidelines](https://news.ycombinator.com/showhn.html) require a non-trivial project that readers can try and whose author is available to discuss it. The author must write the submission and all replies personally.
 
-**Body:**
+Prepare these facts, then write the post yourself:
 
-Webhook consumers have to deal with retries, duplicate events, ordering changes, signature validation, timeouts, and the awkward case where the receiver commits a request but the acknowledgement is lost. A happy-path integration test rarely exercises those cases.
+- The failure mode: a receiver commits a side effect but the HTTP acknowledgement is lost; a retry must not duplicate the side effect.
+- What people can run: clone the repository, install from source, then run `hookstorm demo` or the commit-then-drop scenario against the included loopback receiver.
+- What the demo proves: the same event is retried and the receiver-side state assertion remains `processed_events: 1`.
+- What it does not prove: universal exactly-once delivery, provider retry schedules, or production safety.
+- Why you built it and what feedback you genuinely want from webhook consumer maintainers.
 
-I built HookStorm, an open-source Python CLI for defining repeatable webhook reliability scenarios and running them against a local receiver. It produces HTML/JSON/JUnit reports and can be used in CI. The optional MCP server adds an evidence-led investigation workflow across configured receiver logs, selected provider records, and local run history.
-
-The project is local-first: remote targets require explicit opt-ins, replay is disabled by default and loopback-only, provider adapters are read-only, and an investigation never automatically replays an event.
-
-The repo includes a built-in demo and runnable scenarios. I would especially appreciate feedback on the scenario format, the failure modes worth covering next, and whether the investigation report is useful to someone debugging integrations.
-
-[GitHub repository link]
+Do not ask friends to vote or comment, automate posting, or treat Hacker News primarily as an advertising channel.
 
 ### Short technical community post
 
@@ -148,7 +148,10 @@ Do not announce a “stable” or production-ready product until the release che
 
 ## Official launch references
 
-- Hacker News [Show HN guidelines](https://news.ycombinator.com/showhn.html): submit something people can actually run, make it easy to try, and do not ask friends to vote or comment.
+- Hacker News [Show HN guidelines](https://news.ycombinator.com/showhn.html) and [general guidelines](https://news.ycombinator.com/newsguidelines.html): the project must be runnable and personally maintained; generated or AI-edited submission/comment text is not allowed.
+- DEV Community [#news guidelines](https://dev.to/t/news): suitable for announcements of new products and developer tools.
+- DEV Community [#opensource guidelines](https://dev.to/t/opensource): do not use this tag for product promotion, feature lists, or showing off a project; use `#news`, Listings, or `#showdev` as appropriate.
+- Reddit: inspect the live rules and pinned threads of each target community before posting; the general Python wiki is not a substitute for current self-promotion rules.
 - Product Hunt [How to promote a launch](https://help.producthunt.com/en/articles/17734384-5-how-to-promote-your-launch-and-what-to-avoid): seek genuine feedback; do not request or buy upvotes, spam, or mass-message strangers.
 - Product Hunt [How launches work](https://help.producthunt.com/en/articles/17734306-1-how-product-hunt-works): makers can submit their own product; use a personal maker account and prepare the page and assets.
 - Adjacent-category examples: [Hookdeck Basics](https://hookdeck.com/docs/hookdeck-basics) and [Svix webhook monitoring](https://www.svix.com/webhook-monitoring/). Recheck their current positioning before writing any direct comparison.
