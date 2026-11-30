@@ -363,4 +363,4 @@ def test_local_ui_exposes_sanitized_read_only_mcp_investigation(ui_server, tmp_p
     assert calls[0]["shopify_since"] == "6h"
     assert calls[0]["shopify_until"] == "2h"
     assert calls[0]["shopify_status"] is None
-    assert calls[0]["provider_source"] is None
+    assert calls[0]["provider_source"] == "shopify"
