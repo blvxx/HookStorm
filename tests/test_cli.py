@@ -593,7 +593,7 @@ def test_ui_command_dispatches_to_local_server(tmp_path, monkeypatch) -> None:
     assert captured == {
         "scenarios_dir": str(tmp_path),
         "history_db": str(history_db),
-        "evidence_dir": ".",
+        "evidence_dir": None,
         "port": 9012,
         "open_browser": True,
     }
