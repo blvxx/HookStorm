@@ -305,6 +305,8 @@ See [CI integration for application repositories](docs/ci-integration.md) for se
 - [Release checklist](docs/release-checklist.md)
 - [Launch and promotion plan](docs/launch-plan.md)
 - [User validation experiment](docs/user-validation.md)
+- [Commit-then-drop technical walkthrough](docs/articles/webhook-acknowledgement-loss.md)
+- [Promotion kit and channel guidance](docs/promotion-kit.md)
 
 ## Development
 
