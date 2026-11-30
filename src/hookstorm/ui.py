@@ -1151,6 +1151,11 @@ def create_server(
                 end = optional_text("end", 80)
                 if not start or not end:
                     raise ValueError("Provide both start and end timestamps.")
+                shopify_status = optional_text("shopify_status", 32) or "failure"
+                if shopify_status == "any":
+                    shopify_status = None
+                elif shopify_status not in {"success", "failure"}:
+                    raise ValueError("shopify_status must be success, failure, or any.")
                 tool_arguments = {
                     "event_id": event_id,
                     "start": start,
@@ -1172,8 +1177,8 @@ def create_server(
                     "shopify_store": optional_text("shopify_store", 256),
                     "shopify_client_id": optional_text("shopify_client_id", 256),
                     "shopify_since": optional_text("shopify_since", 32) or "24h",
-                    "shopify_until": optional_text("shopify_until", 64),
-                    "shopify_status": optional_text("shopify_status", 32) or "failure",
+                    "shopify_until": optional_text("shopify_until", 32),
+                    "shopify_status": shopify_status,
                 }
             except ValueError as exc:
                 self._json(400, {"error": str(exc)[:400]})
