@@ -14,7 +14,7 @@ from typing import Any
 from urllib.parse import unquote, urlsplit
 
 from hookstorm import __version__
-from hookstorm.config import load_scenario
+from hookstorm.config import load_scenario, scenario_fingerprint
 from hookstorm.history import HistoryError, get_run, list_runs, save_run
 from hookstorm.runner import run_scenario
 
@@ -451,9 +451,10 @@ _INDEX_HTML = r"""<!doctype html>
         investigateButton.addEventListener("click", () => {
           $("investigation-event-id").value = delivery.event_id || "";
           $("investigation-run-id").value = run.run_id || "";
-          const matchingScenario = Array.from($("investigation-scenario").options).find(
-            (option) => option.dataset.name === run.scenario
-          );
+          const scenarioOptions = Array.from($("investigation-scenario").options);
+          const matchingScenario = typeof run.scenario_fingerprint === "string"
+            ? scenarioOptions.find((option) => option.dataset.fingerprint === run.scenario_fingerprint)
+            : scenarioOptions.find((option) => option.dataset.name === run.scenario);
           if (matchingScenario) $("investigation-scenario").value = matchingScenario.value;
           $("investigation-panel").scrollIntoView({behavior: "smooth", block: "start"});
           $("investigation-event-id").focus();
@@ -1010,6 +1011,7 @@ def create_server(
                                 "file": scenario_file.name,
                                 "name": scenario["name"],
                                 "events": len(scenario["events"]),
+                                "fingerprint": scenario_fingerprint(scenario),
                                 "valid": True,
                             }
                         )
