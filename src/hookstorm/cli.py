@@ -139,6 +139,11 @@ def _parser() -> argparse.ArgumentParser:
         help="directory containing top-level YAML scenarios (default: scenarios)",
     )
     ui.add_argument("--history-db", help="local history database path")
+    ui.add_argument(
+        "--evidence-dir",
+        default=".",
+        help="root directory for local JSONL and OTLP evidence files (default: current directory)",
+    )
     ui.add_argument("--port", type=int, default=8765, help="loopback port (default: 8765)")
     ui.add_argument(
         "--open-browser",
@@ -752,6 +757,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             return run_ui(
                 scenarios_dir=args.scenarios_dir,
                 history_db=args.history_db,
+                evidence_dir=args.evidence_dir,
                 port=args.port,
                 open_browser=args.open_browser,
             )
