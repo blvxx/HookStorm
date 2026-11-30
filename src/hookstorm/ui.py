@@ -252,6 +252,7 @@ _INDEX_HTML = r"""<!doctype html>
           <div>
             <label for="investigation-end">End of evidence window</label>
             <input id="investigation-end" type="datetime-local" required>
+            <div class="field-help">Receiver evidence queries support a maximum 24-hour window. Provider-specific lookups may use their own bounded time range.</div>
           </div>
           <div>
             <label for="investigation-evidence-path">Receiver JSONL / NDJSON path</label>
@@ -266,14 +267,15 @@ _INDEX_HTML = r"""<!doctype html>
 
         <div class="form-grid">
           <div>
-            <label for="investigation-sources">Receiver evidence source selection</label>
-            <select id="investigation-sources">
+            <label for="investigation-sources">Receiver evidence sources (select multiple)</label>
+            <select id="investigation-sources" multiple size="5">
               <option value="auto" selected>Auto-select configured sources</option>
               <option value="jsonl">JSONL / NDJSON file</option>
               <option value="otel">OTLP JSON export</option>
               <option value="loki">Loki (configured locally)</option>
               <option value="datadog">Datadog Logs (configured locally)</option>
             </select>
+            <div class="field-help">Choose several sources to compare them on one timeline. Auto-select must be used by itself.</div>
           </div>
           <div>
             <label for="investigation-request-id">Optional request ID</label>
@@ -580,6 +582,35 @@ _INDEX_HTML = r"""<!doctype html>
         investigationResult.appendChild(notesGrid);
       }
 
+      const sourceSelection = data.source_selection || {};
+      const providerSelection = data.provider_selection || {};
+      const selectionGrid = node("div", "investigation-grid");
+      const sourceSelectionCard = node("section", "evidence-card");
+      sourceSelectionCard.appendChild(node("h4", "", "Receiver source selection · " + (sourceSelection.status || sourceSelection.mode || "unknown")));
+      const selectedNames = Array.isArray(sourceSelection.selected) ? sourceSelection.selected : [];
+      sourceSelectionCard.appendChild(node("p", "", selectedNames.length
+        ? "Selected: " + selectedNames.join(", ")
+        : "No receiver evidence sources were selected."));
+      const skippedSources = Array.isArray(sourceSelection.skipped) ? sourceSelection.skipped : [];
+      if (skippedSources.length) {
+        const skippedList = node("ul");
+        for (const skipped of skippedSources.slice(0, 10)) {
+          skippedList.appendChild(node("li", "", (skipped.source || "Source") + ": " + (skipped.reason || "Not selected")));
+        }
+        sourceSelectionCard.appendChild(skippedList);
+      }
+      selectionGrid.appendChild(sourceSelectionCard);
+      const providerSelectionCard = node("section", "evidence-card");
+      providerSelectionCard.appendChild(node("h4", "", "Provider source selection · " + (providerSelection.status || providerSelection.mode || "unknown")));
+      providerSelectionCard.appendChild(node("p", "", "Selected: " + (providerSelection.selected || "none") +
+        (Array.isArray(providerSelection.candidates) && providerSelection.candidates.length
+          ? " · Candidates: " + providerSelection.candidates.join(", ")
+          : "")));
+      if (providerSelection.reason) providerSelectionCard.appendChild(node("p", "", providerSelection.reason));
+      selectionGrid.appendChild(providerSelectionCard);
+      investigationResult.appendChild(node("div", "subsection-title", "Source selection and coverage"));
+      investigationResult.appendChild(selectionGrid);
+
       const timeline = Array.isArray(data.timeline) ? data.timeline : [];
       investigationResult.appendChild(node("div", "subsection-title", "Unified timeline · " + timeline.length + " event(s)"));
       if (!timeline.length) {
@@ -639,6 +670,11 @@ _INDEX_HTML = r"""<!doctype html>
         investigationStatus("Select an event ID, local run, and matching YAML scenario.", "error");
         return;
       }
+      const selectedSources = Array.from($("investigation-sources").selectedOptions).map((option) => option.value);
+      if (!selectedSources.length || (selectedSources.includes("auto") && selectedSources.length > 1)) {
+        investigationStatus("Choose one or more receiver sources. Auto-select must be used by itself.", "error");
+        return;
+      }
       const startValue = $("investigation-start").value;
       const endValue = $("investigation-end").value;
       if (!startValue || !endValue || new Date(startValue) >= new Date(endValue)) {
@@ -652,7 +688,7 @@ _INDEX_HTML = r"""<!doctype html>
         scenario,
         start: toIso(startValue),
         end: toIso(endValue),
-        sources: [$("investigation-sources").value],
+        sources: selectedSources,
         provider_source: $("investigation-provider").value,
         evidence_path: $("investigation-evidence-path").value.trim() || null,
         otel_evidence_path: $("investigation-otel-path").value.trim() || null,
