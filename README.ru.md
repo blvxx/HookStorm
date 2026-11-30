@@ -317,7 +317,7 @@ python -m build --sdist --wheel --outdir dist
 python scripts/smoke_wheel.py --all
 ```
 
-CI проверяет Python 3.11–3.14 на Ubuntu, а также Python 3.12 на Windows и macOS. В каждой конфигурации запускаются lint и тесты, собираются wheel и source distribution, затем оба артефакта устанавливаются и проверяются в чистом окружении.
+CI проверяет Python 3.11–3.14 на Ubuntu, а также Python 3.12 на Windows и macOS. В каждой конфигурации запускаются lint и тесты, собираются wheel и source distribution, затем оба артефакта устанавливаются и проверяются в чистом окружении, включая автономную демонстрацию retry и duplicate.
 
 ## Лицензия
 
