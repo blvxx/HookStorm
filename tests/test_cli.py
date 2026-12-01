@@ -549,6 +549,23 @@ def test_quickstart_refuses_to_overwrite_existing_demo_report(
     assert "Refusing to overwrite existing demo report" in capsys.readouterr().err
 
 
+def test_quickstart_rejects_colliding_report_and_scenario_paths(
+    tmp_path, monkeypatch, capsys
+) -> None:
+    monkeypatch.chdir(tmp_path)
+
+    assert main([
+        "quickstart",
+        "--scenario-path",
+        "same-output.yaml",
+        "--report",
+        "same-output.yaml",
+    ]) == 2
+
+    assert not (tmp_path / "same-output.yaml").exists()
+    assert "must refer to different files" in capsys.readouterr().err
+
+
 def test_init_template_flag_selects_provider_and_event(tmp_path, monkeypatch, capsys) -> None:
     from hookstorm.config import load_scenario
 
