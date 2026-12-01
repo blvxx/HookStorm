@@ -8,7 +8,7 @@ import re
 import uuid
 from pathlib import Path, PureWindowsPath
 
-HOOKSTORM_INSTALL_REF = "ccd9b263f8f82e59b2fd0aaa56df5aa496c459d0"
+HOOKSTORM_INSTALL_REF = "2f9982a6321d012b1d6bc808d5ed60493dfb1d16"
 _SIGNATURE_PROVIDERS = {"generic", "stripe", "github", "shopify", "standard_webhooks"}
 _SAFE_PATH = re.compile(r"^[A-Za-z0-9._/-]+$")
 _INSTALL_REF_PATTERN = re.compile(

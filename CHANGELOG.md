@@ -2,9 +2,14 @@
 
 ## Unreleased
 
-- Add `hookstorm quickstart`: run a local retry/duplicate self-test, save an HTML report, and create an unsigned starter scenario in one command without contacting external endpoints.
-- Add a bilingual scenario catalog for the ready-made retry, duplicate, ordering, timeout, fault-injection, idempotency, and provider-signature examples.
-- Extend installed wheel/source smoke tests to exercise the quickstart command.
+_No changes yet._
+
+## 0.1.0a4 — Guided first run (2026-12-01)
+
+- Add `hookstorm quickstart` to run a local retry/duplicate self-test, save an HTML report, and create a starter scenario in one command without contacting external endpoints.
+- Make the default generic starter unsigned (`signature: none`) so first-time users can validate their setup without configuring a signing secret; provider-specific templates remain signed.
+- Add bilingual onboarding updates and a scenario catalog covering retries, duplicates, ordering, timeouts, idempotency, acknowledgement loss, fault injection, and provider signatures.
+- Extend installed wheel/source-distribution smoke tests to exercise the quickstart flow.
 
 ## 0.1.0a3 — Local receiver preflight (2026-12-01)
 

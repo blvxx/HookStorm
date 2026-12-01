@@ -10,7 +10,7 @@ HookStorm — локальная CLI-утилита для проверки об
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB)](https://www.python.org/)
 [![Лицензия: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-> **Статус: alpha (0.1.0a3).** GitHub pre-release доступны в разделе Releases; публикация в PyPI пока отключена.
+> **Статус: alpha (0.1.0a4).** GitHub pre-release доступны в разделе Releases; публикация в PyPI пока отключена.
 
 ## Зачем нужен HookStorm
 
