@@ -15,8 +15,10 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlsplit
 
+import yaml
+
 from hookstorm import __version__
-from hookstorm.config import load_scenario, scenario_fingerprint
+from hookstorm.config import load_scenario, scenario_fingerprint, validate_scenario
 from hookstorm.history import (
     HistoryError,
     compare_investigations,
@@ -101,12 +103,19 @@ _INDEX_HTML = r"""<!doctype html>
     h2 { font-size: 16px; margin: 0; letter-spacing: -.2px; }
     .eyebrow { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; font-weight: 700; }
     label { color: #bdc9dc; display: block; font-size: 12px; margin: 17px 0 8px; }
-    input, select {
+    input, select, textarea {
       width: 100%; color: var(--text); background: #0d1628;
       border: 1px solid #34435d; border-radius: 10px; padding: 12px 13px; outline: none; min-height: 43px;
     }
-    input:focus, select:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(112,167,255,.12); }
+    input:focus, select:focus, textarea:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(112,167,255,.12); }
     .help { color: #8190a8; font-size: 11px; line-height: 1.5; margin-top: 8px; }
+    textarea { width: 100%; color: var(--text); background: #0d1628; border: 1px solid #34435d; border-radius: 10px; padding: 12px 13px; outline: none; min-height: 120px; resize: vertical; font: 12px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .scenario-empty { margin-top: 12px; padding: 12px; border: 1px solid #34435d; border-radius: 10px; background: rgba(10,18,33,.52); color: #aebdd2; font-size: 11px; line-height: 1.6; }
+    .scenario-empty strong { display: block; color: #e2eaf7; font-size: 12px; margin-bottom: 5px; }
+    .scenario-empty code { color: #b9d3ff; overflow-wrap: anywhere; }
+    .scenario-builder { margin-top: 18px; border: 1px solid #2d4261; border-radius: 12px; padding: 13px; background: rgba(10,18,33,.36); }
+    .scenario-builder summary { cursor: pointer; color: #dce8f8; font-size: 12px; font-weight: 750; }
+    .scenario-builder .primary { width: auto; margin-top: 12px; }
     .primary {
       width: 100%; border: 0; border-radius: 10px; padding: 13px 15px; margin-top: 20px;
       color: #07101f; font-weight: 800; background: linear-gradient(135deg,#9cc4ff,#67a0f4);
@@ -207,7 +216,7 @@ _INDEX_HTML = r"""<!doctype html>
       <div class="local-pill"><span class="dot"></span> LOOPBACK ONLY · THIS MACHINE</div>
     </header>
 
-    <p class="intro">Run your existing YAML scenarios against a local receiver and inspect sanitized run history. The browser console does not contain a second test engine: each run is executed by HookStorm's existing core.</p>
+    <p class="intro">Create a simple webhook scenario with the guided form or select an existing YAML file, then run it against a local receiver and inspect sanitized history. Every run uses HookStorm's existing Python core.</p>
 
     <section class="quickstart" aria-label="First run guide">
       <div>
@@ -221,7 +230,7 @@ _INDEX_HTML = r"""<!doctype html>
       </div>
       <div class="quick-step">
         <strong>2 · Start a test receiver</strong>
-        <p>From the repository, run <code>python examples/receiver.py</code>, then choose a YAML scenario below.</p>
+        <p>From the repository, run <code>python examples/receiver.py</code>, then choose a YAML scenario below or create one with the guided form.</p>
       </div>
       <div class="quick-step">
         <strong>3 · Run and inspect</strong>
@@ -241,11 +250,32 @@ _INDEX_HTML = r"""<!doctype html>
         <label for="scenario">YAML scenario</label>
         <select id="scenario"><option value="">Loading scenarios…</option></select>
         <div class="help" id="scenario-help">Choose a scenario from the configured directory.</div>
+        <div class="scenario-empty" id="scenario-empty" role="status" hidden></div>
+        <details class="scenario-builder" id="scenario-builder">
+          <summary>Create a scenario with a simple form</summary>
+          <form id="scenario-create-form">
+            <label for="scenario-builder-name">Scenario name</label>
+            <input id="scenario-builder-name" type="text" maxlength="120" placeholder="Order webhook smoke test" required>
+            <div class="form-grid">
+              <div><label for="scenario-builder-event">Event type</label><input id="scenario-builder-event" type="text" maxlength="256" value="order.created" required></div>
+              <div><label for="scenario-builder-event-id">Event ID</label><input id="scenario-builder-event-id" type="text" maxlength="256" value="evt_order_created_001" required></div>
+              <div><label for="scenario-builder-status">Expected HTTP status</label><input id="scenario-builder-status" type="number" min="100" max="599" step="1" value="200" required></div>
+              <div><label for="scenario-builder-attempts">Maximum attempts</label><input id="scenario-builder-attempts" type="number" min="1" max="10" step="1" value="1" required></div>
+              <div><label for="scenario-builder-backoff">Retry delay (ms)</label><input id="scenario-builder-backoff" type="number" min="0" max="60000" step="1" value="0" required></div>
+            </div>
+            <label for="scenario-builder-payload">JSON payload</label>
+            <textarea id="scenario-builder-payload" rows="6" spellcheck="false" required>{"order_id":"order_demo_001","amount":4990,"currency":"USD"}</textarea>
+            <div class="field-help">Use synthetic test data only. Do not put credentials, API keys, or real customer data into a scenario file.</div>
+            <button class="primary" id="scenario-create-submit" type="submit">Validate and save scenario</button>
+            <div class="status" id="scenario-create-status" role="status" aria-live="polite"></div>
+          </form>
+        </details>
 
         <label for="target">Local receiver URL</label>
         <input id="target" type="url" spellcheck="false" value="http://127.0.0.1:8000/webhook" autocomplete="off">
         <div class="help">Only loopback targets are accepted in this UI. Remote hosts are rejected by HookStorm's existing target-safety checks.</div>
         <button class="secondary" id="check-receiver" type="button" style="margin-top:10px">Check receiver connection</button>
+        <div class="help">This checks whether a process is listening on the selected host and port. It does not send a webhook or verify the route, payload, or expected response.</div>
 
         <button class="primary" id="run" type="button" disabled>Run scenario</button>
         <div class="status" id="status" role="status" aria-live="polite"></div>
@@ -435,9 +465,22 @@ _INDEX_HTML = r"""<!doctype html>
       box.className = "status visible " + kind;
     }
 
+    function updateRunButton() {
+      runButton.disabled = !(scenarioSelect.value && targetInput.value.trim());
+    }
+
+    function scenarioCreateStatus(message, kind) {
+      const box = $("scenario-create-status");
+      box.textContent = message;
+      box.className = "status visible " + kind;
+    }
+
     function renderScenarios(items) {
+      const previousScenario = scenarioSelect.value;
       scenarioSelect.replaceChildren();
-      const placeholder = node("option", "", items.length ? "Select a scenario…" : "No YAML scenarios found");
+      const validCount = items.filter((item) => item.valid).length;
+      $("scenario-builder").open = validCount === 0;
+      const placeholder = node("option", "", validCount ? "Select a scenario…" : "No runnable scenarios");
       placeholder.value = "";
       scenarioSelect.appendChild(placeholder);
       const investigationScenario = $("investigation-scenario");
@@ -455,11 +498,31 @@ _INDEX_HTML = r"""<!doctype html>
         const investigationOption = option.cloneNode(true);
         investigationScenario.appendChild(investigationOption);
       }
+      if (previousScenario && [...scenarioSelect.options].some((option) => option.value === previousScenario && !option.disabled)) {
+        scenarioSelect.value = previousScenario;
+      }
       if (previousInvestigationScenario) investigationScenario.value = previousInvestigationScenario;
       $("scenario-help").textContent = items.length
-        ? "Found " + items.filter((item) => item.valid).length + " valid scenario(s) in the configured directory."
-        : "Run hookstorm init or start the UI with --scenarios-dir examples.";
-      runButton.disabled = true;
+        ? "Found " + validCount + " valid scenario(s) in the configured directory."
+        : "Choose an existing scenario or create one with the form below.";
+      const emptyState = $("scenario-empty");
+      emptyState.replaceChildren();
+      if (validCount === 0) {
+        emptyState.hidden = false;
+        emptyState.appendChild(node("strong", "", items.length ? "No runnable scenarios yet" : "Let’s create your first scenario"));
+        if (items.length) {
+          emptyState.appendChild(node("span", "", "YAML files were found, but none passed validation. Run hookstorm validate FILE.yaml in your terminal and fix the reported errors."));
+        } else {
+          emptyState.appendChild(node("span", "", "Create a safe starter scenario with the form below, or run "));
+          emptyState.appendChild(node("code", "", "hookstorm quickstart"));
+          emptyState.appendChild(node("span", "", " in a terminal. To load bundled examples, restart with "));
+          emptyState.appendChild(node("code", "", "hookstorm ui --scenarios-dir examples"));
+          emptyState.appendChild(node("span", "", "."));
+        }
+      } else {
+        emptyState.hidden = true;
+      }
+      updateRunButton();
     }
 
     function renderHistory(items) {
@@ -1111,7 +1174,7 @@ _INDEX_HTML = r"""<!doctype html>
       } catch (error) {
         showStatus(error.message, "error");
       } finally {
-        runButton.disabled = !scenarioSelect.value;
+        updateRunButton();
       }
     });
 
@@ -1130,7 +1193,7 @@ _INDEX_HTML = r"""<!doctype html>
           headers: {"Content-Type": "application/json", "X-HookStorm-Request": "1"},
           body: JSON.stringify({target})
         });
-        showStatus("Receiver is reachable at " + result.host + ":" + result.port + ". You can run the scenario.", "success");
+        showStatus("TCP connection succeeded at " + result.host + ":" + result.port + ". This confirms that a process is listening; the scenario run will test the route and expected response.", "success");
       } catch (error) {
         showStatus(error.message, "error");
       } finally {
@@ -1138,8 +1201,49 @@ _INDEX_HTML = r"""<!doctype html>
       }
     });
 
+    $("scenario-create-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const submit = $("scenario-create-submit");
+      submit.disabled = true;
+      scenarioCreateStatus("Checking the scenario fields and writing a YAML file…", "info");
+      try {
+        let eventPayload;
+        try {
+          eventPayload = JSON.parse($("scenario-builder-payload").value);
+        } catch (_error) {
+          throw new Error("Payload must be valid JSON.");
+        }
+        if (!eventPayload || typeof eventPayload !== "object" || Array.isArray(eventPayload)) {
+          throw new Error("Payload must be a JSON object.");
+        }
+        const body = {
+          name: $("scenario-builder-name").value.trim(),
+          event_type: $("scenario-builder-event").value.trim(),
+          event_id: $("scenario-builder-event-id").value.trim(),
+          event_payload: eventPayload,
+          expect_status: Number($("scenario-builder-status").value),
+          max_attempts: Number($("scenario-builder-attempts").value),
+          backoff_ms: Number($("scenario-builder-backoff").value)
+        };
+        const created = await api("/api/scenarios", {
+          method: "POST",
+          headers: {"Content-Type": "application/json", "X-HookStorm-Request": "1"},
+          body: JSON.stringify(body)
+        });
+        scenarioCreateStatus("Saved and validated " + created.scenario.file + ". It is ready to select and run against your local receiver.", "success");
+        await refreshAll();
+        scenarioSelect.value = created.scenario.file;
+        updateRunButton();
+      } catch (error) {
+        scenarioCreateStatus(error.message, "error");
+      } finally {
+        submit.disabled = false;
+      }
+    });
+
     $("refresh").addEventListener("click", refreshAll);
-    scenarioSelect.addEventListener("change", () => { runButton.disabled = !scenarioSelect.value; });
+    scenarioSelect.addEventListener("change", updateRunButton);
+    targetInput.addEventListener("input", updateRunButton);
     setDefaultInvestigationWindow();
     configureInvestigationSourceChecks();
     refreshAll();
@@ -1668,7 +1772,7 @@ def create_server(
                 self._json(403, {"error": "Request origin was not accepted."})
                 return
             request_path = urlsplit(self.path).path
-            if request_path not in {"/api/runs", "/api/investigations", "/api/investigations/compare", "/api/preflight"}:
+            if request_path not in {"/api/runs", "/api/scenarios", "/api/investigations", "/api/investigations/compare", "/api/preflight"}:
                 self._json(404, {"error": "Not found."})
                 return
             media_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
@@ -1690,6 +1794,83 @@ def create_server(
                 return
             if not isinstance(payload, dict):
                 self._json(400, {"error": "Request body must be a JSON object."})
+                return
+
+            if request_path == "/api/scenarios":
+                try:
+                    name = payload.get("name")
+                    description = payload.get("description", "")
+                    event_type = payload.get("event_type", "test.event")
+                    event_id = payload.get("event_id")
+                    event_payload = payload.get("event_payload", {})
+                    expect_status = payload.get("expect_status", 200)
+                    max_attempts = payload.get("max_attempts", 1)
+                    backoff_ms = payload.get("backoff_ms", 0)
+                    if not isinstance(name, str) or not name.strip() or len(name) > 120:
+                        raise ValueError("Scenario name must contain 1 to 120 characters.")
+                    if not isinstance(description, str) or len(description) > 500:
+                        raise ValueError("Description must be a string of at most 500 characters.")
+                    if not isinstance(event_payload, dict):
+                        raise ValueError("Payload must be a JSON object.")
+                    if isinstance(expect_status, bool) or not isinstance(expect_status, int):
+                        raise ValueError("Expected HTTP status must be an integer.")
+                    document = {
+                        "version": 1,
+                        "name": name.strip(),
+                        "description": description.strip(),
+                        "retry": {
+                            "max_attempts": max_attempts,
+                            "backoff_ms": backoff_ms,
+                        },
+                        "events": [{
+                            "id": event_type,
+                            "event_id": event_id,
+                            "payload": event_payload,
+                            "expect_status": [expect_status],
+                        }],
+                    }
+                    validated = validate_scenario(document)
+                    serialized = yaml.safe_dump(
+                        validated,
+                        allow_unicode=True,
+                        sort_keys=False,
+                        default_flow_style=False,
+                    )
+                    slug = re.sub(r"[^a-z0-9]+", "-", validated["name"].lower()).strip("-")[:48].strip("-")
+                    if not slug:
+                        slug = "scenario"
+                    scenario_file = scenario_root / f"{slug}.yaml"
+                except (TypeError, ValueError, yaml.YAMLError) as exc:
+                    self._json(400, {"error": str(exc)[:400]})
+                    return
+                created_file = False
+                try:
+                    with scenario_file.open("x", encoding="utf-8", newline="\n") as stream:
+                        created_file = True
+                        stream.write(serialized)
+                except FileExistsError:
+                    self._json(409, {"error": "A scenario with this name already exists. Choose a different name."})
+                    return
+                except OSError:
+                    if created_file:
+                        scenario_file.unlink(missing_ok=True)
+                    self._json(500, {"error": "HookStorm could not write the scenario file in the configured directory."})
+                    return
+                try:
+                    saved = load_scenario(scenario_file)
+                except Exception:
+                    scenario_file.unlink(missing_ok=True)
+                    logging.getLogger(__name__).exception("Generated scenario failed its post-write validation")
+                    self._json(500, {"error": "The generated scenario could not be reloaded safely; no file was kept."})
+                    return
+                self._json(201, {
+                    "scenario": {
+                        "file": scenario_file.name,
+                        "name": saved["name"],
+                        "events": len(saved["events"]),
+                        "valid": True,
+                    }
+                })
                 return
 
             if request_path == "/api/preflight":
