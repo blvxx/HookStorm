@@ -306,7 +306,7 @@ _INDEX_HTML = r"""<!doctype html>
             </div>
             <label for="scenario-builder-verify-json">Expected receiver state (JSON object)</label>
             <textarea id="scenario-builder-verify-json" rows="4" spellcheck="false" placeholder='{"processed_events":1}'></textarea>
-            <div class="field-help">The endpoint must expose read-only state for the current run. HookStorm sends X-HookStorm-Run. Credentials are read from environment variables, never from this form. Remote authenticated checks require HTTPS; local loopback checks are supported.</div>
+            <div class="field-help">The endpoint must expose read-only state for the current run. HookStorm sends X-HookStorm-Run. Credentials are read from environment variables, never from this form. This local console accepts loopback verification URLs only; use the CLI with its explicit remote-target options for remote HTTPS checks.</div>
             <div class="field-help">Use synthetic test data only. Do not put credentials, API keys, or real customer data into a scenario file.</div>
             <button class="primary" id="scenario-create-submit" type="submit">Validate and save scenario</button>
             <div class="status" id="scenario-create-status" role="status" aria-live="polite"></div>
