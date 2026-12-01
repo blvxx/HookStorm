@@ -1,6 +1,6 @@
 # Release checklist
 
-HookStorm is currently in the pre-release stage. Do not publish a stable release until every required gate below is complete.
+The latest published GitHub pre-release is `v0.1.0a2`. The current source candidate is `0.1.0a3`; it is not released until the reviewed `main` commit is tagged and the release workflow succeeds. Do not publish a stable release until every required gate below is complete.
 
 ## Before tagging
 
