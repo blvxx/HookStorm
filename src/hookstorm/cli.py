@@ -110,6 +110,33 @@ def _parser() -> argparse.ArgumentParser:
     init.add_argument("--no-workflow", action="store_true", help="create only the YAML scenario")
     init.add_argument("--force", action="store_true", help="overwrite generated files if they exist")
 
+    quickstart = subparsers.add_parser(
+        "quickstart",
+        help="run a safe local demo and create a starter webhook scenario",
+    )
+    quickstart.add_argument(
+        "--template",
+        choices=("generic", "stripe", "github", "shopify", "standard-webhooks"),
+        default="generic",
+        help="starter event payload and signature format (default: generic)",
+    )
+    quickstart.add_argument(
+        "--scenario-path",
+        default="scenarios/webhook.yaml",
+        help="where to create the starter YAML scenario",
+    )
+    quickstart.add_argument(
+        "--report",
+        default="hookstorm-quickstart-report.html",
+        help="where to write the local demo report",
+    )
+    quickstart.add_argument(
+        "--with-ci",
+        action="store_true",
+        help="also create a GitHub Actions staging workflow",
+    )
+    quickstart.add_argument("--force", action="store_true", help="overwrite generated scenario files")
+
     run = subparsers.add_parser("run", help="execute a YAML scenario against a webhook endpoint")
     run.add_argument("scenario", help="path to a scenario YAML file")
     _add_execution_arguments(run)
@@ -597,6 +624,65 @@ def _init_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def _quickstart_command(args: argparse.Namespace) -> int:
+    """Run a local self-test and create a safe starter scenario for a real receiver."""
+    report_path = Path(args.report).expanduser()
+    if report_path.exists() or report_path.is_symlink():
+        raise FileExistsError(
+            f"Refusing to overwrite existing demo report: {report_path}"
+        )
+    scenario_path = Path(args.scenario_path).expanduser()
+    if report_path.resolve() == scenario_path.resolve():
+        raise ValueError("--report and --scenario-path must refer to different files")
+    if args.with_ci and report_path.resolve() == Path(
+        ".github/workflows/webhook-regression.yml"
+    ).resolve():
+        raise ValueError("--report must not overwrite the generated CI workflow")
+
+    # The generic starter deliberately avoids requiring a secret before a user
+    # has configured their receiver. Provider-specific templates retain signing.
+    signature = "none" if args.template == "generic" else "valid"
+    initialize_project(
+        scenario_path=args.scenario_path,
+        template=args.template,
+        signature=signature,
+        include_workflow=args.with_ci,
+        ci_provider="github",
+        force=args.force,
+    )
+
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    demo_status = run_demo(output=report_path)
+    if demo_status != 0:
+        print(
+            "The starter scenario was created, but the local self-test did not pass. "
+            "Inspect the demo report before testing a real endpoint.",
+            file=sys.stderr,
+        )
+        return demo_status
+
+    print(chr(10) + "HookStorm quickstart · READY")
+    print("Your installation passed a local retry/duplicate self-test.")
+    print("The demo used a temporary 127.0.0.1 receiver; no external endpoint was contacted.")
+    print(f"Starter scenario: {args.scenario_path}")
+    print(f"Demo report: {report_path.resolve()}")
+    if args.with_ci:
+        print("GitHub Actions workflow: .github/workflows/webhook-regression.yml")
+    else:
+        print("No CI workflow or credentials were created. Add CI later with: hookstorm init")
+    print(chr(10) + "Next steps:")
+    print(f"  1. Edit {args.scenario_path}: replace the sample event and expected response.")
+    print(f"  2. Validate it: hookstorm validate {args.scenario_path}")
+    print(f"  3. Configure HOOKSTORM_TARGET_URL, then check it: hookstorm doctor {args.scenario_path} --connect")
+    print(f"  4. Run against your authorized test/staging receiver: hookstorm run {args.scenario_path} --allow-remote")
+    if signature == "valid":
+        print("     This provider template signs requests; set HOOKSTORM_SECRET in your environment.")
+    else:
+        print("     The generic starter uses signature: none and needs no signing secret.")
+    print("No target URL or secret was stored in the generated files.")
+    return 0
+
+
 def _update_workflow_command(args: argparse.Namespace) -> int:
     changed = update_workflow_install_ref(args.path)
     if changed:
@@ -748,6 +834,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         if args.command == "init":
             return _init_command(args)
+        if args.command == "quickstart":
+            return _quickstart_command(args)
         if args.command == "update-workflow":
             return _update_workflow_command(args)
         if args.command == "demo":

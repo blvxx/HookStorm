@@ -94,7 +94,43 @@ def _smoke_distribution(distribution: Path) -> None:
             cwd=temporary,
         )
 
-        # Exercise the primary first-run experience from the installed artifact.
+        # Exercise the one-command first-run flow from the installed artifact.
+        quickstart_scenario = Path(temporary) / "quickstart-scenario.yaml"
+        quickstart_report = Path(temporary) / "quickstart-report.html"
+        subprocess.run(
+            [
+                str(cli),
+                "quickstart",
+                "--scenario-path",
+                quickstart_scenario.name,
+                "--report",
+                str(quickstart_report),
+            ],
+            check=True,
+            cwd=temporary,
+        )
+        if not quickstart_scenario.is_file() or not quickstart_report.is_file():
+            raise SystemExit(
+                f"Installed HookStorm quickstart did not create its files for {distribution.name}"
+            )
+        subprocess.run(
+            [
+                str(python),
+                "-c",
+                (
+                    "import sys; "
+                    "from hookstorm.config import load_scenario; "
+                    "scenario = load_scenario(sys.argv[1]); "
+                    "assert scenario['delivery']['signature'] == 'none'; "
+                    "assert len(scenario['events']) == 1"
+                ),
+                str(quickstart_scenario),
+            ],
+            check=True,
+            cwd=temporary,
+        )
+
+        # Exercise the report-only demo command as a separate installed CLI path.
         demo_report = Path(temporary) / "demo-report.json"
         subprocess.run(
             [

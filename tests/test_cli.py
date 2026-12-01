@@ -496,6 +496,76 @@ def test_demo_json_report_contains_retry_and_duplicate_assertions(tmp_path, caps
     assert summary["attempts"] == 4
 
 
+def test_quickstart_creates_unsigned_scenario_and_local_demo_report(
+    tmp_path, monkeypatch, capsys
+) -> None:
+    from hookstorm.config import load_scenario
+
+    monkeypatch.chdir(tmp_path)
+
+    assert main(["quickstart"]) == 0
+
+    scenario = load_scenario(tmp_path / "scenarios" / "webhook.yaml")
+    assert scenario["delivery"]["signature"] == "none"
+    assert scenario["delivery"]["signature_provider"] == "generic"
+    assert scenario["events"][0]["id"] == "test.ping"
+    assert (tmp_path / "hookstorm-quickstart-report.html").is_file()
+    assert not (tmp_path / ".github" / "workflows" / "webhook-regression.yml").exists()
+
+    output = capsys.readouterr().out
+    assert "HookStorm quickstart · READY" in output
+    assert "temporary 127.0.0.1 receiver" in output
+    assert "hookstorm validate scenarios/webhook.yaml" in output
+    assert "needs no signing secret" in output
+
+
+def test_quickstart_can_create_a_signed_provider_scenario_and_ci_workflow(
+    tmp_path, monkeypatch, capsys
+) -> None:
+    from hookstorm.config import load_scenario
+
+    monkeypatch.chdir(tmp_path)
+
+    assert main(["quickstart", "--template", "stripe", "--with-ci"]) == 0
+
+    scenario = load_scenario(tmp_path / "scenarios" / "webhook.yaml")
+    assert scenario["delivery"]["signature"] == "valid"
+    assert scenario["delivery"]["signature_provider"] == "stripe"
+    assert (tmp_path / ".github" / "workflows" / "webhook-regression.yml").is_file()
+    assert "set HOOKSTORM_SECRET" in capsys.readouterr().out
+
+
+def test_quickstart_refuses_to_overwrite_existing_demo_report(
+    tmp_path, monkeypatch, capsys
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    report = tmp_path / "hookstorm-quickstart-report.html"
+    report.write_text("keep this report", encoding="utf-8")
+
+    assert main(["quickstart"]) == 2
+
+    assert report.read_text(encoding="utf-8") == "keep this report"
+    assert not (tmp_path / "scenarios" / "webhook.yaml").exists()
+    assert "Refusing to overwrite existing demo report" in capsys.readouterr().err
+
+
+def test_quickstart_rejects_colliding_report_and_scenario_paths(
+    tmp_path, monkeypatch, capsys
+) -> None:
+    monkeypatch.chdir(tmp_path)
+
+    assert main([
+        "quickstart",
+        "--scenario-path",
+        "same-output.yaml",
+        "--report",
+        "same-output.yaml",
+    ]) == 2
+
+    assert not (tmp_path / "same-output.yaml").exists()
+    assert "must refer to different files" in capsys.readouterr().err
+
+
 def test_init_template_flag_selects_provider_and_event(tmp_path, monkeypatch, capsys) -> None:
     from hookstorm.config import load_scenario
 

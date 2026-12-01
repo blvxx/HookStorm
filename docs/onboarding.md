@@ -22,13 +22,24 @@ py -3.11 -m venv .venv
 python -m pip install .
 ~~~
 
-## 2. Run the built-in demo first
+## 2. Run the one-command quickstart
 
 ~~~bash
-hookstorm demo
+hookstorm quickstart
 ~~~
 
-This runs a self-contained retry/duplicate example against a temporary loopback receiver and writes a report. It is the fastest way to confirm that the CLI is installed and working.
+This does three things locally: runs the retry/duplicate self-test against a temporary receiver on
+`127.0.0.1`, writes `hookstorm-quickstart-report.html`, and creates
+`scenarios/webhook.yaml`. The generic starter uses `signature: none`, so no signing secret is
+required. It does not contact an external endpoint or create CI credentials.
+
+Open the HTML report, then review the generated YAML and replace the sample event and expected
+response with the contract your receiver implements. Use `--with-ci` only when you are ready to
+create a GitHub Actions staging workflow. The command never overwrites an existing report. An existing starter scenario is also
+preserved unless you explicitly pass `--force`.
+
+For a ready-made test case, start with the [scenario catalog](scenario-catalog.md). To run only
+the built-in self-test without creating a starter scenario, use `hookstorm demo`.
 
 ## 3. Try a receiver scenario
 

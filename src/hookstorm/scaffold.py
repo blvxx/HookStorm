@@ -130,9 +130,12 @@ def render_scenario(
     signature_provider: str | None = None,
     payload: dict | None = None,
     headers: dict | None = None,
+    signature: str = "valid",
     max_attempts: int = 1,
     duplicate_count: int = 0,
 ) -> str:
+    if signature not in {"none", "valid", "invalid"}:
+        raise ValueError("signature must be 'none', 'valid', or 'invalid'")
     defaults = template_defaults(template)
     event_type = event_type or defaults["event_type"]
     event_id = event_id or defaults["event_id"]
@@ -196,7 +199,7 @@ def render_scenario(
 name: HookStorm {template} webhook contract
 description: Review the sample payload and assertions, then adapt them to your receiver.
 delivery:
-  signature: valid
+  signature: {signature}
   signature_provider: {signature_provider}
   timeout_ms: 5000
 {duplicate_setting}retry:
@@ -462,6 +465,7 @@ def initialize_project(
     event_type: str | None = None,
     event_id: str | None = None,
     signature_provider: str | None = None,
+    signature: str = "valid",
     max_attempts: int = 1,
     duplicate_count: int = 0,
     include_workflow: bool = True,
@@ -501,6 +505,7 @@ def initialize_project(
         event_type=event_type,
         event_id=event_id,
         signature_provider=signature_provider,
+        signature=signature,
         max_attempts=max_attempts,
         duplicate_count=duplicate_count,
     ))]
