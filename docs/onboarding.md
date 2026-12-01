@@ -35,8 +35,8 @@ required. It does not contact an external endpoint or create CI credentials.
 
 Open the HTML report, then review the generated YAML and replace the sample event and expected
 response with the contract your receiver implements. Use `--with-ci` only when you are ready to
-create a GitHub Actions staging workflow. The command refuses to overwrite an existing report or
-scenario unless you explicitly pass `--force` for the generated scenario.
+create a GitHub Actions staging workflow. The command never overwrites an existing report. An existing starter scenario is also
+preserved unless you explicitly pass `--force`.
 
 For a ready-made test case, start with the [scenario catalog](scenario-catalog.md). To run only
 the built-in self-test without creating a starter scenario, use `hookstorm demo`.
