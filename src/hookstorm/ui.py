@@ -1691,8 +1691,9 @@ def create_server(
                 if not 1 <= port <= 65535:
                     self._json(400, {"error": "Receiver port must be between 1 and 65535."})
                     return
+                connect_host = "127.0.0.1" if hostname.lower() == "localhost" else hostname
                 try:
-                    with socket.create_connection((hostname, port), timeout=1.5):
+                    with socket.create_connection((connect_host, port), timeout=1.5):
                         pass
                 except OSError:
                     self._json(409, {
