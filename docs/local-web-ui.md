@@ -73,6 +73,30 @@ The browser endpoint returns bounded summaries and timeline fields, not raw requ
 
 Use **Download JSON** to save the bounded, sanitized investigation response, or **Download Markdown** to create a human-readable report with the summary, findings, evidence coverage, limitations, next steps, and bounded timeline. Exports are generated in the browser from the same whitelisted response shown in the UI; raw provider records, request payloads, response bodies, headers, and credentials are not included.
 
+## Saved investigation history
+
+Every successful UI investigation is saved in the same local SQLite history database used by HookStorm. The **Investigation history & recurring issues** panel lets you:
+
+- Reopen a saved report without querying provider APIs or receiver evidence again.
+- Compare two saved snapshots by report status, evidence consistency, receiver completeness, matching-record count, timeline size, and finding identifiers.
+- Review finding identifiers that appear in multiple saved reports.
+
+Comparison is a snapshot comparison, not a live re-investigation. A finding is considered new or resolved only by its stable report identifier (or its title when no identifier is supplied). Recurring findings are grouped by identifier/title across the latest 200 saved investigations by default. This is local retrospective analysis, not background monitoring or an alerting service.
+
+Saved reports contain the same bounded, sanitized presentation model returned by the browser API. They may include event IDs, run IDs, source names, timestamps, status summaries, and selected diagnostic metadata. Keep the local history database private and inspect exports before sharing them.
+
+## First-time user path
+
+1. Start the included receiver: \`python examples/receiver.py\`.
+2. Start the console: \`hookstorm ui --scenarios-dir examples\`.
+3. Run a small scenario against the receiver, such as \`payment-retry.yaml\`.
+4. Open a delivery card and choose **Investigate this event**.
+5. For a first investigation without external credentials, select receiver JSONL/OTLP evidence if available and set provider source to **Do not query a provider**.
+6. Review source coverage and proof boundaries before interpreting a root-cause statement.
+7. Save the JSON or Markdown report, or reopen it later from local investigation history.
+
+The UI does not create evidence on its own. If no receiver evidence or provider source is configured, the report should remain unconfirmed or incomplete rather than infer a cause from missing data.
+
 ## Security boundary
 
 The console is deliberately local-only:
