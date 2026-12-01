@@ -631,6 +631,13 @@ def _quickstart_command(args: argparse.Namespace) -> int:
         raise FileExistsError(
             f"Refusing to overwrite existing demo report: {report_path}"
         )
+    scenario_path = Path(args.scenario_path).expanduser()
+    if report_path.resolve() == scenario_path.resolve():
+        raise ValueError("--report and --scenario-path must refer to different files")
+    if args.with_ci and report_path.resolve() == Path(
+        ".github/workflows/webhook-regression.yml"
+    ).resolve():
+        raise ValueError("--report must not overwrite the generated CI workflow")
 
     # The generic starter deliberately avoids requiring a secret before a user
     # has configured their receiver. Provider-specific templates retain signing.
