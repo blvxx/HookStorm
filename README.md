@@ -36,6 +36,7 @@ HookStorm helps reproduce these cases with repeatable YAML scenarios. It is a **
 | Diagnostics | Preflight checks for scenario, endpoint, signing secret, verification credentials, and optional DNS/TCP/TLS connectivity |
 | Reports | Self-contained HTML, JSON, and JUnit XML |
 | History | Local SQLite run history, sanitized JSON baselines, and regression comparisons for failures, coverage, and latency |
+| Investigation history | Saved local reports, snapshot comparison, recurring finding summaries, and sanitized JSON/Markdown exports |
 
 Each retry and duplicate delivery reuses the event ID and request body. Timestamped signatures are regenerated for each attempt. JSON and JUnit reports preserve scenario order even when the network execution order is reversed or concurrent.
 
