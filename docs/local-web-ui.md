@@ -39,7 +39,7 @@ Stop the server with Ctrl+C.
 - Recent sanitized run history from the same SQLite database used by the CLI.
 - Delivery-level outcomes, HTTP status codes, attempt counts, and business-state verification status.
 
-Use the CLI when you need to create HTML, JSON, or JUnit reports, compare baselines, or use advanced options that are not exposed in this first UI version.
+The run detail panel provides direct downloads for sanitized HTML, JSON, and JUnit XML reports. Use the CLI to compare baselines or access advanced options that are not exposed in the UI.
 
 ## Unified delivery investigation
 
