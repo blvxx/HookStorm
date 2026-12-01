@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 import sqlite3
 import threading
 import uuid
@@ -1410,7 +1411,7 @@ def find_linked_replay_runs(
         connection.close()
 
 
-_INVESTIGATION_ID_RE = __import__("re").compile(r"[a-f0-9]{32}\Z")
+_INVESTIGATION_ID_RE = re.compile(r"[a-f0-9]{32}\Z")
 _MAX_INVESTIGATION_BYTES = 1_048_576
 
 
