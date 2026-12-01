@@ -125,6 +125,41 @@ HookStorm запускает воспроизводимые сценарии п�
 
 Буду рад технической критике и примерам проблем, которые стоит добавить: [ссылка на GitHub]
 
+## Current product narrative after the Local Console work
+
+Lead with one concrete workflow instead of listing every integration:
+
+1. Run a deterministic webhook failure scenario against a local receiver.
+2. Inspect the delivery and the receiver-side evidence.
+3. Save a bounded investigation report.
+4. Reopen or compare reports as the evidence changes.
+5. Use recurring finding IDs to identify repeated classes of failure in the reports you have saved.
+
+Suggested message:
+
+> HookStorm helps backend teams test webhook receivers under unreliable delivery conditions, then investigate what happened using local run history and selected receiver/provider evidence. It is local-first, evidence-bounded, and does not silently replay production events.
+
+Be precise about the new history features: comparisons are between saved snapshots, and recurring findings are retrospective summaries over locally saved reports. They are not continuous monitoring, alerting, or proof that a root cause has been fixed.
+
+## Launch asset checklist
+
+- [ ] Record a 60–90 second walkthrough: run the commit-then-drop example, show processed_events: 1, open a unified investigation, save Markdown, then reopen the saved report.
+- [ ] Record a second short clip showing two saved snapshots and the finding/status comparison.
+- [ ] Use only synthetic event IDs, local demo state, and fake provider records in screenshots.
+- [ ] Add one screenshot of the investigation history panel and one screenshot of the report export.
+- [ ] Confirm the first-screen README links to onboarding, the local UI guide, and the end-to-end demo.
+- [ ] Prepare a short release note that explicitly labels snapshot comparison and retrospective finding aggregation as local history features, not monitoring.
+
+## First outreach sequence
+
+1. Ask 5–10 Python backend engineers who actually own webhook receivers to run the local demo. Keep invitations personal and ask about their current retry/idempotency test workflow.
+2. Share the commit-then-drop demo in relevant developer communities only where self-promotion is permitted. Lead with the failure mode and reproducible command.
+3. Publish the evidence-led investigation clip after the local history workflow is stable.
+4. Invite one or two testers to adapt a scenario to an isolated receiver; record friction and reproducible gaps.
+5. Review the user-validation targets before considering a broad Product Hunt or Hacker News launch.
+
+Do not claim adoption, testimonials, production readiness, or customer outcomes until independently observed and documented.
+
 ## Metrics to review weekly
 
 - Repository visits → unique visitors → stars (interest, not activation).
