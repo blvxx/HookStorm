@@ -439,3 +439,76 @@ def test_local_ui_compares_two_saved_investigations(ui_server, tmp_path) -> None
     assert comparison["current_status"] == "confirmed"
     assert comparison["new_findings"] == ["receiver_verified"]
     assert comparison["resolved_findings"] == ["receiver_missing"]
+
+
+def test_local_ui_downloads_sanitized_run_reports(ui_server, tmp_path) -> None:
+    _write_scenario(tmp_path)
+    _, base_url = ui_server
+    database = tmp_path / "history.sqlite3"
+    result = {
+        "schema_version": 1,
+        "tool": "HookStorm",
+        "version": "0.1.0a1",
+        "run_id": "run_ui_report_001",
+        "scenario": "UI report scenario",
+        "started_at": "2026-12-01T10:00:00+00:00",
+        "target": "http://127.0.0.1:8000/webhook",
+        "duration_ms": 15.0,
+        "summary": {
+            "total_deliveries": 1,
+            "passed": 1,
+            "failed": 0,
+            "attempts": 1,
+            "success": True,
+        },
+        "deliveries": [
+            {
+                "event_type": "order.created",
+                "event_id": "evt_report_001",
+                "duplicate_index": 0,
+                "passed": True,
+                "payload": {"secret": "must-not-be-exported"},
+                "attempts": [
+                    {
+                        "attempt": 1,
+                        "status_code": 200,
+                        "latency_ms": 15.0,
+                        "elapsed_ms": 0.0,
+                        "error": None,
+                        "expected_status": True,
+                        "expected_json": True,
+                        "passed": True,
+                        "request_headers": {"Authorization": "Bearer must-not-be-exported"},
+                    }
+                ],
+            }
+        ],
+    }
+    save_run(result, database)
+
+    expected = {
+        "html": ("text/html", ".html", "Delivery timeline"),
+        "json": ("application/json", ".json", "evt_report_001"),
+        "junit": ("application/xml", ".xml", "testsuite"),
+    }
+    for report_format, (content_type, extension, marker) in expected.items():
+        with urlopen(
+            base_url + f"/api/runs/run_ui_report_001/report.{report_format}",
+            timeout=5,
+        ) as response:
+            body = response.read().decode("utf-8")
+            assert response.status == 200
+            assert content_type in response.headers["Content-Type"]
+            assert response.headers["Content-Disposition"].endswith(
+                f'hookstorm-run_ui_report_001.{extension}"'
+            )
+            assert marker in body
+            assert "must-not-be-exported" not in body
+
+    with pytest.raises(HTTPError) as error:
+        urlopen(base_url + "/api/runs/run_ui_report_001/report.pdf", timeout=5)
+    assert error.value.code == 400
+
+    with pytest.raises(HTTPError) as error:
+        urlopen(base_url + "/api/runs/missing_run/report.html", timeout=5)
+    assert error.value.code == 404
