@@ -114,6 +114,25 @@ def test_local_ui_runs_scenario_through_core_and_reads_sanitized_history(
     assert loaded["deliveries"][0]["event_id"] == "evt_ui_local_001"
 
 
+def test_local_ui_preflight_confirms_a_listening_loopback_receiver(ui_server, receiver):
+    server, base_url = ui_server
+    target, _state = receiver
+    origin = f"http://127.0.0.1:{server.server_port}"
+    request = Request(
+        base_url + "/api/preflight",
+        data=json.dumps({"target": target + "/webhook"}).encode("utf-8"),
+        headers={
+            "Origin": origin,
+            "Content-Type": "application/json",
+            "X-HookStorm-Request": "1",
+        },
+    )
+    with urlopen(request, timeout=5) as response:
+        result = json.loads(response.read().decode("utf-8"))
+    assert response.status == 200
+    assert result["reachable"] is True
+
+
 def test_local_ui_preflight_rejects_remote_hosts_and_reports_unavailable_receiver(ui_server):
     server, base_url = ui_server
     origin = f"http://127.0.0.1:{server.server_port}"
@@ -122,6 +141,15 @@ def test_local_ui_preflight_rejects_remote_hosts_and_reports_unavailable_receive
         "Content-Type": "application/json",
         "X-HookStorm-Request": "1",
     }
+
+    malformed_host = Request(
+        base_url + "/api/preflight",
+        data=json.dumps({"target": "http://[invalid/webhook"}).encode("utf-8"),
+        headers=headers,
+    )
+    with pytest.raises(HTTPError) as host_error:
+        urlopen(malformed_host, timeout=5)
+    assert host_error.value.code == 400
 
     remote = Request(
         base_url + "/api/preflight",
