@@ -287,6 +287,26 @@ _INDEX_HTML = r"""<!doctype html>
               <div><label for="scenario-builder-attempts">Maximum attempts</label><input id="scenario-builder-attempts" type="number" min="1" max="10" step="1" value="1"></div>
               <div><label for="scenario-builder-backoff">Retry delay (ms)</label><input id="scenario-builder-backoff" type="number" min="0" max="60000" step="1" value="0"></div>
             </div>
+            <div class="subsection-title">Webhook signature</div>
+            <div class="form-grid">
+              <div><label for="scenario-builder-signature-provider">Signature provider</label><select id="scenario-builder-signature-provider"><option value="generic">Generic HMAC</option><option value="stripe">Stripe</option><option value="github">GitHub</option><option value="shopify">Shopify</option><option value="standard_webhooks">Standard Webhooks v1</option></select></div>
+              <div><label for="scenario-builder-signature-mode">Signature mode</label><select id="scenario-builder-signature-mode"><option value="none">No signature</option><option value="valid">Valid signature</option><option value="invalid">Invalid signature</option><option value="missing">Missing signature</option></select></div>
+              <div><label for="scenario-builder-signature-offset">Timestamp offset (seconds)</label><input id="scenario-builder-signature-offset" type="number" min="-86400" max="86400" step="1" value="0"></div>
+            </div>
+            <div class="field-help">For valid or invalid signatures, set HOOKSTORM_SECRET in the environment where HookStorm runs. Standard Webhooks requires a whsec_ secret. The secret is never entered here or saved in YAML.</div>
+            <div class="subsection-title">Verify receiver state after delivery</div>
+            <label class="source-chip"><input id="scenario-builder-verify-enabled" type="checkbox"> Enable read-only GET verification</label>
+            <div class="form-grid">
+              <div><label for="scenario-builder-verify-url">Verification URL</label><input id="scenario-builder-verify-url" type="url" maxlength="2048" placeholder="http://127.0.0.1:8000/__hookstorm/state"></div>
+              <div><label for="scenario-builder-verify-status">Expected HTTP status codes</label><input id="scenario-builder-verify-status" type="text" value="200" placeholder="200 or 200, 202"></div>
+              <div><label for="scenario-builder-verify-timeout">Verification timeout (ms)</label><input id="scenario-builder-verify-timeout" type="number" min="1" max="300000" step="1" value="5000"></div>
+              <div><label for="scenario-builder-verify-auth">Authentication</label><select id="scenario-builder-verify-auth"><option value="none">No authentication</option><option value="bearer">Bearer token</option><option value="api_key">API key</option></select></div>
+              <div><label for="scenario-builder-verify-env">Credential environment variable</label><input id="scenario-builder-verify-env" type="text" maxlength="128" placeholder="HOOKSTORM_VERIFY_TOKEN"></div>
+              <div><label for="scenario-builder-verify-header">API-key header (optional)</label><input id="scenario-builder-verify-header" type="text" maxlength="128" value="X-API-Key"></div>
+            </div>
+            <label for="scenario-builder-verify-json">Expected receiver state (JSON object)</label>
+            <textarea id="scenario-builder-verify-json" rows="4" spellcheck="false" placeholder='{"processed_events":1}'></textarea>
+            <div class="field-help">The endpoint must expose read-only state for the current run. HookStorm sends X-HookStorm-Run. Credentials are read from environment variables, never from this form. This local console accepts loopback verification URLs only; use the CLI with its explicit remote-target options for remote HTTPS checks.</div>
             <div class="field-help">Use synthetic test data only. Do not put credentials, API keys, or real customer data into a scenario file.</div>
             <button class="primary" id="scenario-create-submit" type="submit">Validate and save scenario</button>
             <div class="status" id="scenario-create-status" role="status" aria-live="polite"></div>
@@ -1342,6 +1362,30 @@ _INDEX_HTML = r"""<!doctype html>
           max_attempts: Number($("scenario-builder-attempts").value),
           backoff_ms: Number($("scenario-builder-backoff").value)
         };
+        body.delivery.signature_provider = $("scenario-builder-signature-provider").value;
+        body.delivery.signature = $("scenario-builder-signature-mode").value;
+        body.delivery.signature_timestamp_offset_seconds = Number($("scenario-builder-signature-offset").value);
+        if ($("scenario-builder-verify-enabled").checked) {
+          const verifyStatus = $("scenario-builder-verify-status").value.split(",").map((value) => Number(value.trim()));
+          if (!verifyStatus.length || verifyStatus.some((value) => !Number.isInteger(value) || value < 100 || value > 599)) {
+            throw new Error("Verification statuses must be HTTP codes from 100 to 599.");
+          }
+          const verify = {
+            url: $("scenario-builder-verify-url").value.trim(),
+            expect_status: verifyStatus,
+            expect_json: parseJsonObject($("scenario-builder-verify-json").value, "Expected receiver state", false),
+            timeout_ms: Number($("scenario-builder-verify-timeout").value)
+          };
+          const authType = $("scenario-builder-verify-auth").value;
+          const envName = $("scenario-builder-verify-env").value.trim();
+          if (authType !== "none") {
+            if (!envName) throw new Error("Enter the environment variable name for verification credentials.");
+            verify.auth = authType === "bearer"
+              ? {type: "bearer", token_env: envName}
+              : {type: "api_key", key_env: envName, header: $("scenario-builder-verify-header").value.trim() || "X-API-Key"};
+          }
+          body.verify = verify;
+        }
         const created = await api("/api/scenarios", {
           method: "POST",
           headers: {"Content-Type": "application/json", "X-HookStorm-Request": "1"},
@@ -1947,6 +1991,7 @@ def create_server(
                         "name": name.strip(),
                         "description": description.strip(),
                         "delivery": payload.get("delivery", {}),
+                        "verify": payload.get("verify"),
                         "retry": {
                             "max_attempts": max_attempts,
                             "backoff_ms": backoff_ms,

@@ -67,6 +67,11 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         assert "Create a scenario with a simple form" in html
         assert 'id="scenario-builder-events"' in html
         assert 'data-field="payload"' in html
+        assert "scenario-builder-signature-provider" in html
+        assert "scenario-builder-signature-mode" in html
+        assert "scenario-builder-verify-enabled" in html
+        assert "scenario-builder-verify-url" in html
+        assert "scenario-builder-verify-env" in html
         assert "scenario-add-event" in html
         assert "scenario-builder-duplicates" in html
         assert "scenario-builder-order" in html
@@ -175,6 +180,61 @@ def test_local_ui_creates_valid_scenario_and_prevents_overwrite(ui_server, tmp_p
         urlopen(request(), timeout=5)
     assert error.value.code == 409
     assert len(list(tmp_path.glob("*.yaml"))) == 1
+
+
+def test_local_ui_creates_signature_and_business_state_verification_scenario(ui_server, tmp_path) -> None:
+    server, base_url = ui_server
+    origin = f"http://127.0.0.1:{server.server_port}"
+    payload = {
+        "name": "Signed and verified webhook",
+        "events": [{
+            "id": "payment.succeeded",
+            "event_id": "evt_signed_payment_001",
+            "payload": {"payment_id": "pay_demo_001"},
+            "expect_status": [200],
+        }],
+        "delivery": {
+            "signature": "valid",
+            "signature_provider": "stripe",
+            "signature_timestamp_offset_seconds": -30,
+        },
+        "max_attempts": 2,
+        "backoff_ms": 50,
+        "verify": {
+            "url": "http://127.0.0.1:8000/__hookstorm/state",
+            "expect_status": [200, 202],
+            "expect_json": {"processed_events": 1},
+            "timeout_ms": 2500,
+            "auth": {"type": "bearer", "token_env": "HOOKSTORM_VERIFY_TOKEN"},
+        },
+    }
+    request = Request(
+        base_url + "/api/scenarios",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Origin": origin,
+            "Content-Type": "application/json",
+            "X-HookStorm-Request": "1",
+        },
+    )
+    with urlopen(request, timeout=5) as response:
+        assert response.status == 201
+        created = json.loads(response.read().decode("utf-8"))["scenario"]
+
+    scenario = load_scenario(tmp_path / created["file"])
+    assert scenario["delivery"]["signature"] == "valid"
+    assert scenario["delivery"]["signature_provider"] == "stripe"
+    assert scenario["delivery"]["signature_timestamp_offset_seconds"] == -30
+    assert scenario["verify"] == {
+        "url": "http://127.0.0.1:8000/__hookstorm/state",
+        "expect_status": [200, 202],
+        "expect_json": {"processed_events": 1},
+        "timeout_ms": 2500,
+        "auth": {"type": "bearer", "token_env": "HOOKSTORM_VERIFY_TOKEN"},
+    }
+    saved_text = (tmp_path / created["file"]).read_text(encoding="utf-8")
+    assert "HOOKSTORM_VERIFY_TOKEN" in saved_text
+    assert "actual-secret-value" not in saved_text
 
 
 def test_local_ui_rejects_invalid_scenario_without_creating_a_file(ui_server, tmp_path) -> None:
