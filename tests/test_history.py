@@ -93,6 +93,33 @@ def delivery(
     }
 
 
+def test_existing_history_database_gains_new_tables_without_losing_runs(tmp_path) -> None:
+    database = tmp_path / "legacy-history.sqlite3"
+    result = make_result("run_legacy_001")
+    save_run(result, database)
+
+    # Simulate a database created by an earlier HookStorm version before
+    # replay-attempt and investigation-history tables were introduced.
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TABLE replay_attempts")
+        connection.execute("DROP TABLE investigations")
+        connection.commit()
+
+    restored = get_run("run_legacy_001", database)
+    assert restored["run_id"] == result["run_id"]
+    assert restored["deliveries"] == result["deliveries"]
+    assert list_runs(database)[0]["run_id"] == result["run_id"]
+
+    with sqlite3.connect(database) as connection:
+        tables = {
+            row[0]
+            for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            )
+        }
+    assert {"runs", "replay_attempts", "investigations"} <= tables
+
+
 def test_save_list_and_get_run_round_trip(tmp_path) -> None:
     database = tmp_path / "hookstorm" / "history.sqlite3"
     result = make_result("run_001")
