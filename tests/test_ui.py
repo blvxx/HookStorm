@@ -60,6 +60,10 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         assert "hookstorm demo" in html
         assert "python examples/receiver.py" in html
         assert "Full first-run guide" in html
+        assert "This checks whether a process is listening" in html
+        assert "does not send a webhook" in html
+        assert "TCP connection succeeded" in html
+        assert "updateRunButton" in html
         assert "application/json;charset=utf-8" in html
         assert response.headers["Content-Security-Policy"]
 
@@ -79,6 +83,21 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
             "valid": True,
         }
     ]
+
+
+def test_local_ui_shows_actionable_empty_scenario_state(ui_server) -> None:
+    _, base_url = ui_server
+
+    with urlopen(base_url + "/", timeout=5) as response:
+        html = response.read().decode("utf-8")
+        assert response.status == 200
+
+    assert 'id="scenario-empty"' in html
+    assert "Let’s create your first scenario" in html
+    assert "hookstorm quickstart" in html
+    assert "hookstorm ui --scenarios-dir examples" in html
+    assert "No runnable scenarios yet" in html
+    assert "hookstorm validate FILE.yaml" in html
 
 
 def test_local_ui_runs_scenario_through_core_and_reads_sanitized_history(
