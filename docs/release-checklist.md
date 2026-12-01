@@ -1,6 +1,6 @@
 # Release checklist
 
-The latest published GitHub pre-release is `v0.1.0a2`. The current source candidate is `0.1.0a3`; it is not released until the reviewed `main` commit is tagged and the release workflow succeeds. Do not publish a stable release until every required gate below is complete.
+HookStorm remains in the alpha pre-release stage. The package version is recorded in `pyproject.toml` and `src/hookstorm/__init__.py`; tag and release only the exact reviewed `main` commit after every required gate below is complete. Do not publish a stable release until the project owner explicitly makes that decision.
 
 ## Before tagging
 
