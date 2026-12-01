@@ -31,6 +31,7 @@ jobs:
         run: |
           python -m pytest tests/test_desktop.py tests/test_ui.py -q
           hookstorm-desktop --version
+          hookstorm-desktop --smoke-test
 
       - name: Build self-contained desktop application
         run: python -m PyInstaller --noconfirm --clean --windowed --onedir --name HookStorm --collect-all PySide6 --collect-all shiboken6 --collect-all hookstorm packaging/desktop_entry.py
@@ -42,8 +43,10 @@ jobs:
           if (!(Test-Path $exe)) { throw "Packaged executable not found: $exe" }
           $version = & $exe --version
           if ($LASTEXITCODE -ne 0 -or $version -notmatch "^HookStorm ") {
-            throw "Packaged executable smoke test failed: $version"
+            throw "Packaged executable version check failed: $version"
           }
+          & $exe --smoke-test
+          if ($LASTEXITCODE -ne 0) { throw "Packaged desktop UI smoke test failed" }
           Write-Host $version
         shell: pwsh
 
