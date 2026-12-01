@@ -60,6 +60,12 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         assert "hookstorm demo" in html
         assert "python examples/receiver.py" in html
         assert "Full first-run guide" in html
+        assert "This checks whether a process is listening" in html
+        assert "does not send a webhook" in html
+        assert "TCP connection succeeded" in html
+        assert "updateRunButton" in html
+        assert "Create a scenario with a simple form" in html
+        assert "scenario-builder-payload" in html
         assert "application/json;charset=utf-8" in html
         assert response.headers["Content-Security-Policy"]
 
@@ -79,6 +85,94 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
             "valid": True,
         }
     ]
+
+
+
+def test_local_ui_shows_actionable_empty_scenario_state(ui_server) -> None:
+    _, base_url = ui_server
+
+    with urlopen(base_url + "/", timeout=5) as response:
+        html = response.read().decode("utf-8")
+        assert response.status == 200
+
+    assert 'id="scenario-empty"' in html
+    assert "Let’s create your first scenario" in html
+    assert "hookstorm quickstart" in html
+    assert "No runnable scenarios yet" in html
+    assert "hookstorm validate FILE.yaml" in html
+
+
+def test_local_ui_creates_valid_scenario_and_prevents_overwrite(ui_server, tmp_path) -> None:
+    server, base_url = ui_server
+    origin = f"http://127.0.0.1:{server.server_port}"
+    payload = {
+        "name": "Generated order scenario",
+        "event_type": "order.created",
+        "event_id": "evt_generated_order_001",
+        "event_payload": {"order_id": "order_demo_001", "amount": 4990},
+        "expect_status": 201,
+        "max_attempts": 2,
+        "backoff_ms": 25,
+    }
+
+    def request() -> Request:
+        return Request(
+            base_url + "/api/scenarios",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={
+                "Origin": origin,
+                "Content-Type": "application/json",
+                "X-HookStorm-Request": "1",
+            },
+        )
+
+    with urlopen(request(), timeout=5) as response:
+        assert response.status == 201
+        created = json.loads(response.read().decode("utf-8"))["scenario"]
+
+    assert created["valid"] is True
+    assert created["events"] == 1
+    assert created["file"] == "generated-order-scenario.yaml"
+    scenario = load_scenario(tmp_path / created["file"])
+    assert scenario["name"] == payload["name"]
+    assert scenario["events"][0]["id"] == payload["event_type"]
+    assert scenario["events"][0]["event_id"] == payload["event_id"]
+    assert scenario["events"][0]["payload"] == payload["event_payload"]
+    assert scenario["events"][0]["expect_status"] == [201]
+    assert scenario["retry"]["max_attempts"] == 2
+    assert scenario["retry"]["backoff_ms"] == 25
+
+    with pytest.raises(HTTPError) as error:
+        urlopen(request(), timeout=5)
+    assert error.value.code == 409
+    assert len(list(tmp_path.glob("*.yaml"))) == 1
+
+
+def test_local_ui_rejects_invalid_scenario_without_creating_a_file(ui_server, tmp_path) -> None:
+    server, base_url = ui_server
+    origin = f"http://127.0.0.1:{server.server_port}"
+    request = Request(
+        base_url + "/api/scenarios",
+        data=json.dumps({
+            "name": "Invalid retry scenario",
+            "event_type": "order.created",
+            "event_id": "evt_invalid_001",
+            "event_payload": {"ok": True},
+            "expect_status": 200,
+            "max_attempts": 11,
+            "backoff_ms": 0,
+        }).encode("utf-8"),
+        headers={
+            "Origin": origin,
+            "Content-Type": "application/json",
+            "X-HookStorm-Request": "1",
+        },
+    )
+
+    with pytest.raises(HTTPError) as error:
+        urlopen(request, timeout=5)
+    assert error.value.code == 400
+    assert list(tmp_path.glob("*.yaml")) == []
 
 
 def test_local_ui_runs_scenario_through_core_and_reads_sanitized_history(
