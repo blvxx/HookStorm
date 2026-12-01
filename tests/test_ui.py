@@ -54,6 +54,9 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         assert response.status == 200
         assert "HookStorm" in html
         assert "Local Console" in html
+        assert "Download JSON" in html
+        assert "Download Markdown" in html
+        assert "application/json;charset=utf-8" in html
         assert response.headers["Content-Security-Policy"]
 
     with urlopen(base_url + "/api/health", timeout=5) as response:
