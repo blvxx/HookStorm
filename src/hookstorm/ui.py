@@ -1223,6 +1223,8 @@ _INDEX_HTML = r"""<!doctype html>
       }
     });
 
+    let nextScenarioEventNumber = 2;
+
     function updateEventRemoveButtons() {
       const cards = Array.from($("scenario-builder-events").querySelectorAll("[data-event-card]"));
       for (const card of cards) card.querySelector(".remove-event").disabled = cards.length <= 1;
@@ -1247,7 +1249,7 @@ _INDEX_HTML = r"""<!doctype html>
         grid.appendChild(wrap);
       };
       addInput("Event type", "event-type", data.id || "order.updated");
-      addInput("Event ID", "event-id", data.event_id || ("evt_order_updated_" + (container.children.length + 1)));
+      addInput("Event ID", "event-id", data.event_id || ("evt_order_updated_" + nextScenarioEventNumber++));
       addInput("Expected HTTP status codes", "expect-status", (data.expect_status || [200]).join(", "));
       card.appendChild(grid);
       const payloadLabel = node("label", "", "JSON payload");
@@ -1293,7 +1295,9 @@ _INDEX_HTML = r"""<!doctype html>
     }
 
     function collectScenarioEvents() {
-      return Array.from($("scenario-builder-events").querySelectorAll("[data-event-card]")).map((card, index) => {
+      const cards = Array.from($("scenario-builder-events").querySelectorAll("[data-event-card]"));
+      if (cards.length > 20) throw new Error("The visual builder supports up to 20 events. Use YAML for larger scenarios.");
+      return cards.map((card, index) => {
         const field = (name) => card.querySelector('[data-field="' + name + '"]').value.trim();
         const statuses = field("expect-status").split(",").map((value) => Number(value.trim()));
         if (!statuses.length || statuses.some((value) => !Number.isInteger(value) || value < 100 || value > 599)) {
@@ -1311,7 +1315,14 @@ _INDEX_HTML = r"""<!doctype html>
       });
     }
 
-    $("scenario-add-event").addEventListener("click", () => addScenarioEventCard());
+    $("scenario-add-event").addEventListener("click", () => {
+      const count = $("scenario-builder-events").querySelectorAll("[data-event-card]").length;
+      if (count >= 20) {
+        scenarioCreateStatus("The visual builder supports up to 20 events. Use YAML for larger scenarios.", "error");
+        return;
+      }
+      addScenarioEventCard();
+    });
     $("scenario-create-form").addEventListener("submit", async (event) => {
       event.preventDefault();
       const submit = $("scenario-create-submit");
