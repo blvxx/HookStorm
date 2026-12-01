@@ -256,6 +256,7 @@ def test_changelog_has_one_unreleased_placeholder_and_versioned_alpha_notes() ->
     assert "receiver readiness check" in a3_section
     assert "three-step Quickstart panel" in a3_section
 
+
 def test_dependency_floors_include_patched_build_and_yaml_versions() -> None:
     import tomllib
 
