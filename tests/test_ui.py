@@ -8,7 +8,7 @@ from urllib.request import Request, urlopen
 import pytest
 
 from hookstorm.config import load_scenario, scenario_fingerprint
-from hookstorm.history import save_run
+from hookstorm.history import save_investigation, save_run
 from hookstorm.ui import create_server
 
 
@@ -395,3 +395,47 @@ def test_local_ui_exposes_sanitized_read_only_mcp_investigation(ui_server, tmp_p
     with urlopen(base_url + "/api/recurring-findings", timeout=5) as response:
         recurring = json.loads(response.read().decode("utf-8"))
     assert recurring["scanned_investigations"] == 1
+
+
+def test_local_ui_compares_two_saved_investigations(ui_server, tmp_path) -> None:
+    server, base_url = ui_server
+    database = tmp_path / "history.sqlite3"
+
+    def snapshot(status: str, finding: str) -> dict:
+        return {
+            "event_id": "evt_ui_compare",
+            "read_only": True,
+            "investigation_report": {
+                "status": status,
+                "evidence": {"consistency_status": status},
+                "findings": [{"id": finding, "title": finding}],
+            },
+            "receiver_evidence": {
+                "matching_record_count": 1 if status == "confirmed" else 0,
+                "evidence_integrity": {"complete": status == "confirmed"},
+            },
+            "timeline": [{"kind": "receiver"}] if status == "confirmed" else [],
+        }
+
+    baseline_id = save_investigation(snapshot("incomplete", "receiver_missing"), database)
+    current_id = save_investigation(snapshot("confirmed", "receiver_verified"), database)
+    origin = f"http://127.0.0.1:{server.server_port}"
+    request = Request(
+        base_url + "/api/investigations/compare",
+        data=json.dumps({
+            "baseline_id": baseline_id,
+            "current_id": current_id,
+        }).encode("utf-8"),
+        headers={
+            "Origin": origin,
+            "Content-Type": "application/json",
+            "X-HookStorm-Request": "1",
+        },
+    )
+    with urlopen(request, timeout=5) as response:
+        comparison = json.loads(response.read().decode("utf-8"))["comparison"]
+
+    assert comparison["baseline_status"] == "incomplete"
+    assert comparison["current_status"] == "confirmed"
+    assert comparison["new_findings"] == ["receiver_verified"]
+    assert comparison["resolved_findings"] == ["receiver_missing"]
