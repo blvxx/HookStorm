@@ -1668,7 +1668,7 @@ def create_server(
                     hostname = parsed.hostname
                     parsed_port = parsed.port
                 except ValueError:
-                    self._json(400, {"error": "Receiver URL contains an invalid host or port."})
+                    self._json(400, {"error": "Receiver URL contains an invalid port or host."})
                     return
                 if (
                     parsed.scheme != "http"
