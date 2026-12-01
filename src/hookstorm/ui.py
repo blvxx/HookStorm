@@ -72,6 +72,18 @@ _INDEX_HTML = r"""<!doctype html>
     }
     .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 12px rgba(66,214,164,.75); }
     .intro { margin: 0 0 24px; max-width: 760px; color: #b7c4d9; line-height: 1.6; font-size: 14px; }
+    .quickstart {
+      display: grid; grid-template-columns: minmax(180px,.8fr) repeat(3,minmax(0,1fr));
+      gap: 12px; align-items: start; margin: 0 0 22px; padding: 17px 18px;
+      border: 1px solid #2d4261; border-radius: 14px; background: rgba(18,31,52,.72);
+    }
+    .quickstart h2 { margin: 5px 0 6px; font-size: 14px; }
+    .quickstart p { margin: 0; color: #9eafc8; font-size: 11px; line-height: 1.55; }
+    .quick-step { min-width: 0; border-left: 1px solid #34435d; padding-left: 12px; }
+    .quick-step strong { display: block; color: #dce8f8; font-size: 11px; margin-bottom: 5px; }
+    .quickstart code { color: #b9d3ff; font-size: 10px; overflow-wrap: anywhere; }
+    .quickstart a { color: #9cc4ff; text-decoration: none; }
+    .quickstart a:hover, .quickstart a:focus-visible { text-decoration: underline; }
     .stats { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; margin-bottom: 18px; }
     .stat, .panel {
       background: linear-gradient(180deg, rgba(23,34,56,.96), rgba(17,26,45,.96));
@@ -174,6 +186,8 @@ _INDEX_HTML = r"""<!doctype html>
       .stats { grid-template-columns: 1fr; gap: 9px; }
       .stat { padding: 14px 16px; } .stat-value { font-size: 23px; } .panel { padding: 17px; }
       .form-grid, .investigation-grid { grid-template-columns: 1fr; }
+      .quickstart { grid-template-columns: 1fr; gap: 12px; }
+      .quick-step { border-left: 0; border-top: 1px solid #34435d; padding: 10px 0 0; }
       .timeline-entry { grid-template-columns: 1fr; gap: 4px; }
     }
   </style>
@@ -192,6 +206,26 @@ _INDEX_HTML = r"""<!doctype html>
     </header>
 
     <p class="intro">Run your existing YAML scenarios against a local receiver and inspect sanitized run history. The browser console does not contain a second test engine: each run is executed by HookStorm's existing core.</p>
+
+    <section class="quickstart" aria-label="First run guide">
+      <div>
+        <div class="eyebrow">New here?</div>
+        <h2>Start with three small steps</h2>
+        <p>No provider account or production endpoint is needed. Keep the receiver on this machine.</p>
+      </div>
+      <div class="quick-step">
+        <strong>1 · Check the installation</strong>
+        <p>In a terminal, run <code>hookstorm demo</code>. It starts its own temporary receiver and writes a report.</p>
+      </div>
+      <div class="quick-step">
+        <strong>2 · Start a test receiver</strong>
+        <p>From the repository, run <code>python examples/receiver.py</code>, then choose a YAML scenario below.</p>
+      </div>
+      <div class="quick-step">
+        <strong>3 · Run and inspect</strong>
+        <p>Keep the target on <code>127.0.0.1</code>. Open a recent run to inspect attempts and download a report. <a href="https://github.com/blvxx/HookStorm/blob/main/docs/onboarding.md">Full first-run guide</a>.</p>
+      </div>
+    </section>
 
     <section class="stats" aria-label="Recent activity">
       <div class="stat"><div class="stat-label">Runs in recent history</div><div class="stat-value" id="stat-runs">—</div><div class="stat-note">Latest 30 entries</div></div>
