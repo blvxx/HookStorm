@@ -15,7 +15,17 @@ from urllib.parse import unquote, urlsplit
 
 from hookstorm import __version__
 from hookstorm.config import load_scenario, scenario_fingerprint
-from hookstorm.history import HistoryError, get_run, list_runs, save_run
+from hookstorm.history import (
+    HistoryError,
+    compare_investigations,
+    get_investigation,
+    get_run,
+    list_investigations,
+    list_runs,
+    recurring_investigation_findings,
+    save_investigation,
+    save_run,
+)
 from hookstorm.runner import run_scenario
 
 _MAX_REQUEST_BYTES = 16 * 1024
@@ -1201,6 +1211,26 @@ def create_server(
                 except HistoryError as exc:
                     self._json(500, {"error": str(exc)[:400]})
                 return
+            if path == "/api/investigations":
+                try:
+                    self._json(200, {"investigations": list_investigations(self.server.history_db)})
+                except HistoryError as exc:
+                    self._json(500, {"error": str(exc)[:400]})
+                return
+            if path == "/api/recurring-findings":
+                try:
+                    self._json(200, recurring_investigation_findings(self.server.history_db))
+                except HistoryError as exc:
+                    self._json(500, {"error": str(exc)[:400]})
+                return
+            investigation_prefix = "/api/investigations/"
+            if path.startswith(investigation_prefix):
+                investigation_id = unquote(path[len(investigation_prefix):])
+                try:
+                    self._json(200, get_investigation(investigation_id, self.server.history_db))
+                except HistoryError:
+                    self._json(404, {"error": "Investigation not found in local history."})
+                return
             prefix = "/api/runs/"
             if path.startswith(prefix):
                 run_id = unquote(path[len(prefix):])
@@ -1361,7 +1391,12 @@ def create_server(
             try:
                 investigator = self._get_investigation_handler()
                 result = investigator(**tool_arguments)
-                self._json(200, {"investigation": _investigation_view(result)})
+                safe_result = _investigation_view(result)
+                investigation_id = save_investigation(safe_result, self.server.history_db)
+                self._json(
+                    200,
+                    {"investigation": safe_result, "investigation_id": investigation_id},
+                )
             except RuntimeError as exc:
                 self._json(
                     503,
@@ -1389,7 +1424,7 @@ def create_server(
                 self._json(403, {"error": "Request origin was not accepted."})
                 return
             request_path = urlsplit(self.path).path
-            if request_path not in {"/api/runs", "/api/investigations"}:
+            if request_path not in {"/api/runs", "/api/investigations", "/api/investigations/compare"}:
                 self._json(404, {"error": "Not found."})
                 return
             media_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
@@ -1415,6 +1450,20 @@ def create_server(
 
             if request_path == "/api/investigations":
                 self._handle_investigation(payload)
+                return
+            if request_path == "/api/investigations/compare":
+                baseline_id = payload.get("baseline_id")
+                current_id = payload.get("current_id")
+                if not isinstance(baseline_id, str) or not isinstance(current_id, str):
+                    self._json(400, {"error": "Choose a baseline and current investigation."})
+                    return
+                try:
+                    comparison = compare_investigations(
+                        baseline_id, current_id, self.server.history_db
+                    )
+                    self._json(200, {"comparison": comparison})
+                except HistoryError as exc:
+                    self._json(400, {"error": str(exc)[:400]})
                 return
 
             try:
