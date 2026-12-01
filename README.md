@@ -44,16 +44,24 @@ Each retry and duplicate delivery reuses the event ID and request body. Timestam
 
 **Requirements:** Python 3.11 or newer.
 
-After installation, try the self-contained demo. It starts a temporary receiver on loopback,
-exercises retry and duplicate delivery, and writes an HTML report without contacting an
-external service:
+After installation, use the one-command quickstart:
 
 ```bash
-hookstorm demo
+hookstorm quickstart
 ```
 
+It runs a retry/duplicate self-test against a temporary loopback receiver, writes an HTML report,
+and creates `scenarios/webhook.yaml` for your own receiver. The generic starter does not require
+a signing secret, create a CI workflow, or contact an external endpoint. Review the YAML before
+using it against a real integration. Add a GitHub Actions staging workflow with
+`hookstorm quickstart --with-ci`; configure staging credentials in GitHub rather than in the YAML.
+
+To run only the built-in demo without creating a scenario, use `hookstorm demo`. Browse the
+[scenario catalog](docs/scenario-catalog.md) for ready-made retry, duplicate, ordering, timeout,
+fault-injection, and signature examples.
+
 For the full receiver-log-to-MCP-investigation demonstration, see the [end-to-end demo walkthrough](docs/demo-walkthrough.md).
-For the browser-based local console, see the [Local Web UI guide](docs/local-web-ui.md). For a step-by-step first run, see the [onboarding guide](docs/onboarding.md).
+For the browser-based local console, see the [Local Web UI guide](docs/local-web-ui.md) and the [onboarding guide](docs/onboarding.md).
 
 ### 1. Install from source
 
