@@ -94,6 +94,9 @@ def test_release_workflow_smoke_tests_wheel_and_source_distribution() -> None:
     ).read_text(encoding="utf-8")
     assert '"init"' in package_smoke
     assert '"--no-workflow"' in package_smoke
+    assert '"quickstart"' in package_smoke
+    assert '"quickstart-scenario.yaml"' in package_smoke
+    assert '"quickstart-report.html"' in package_smoke
     assert '"validate"' in package_smoke
     assert '"--all"' in package_smoke
     assert "smoke-scenario.yaml" in package_smoke
