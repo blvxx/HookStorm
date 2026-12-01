@@ -367,3 +367,31 @@ def test_local_ui_exposes_sanitized_read_only_mcp_investigation(ui_server, tmp_p
     assert calls[0]["shopify_until"] == "2h"
     assert calls[0]["shopify_status"] is None
     assert calls[0]["provider_source"] == "shopify"
+
+    with urlopen(base_url + "/api/investigations", timeout=5) as response:
+        saved = json.loads(response.read().decode("utf-8"))["investigations"]
+    assert len(saved) == 1
+    investigation_id = saved[0]["investigation_id"]
+    assert len(investigation_id) == 32
+    with urlopen(base_url + "/api/investigations/" + investigation_id, timeout=5) as response:
+        reopened = json.loads(response.read().decode("utf-8"))
+    assert reopened["investigation"]["event_id"] == "evt_ui_local_001"
+
+    compare_request = Request(
+        base_url + "/api/investigations/compare",
+        data=json.dumps({
+            "baseline_id": investigation_id,
+            "current_id": "0" * 32,
+        }).encode("utf-8"),
+        headers={
+            "Origin": origin,
+            "Content-Type": "application/json",
+            "X-HookStorm-Request": "1",
+        },
+    )
+    with pytest.raises(HTTPError) as compare_error:
+        urlopen(compare_request, timeout=5)
+    assert compare_error.value.code == 400
+    with urlopen(base_url + "/api/recurring-findings", timeout=5) as response:
+        recurring = json.loads(response.read().decode("utf-8"))
+    assert recurring["scanned_investigations"] == 1
