@@ -245,9 +245,8 @@ def test_changelog_has_one_unreleased_placeholder_and_versioned_alpha_notes() ->
     release_heading = versioned_sections[0]
     assert changelog.index("## Unreleased") < changelog.index(release_heading)
     release_section = changelog.split(release_heading, 1)[1]
-    assert "local-only browser console via `hookstorm ui`" in release_section
-    assert "sanitized UI investigation snapshots" in release_section
-    assert "HTML, JSON, and JUnit XML report downloads" in release_section
+    assert "receiver readiness check" in release_section
+    assert "three-step Quickstart panel" in release_section
 
 def test_dependency_floors_include_patched_build_and_yaml_versions() -> None:
     import tomllib

@@ -67,7 +67,7 @@ def test_initialize_project_creates_valid_scenario_and_workflow(tmp_path) -> Non
     assert "hookstorm doctor" in preflight["run"]
     assert "--connect" in preflight["run"]
     assert "--allow-insecure-http" in preflight["run"]
-    assert HOOKSTORM_INSTALL_REF == "90454183f795194c190b4d52bab578fd75e52427"
+    assert HOOKSTORM_INSTALL_REF == "ccd9b263f8f82e59b2fd0aaa56df5aa496c459d0"
     assert len(HOOKSTORM_INSTALL_REF) == 40
     assert all(character in "0123456789abcdef" for character in HOOKSTORM_INSTALL_REF)
     assert f"git+https://github.com/blvxx/HookStorm.git@{HOOKSTORM_INSTALL_REF}" in workflow_text

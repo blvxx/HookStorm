@@ -4,6 +4,11 @@
 
 _No changes yet._
 
+## 0.1.0a3 — Local receiver preflight (2026-12-01)
+
+- Add a receiver readiness check to the local UI. It verifies TCP reachability for loopback targets without sending a webhook event and provides actionable guidance when the receiver is not running.
+- Add a three-step Quickstart panel to the local UI for first-time users.
+
 ## 0.1.0a2 — Local console and investigation history (2026-12-01)
 
 - Add direct sanitized HTML, JSON, and JUnit XML report downloads to the local Web UI run details.
