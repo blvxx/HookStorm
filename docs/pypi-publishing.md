@@ -1,6 +1,6 @@
 # Publishing HookStorm to PyPI
 
-HookStorm has published GitHub alpha pre-releases through **0.1.0a2**. The matching wheel and source archive are attached to the GitHub Releases. **PyPI publication has not been enabled.** The current package version is recorded in `pyproject.toml` and `src/hookstorm/__init__.py`; never reuse an old release tag for a new build.
+HookStorm distributes alpha pre-releases through GitHub Releases, with the matching wheel and source archive attached. **PyPI publication has not been enabled.** The current package version is recorded in `pyproject.toml` and `src/hookstorm/__init__.py`; never reuse an old release tag for a new build.
 
 ## One-time account setup
 
