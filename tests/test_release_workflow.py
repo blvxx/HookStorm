@@ -182,7 +182,10 @@ def test_published_release_attaches_validated_distributions_with_limited_permiss
     workflow = yaml.load(workflow_path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
 
     attach = workflow["jobs"]["attach"]
-    assert attach["if"] == "github.event_name == 'release' && github.event.action == 'published'"
+    assert attach["if"] == (
+        "(github.event_name == 'release' && github.event.action == 'published') "
+        "|| github.event_name == 'workflow_dispatch'"
+    )
     assert attach["needs"] == "build"
     assert attach["permissions"] == {"contents": "write"}
 
