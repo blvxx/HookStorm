@@ -126,7 +126,7 @@ def run_desktop(*, smoke_test: bool = False) -> int:
     if smoke_test:
         QTimer.singleShot(15_000, app.quit)
     try:
-        result = int(app.exec())
+        app.exec()
         return 0 if not smoke_test or window.smoke_loaded() else 3
     finally:
         stop_server()
@@ -135,7 +135,8 @@ def run_desktop(*, smoke_test: bool = False) -> int:
 def main() -> int:
     """Console entry point for launching the optional desktop shell."""
     if "--version" in sys.argv[1:]:
-        print(f"HookStorm {__version__}")
+        if sys.stdout is not None:
+            print(f"HookStorm {__version__}")
         return 0
     return run_desktop(smoke_test="--smoke-test" in sys.argv[1:])
 
