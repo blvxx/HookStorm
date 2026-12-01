@@ -65,7 +65,11 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         assert "TCP connection succeeded" in html
         assert "updateRunButton" in html
         assert "Create a scenario with a simple form" in html
-        assert "scenario-builder-payload" in html
+        assert 'id="scenario-builder-events"' in html
+        assert 'data-field="payload"' in html
+        assert "scenario-add-event" in html
+        assert "scenario-builder-duplicates" in html
+        assert "scenario-builder-order" in html
         assert "application/json;charset=utf-8" in html
         assert response.headers["Content-Security-Policy"]
 
@@ -107,10 +111,28 @@ def test_local_ui_creates_valid_scenario_and_prevents_overwrite(ui_server, tmp_p
     origin = f"http://127.0.0.1:{server.server_port}"
     payload = {
         "name": "Generated order scenario",
-        "event_type": "order.created",
-        "event_id": "evt_generated_order_001",
-        "event_payload": {"order_id": "order_demo_001", "amount": 4990},
-        "expect_status": 201,
+        "events": [
+            {
+                "id": "order.created",
+                "event_id": "evt_generated_order_001",
+                "payload": {"order_id": "order_demo_001", "amount": 4990},
+                "expect_status": [201],
+                "expect_json": {"accepted": True},
+            },
+            {
+                "id": "order.paid",
+                "event_id": "evt_generated_paid_002",
+                "payload": {"order_id": "order_demo_001", "paid": True},
+                "expect_status": [200, 202],
+            },
+        ],
+        "delivery": {
+            "order": "reverse",
+            "duplicate_count": 1,
+            "delay_ms": 15,
+            "timeout_ms": 3000,
+            "concurrency": 2,
+        },
         "max_attempts": 2,
         "backoff_ms": 25,
     }
@@ -131,14 +153,21 @@ def test_local_ui_creates_valid_scenario_and_prevents_overwrite(ui_server, tmp_p
         created = json.loads(response.read().decode("utf-8"))["scenario"]
 
     assert created["valid"] is True
-    assert created["events"] == 1
+    assert created["events"] == 2
     assert created["file"] == "generated-order-scenario.yaml"
     scenario = load_scenario(tmp_path / created["file"])
     assert scenario["name"] == payload["name"]
-    assert scenario["events"][0]["id"] == payload["event_type"]
-    assert scenario["events"][0]["event_id"] == payload["event_id"]
-    assert scenario["events"][0]["payload"] == payload["event_payload"]
+    assert [event["id"] for event in scenario["events"]] == ["order.created", "order.paid"]
+    assert [event["event_id"] for event in scenario["events"]] == ["evt_generated_order_001", "evt_generated_paid_002"]
+    assert scenario["events"][0]["payload"] == payload["events"][0]["payload"]
     assert scenario["events"][0]["expect_status"] == [201]
+    assert scenario["events"][0]["expect_json"] == {"accepted": True}
+    assert scenario["events"][1]["expect_status"] == [200, 202]
+    assert scenario["delivery"]["order"] == "reverse"
+    assert scenario["delivery"]["duplicate_count"] == 1
+    assert scenario["delivery"]["delay_ms"] == 15
+    assert scenario["delivery"]["timeout_ms"] == 3000
+    assert scenario["delivery"]["concurrency"] == 2
     assert scenario["retry"]["max_attempts"] == 2
     assert scenario["retry"]["backoff_ms"] == 25
 

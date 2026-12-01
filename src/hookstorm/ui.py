@@ -116,6 +116,11 @@ _INDEX_HTML = r"""<!doctype html>
     .scenario-builder { margin-top: 18px; border: 1px solid #2d4261; border-radius: 12px; padding: 13px; background: rgba(10,18,33,.36); }
     .scenario-builder summary { cursor: pointer; color: #dce8f8; font-size: 12px; font-weight: 750; }
     .scenario-builder .primary { width: auto; margin-top: 12px; }
+    .scenario-events { display: grid; gap: 10px; margin-top: 10px; }
+    .builder-event { border: 1px solid #34435d; border-radius: 10px; padding: 12px; background: rgba(13,22,40,.72); }
+    .builder-event textarea { margin-bottom: 8px; }
+    .event-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
+    .event-actions .secondary { width: auto; margin-top: 0; }
     .primary {
       width: 100%; border: 0; border-radius: 10px; padding: 13px 15px; margin-top: 20px;
       color: #07101f; font-weight: 800; background: linear-gradient(135deg,#9cc4ff,#67a0f4);
@@ -256,15 +261,32 @@ _INDEX_HTML = r"""<!doctype html>
           <form id="scenario-create-form">
             <label for="scenario-builder-name">Scenario name</label>
             <input id="scenario-builder-name" type="text" maxlength="120" placeholder="Order webhook smoke test" required>
-            <div class="form-grid">
-              <div><label for="scenario-builder-event">Event type</label><input id="scenario-builder-event" type="text" maxlength="256" value="order.created" required></div>
-              <div><label for="scenario-builder-event-id">Event ID</label><input id="scenario-builder-event-id" type="text" maxlength="256" value="evt_order_created_001" required></div>
-              <div><label for="scenario-builder-status">Expected HTTP status</label><input id="scenario-builder-status" type="number" min="100" max="599" step="1" value="200" required></div>
-              <div><label for="scenario-builder-attempts">Maximum attempts</label><input id="scenario-builder-attempts" type="number" min="1" max="10" step="1" value="1" required></div>
-              <div><label for="scenario-builder-backoff">Retry delay (ms)</label><input id="scenario-builder-backoff" type="number" min="0" max="60000" step="1" value="0" required></div>
+            <div class="subsection-title">Events</div>
+            <div id="scenario-builder-events" class="scenario-events">
+              <section class="builder-event" data-event-card>
+                <div class="form-grid">
+                  <div><label>Event type</label><input data-field="event-type" type="text" maxlength="256" value="order.created" required></div>
+                  <div><label>Event ID</label><input data-field="event-id" type="text" maxlength="256" value="evt_order_created_001" required></div>
+                  <div><label>Expected HTTP status codes</label><input data-field="expect-status" type="text" value="200" placeholder="200 or 200, 201" required></div>
+                </div>
+                <label>JSON payload</label>
+                <textarea data-field="payload" rows="5" spellcheck="false" required>{"order_id":"order_demo_001","amount":4990,"currency":"USD"}</textarea>
+                <label>Expected JSON fields (optional)</label>
+                <textarea data-field="expect-json" rows="3" spellcheck="false" placeholder='{"accepted":true}'></textarea>
+                <div class="event-actions"><span class="field-help">Event IDs must be unique within this scenario.</span><button class="secondary remove-event" type="button" disabled>Remove event</button></div>
+              </section>
             </div>
-            <label for="scenario-builder-payload">JSON payload</label>
-            <textarea id="scenario-builder-payload" rows="6" spellcheck="false" required>{"order_id":"order_demo_001","amount":4990,"currency":"USD"}</textarea>
+            <button class="secondary" id="scenario-add-event" type="button">+ Add another event</button>
+            <div class="subsection-title">Delivery behavior</div>
+            <div class="form-grid">
+              <div><label for="scenario-builder-order">Event order</label><select id="scenario-builder-order"><option value="in_order">In order</option><option value="reverse">Reverse order</option></select></div>
+              <div><label for="scenario-builder-duplicates">Duplicate deliveries per event</label><input id="scenario-builder-duplicates" type="number" min="0" max="5" step="1" value="0"></div>
+              <div><label for="scenario-builder-delay">Delay before each delivery (ms)</label><input id="scenario-builder-delay" type="number" min="0" max="60000" step="1" value="0"></div>
+              <div><label for="scenario-builder-timeout">Request timeout (ms)</label><input id="scenario-builder-timeout" type="number" min="1" max="300000" step="1" value="5000"></div>
+              <div><label for="scenario-builder-concurrency">Concurrent events</label><input id="scenario-builder-concurrency" type="number" min="1" max="50" step="1" value="1"></div>
+              <div><label for="scenario-builder-attempts">Maximum attempts</label><input id="scenario-builder-attempts" type="number" min="1" max="10" step="1" value="1"></div>
+              <div><label for="scenario-builder-backoff">Retry delay (ms)</label><input id="scenario-builder-backoff" type="number" min="0" max="60000" step="1" value="0"></div>
+            </div>
             <div class="field-help">Use synthetic test data only. Do not put credentials, API keys, or real customer data into a scenario file.</div>
             <button class="primary" id="scenario-create-submit" type="submit">Validate and save scenario</button>
             <div class="status" id="scenario-create-status" role="status" aria-live="polite"></div>
@@ -1201,27 +1223,122 @@ _INDEX_HTML = r"""<!doctype html>
       }
     });
 
+    let nextScenarioEventNumber = 2;
+
+    function updateEventRemoveButtons() {
+      const cards = Array.from($("scenario-builder-events").querySelectorAll("[data-event-card]"));
+      for (const card of cards) card.querySelector(".remove-event").disabled = cards.length <= 1;
+    }
+
+    function addScenarioEventCard(initial) {
+      const data = initial || {};
+      const container = $("scenario-builder-events");
+      const card = node("section", "builder-event");
+      card.dataset.eventCard = "1";
+      const grid = node("div", "form-grid");
+      const addInput = (labelText, field, value, type) => {
+        const wrap = node("div");
+        const label = node("label", "", labelText);
+        const input = node("input");
+        input.type = type || "text";
+        input.maxLength = 256;
+        input.required = true;
+        input.dataset.field = field;
+        input.value = value || "";
+        wrap.append(label, input);
+        grid.appendChild(wrap);
+      };
+      addInput("Event type", "event-type", data.id || "order.updated");
+      addInput("Event ID", "event-id", data.event_id || ("evt_order_updated_" + nextScenarioEventNumber++));
+      addInput("Expected HTTP status codes", "expect-status", (data.expect_status || [200]).join(", "));
+      card.appendChild(grid);
+      const payloadLabel = node("label", "", "JSON payload");
+      const payload = node("textarea");
+      payload.rows = 5;
+      payload.spellcheck = false;
+      payload.required = true;
+      payload.dataset.field = "payload";
+      payload.value = JSON.stringify(data.payload || {order_id:"order_demo_002",status:"updated"}, null, 2);
+      card.append(payloadLabel, payload);
+      const expectedLabel = node("label", "", "Expected JSON fields (optional)");
+      const expected = node("textarea");
+      expected.rows = 3;
+      expected.spellcheck = false;
+      expected.dataset.field = "expect-json";
+      expected.placeholder = '{"accepted":true}';
+      expected.value = data.expect_json ? JSON.stringify(data.expect_json, null, 2) : "";
+      card.append(expectedLabel, expected);
+      const actions = node("div", "event-actions");
+      actions.appendChild(node("span", "field-help", "Event IDs must be unique."));
+      const remove = node("button", "secondary", "Remove event");
+      remove.type = "button";
+      remove.className = "secondary remove-event";
+      remove.addEventListener("click", () => {
+        card.remove();
+        updateEventRemoveButtons();
+      });
+      actions.appendChild(remove);
+      card.appendChild(actions);
+      container.appendChild(card);
+      updateEventRemoveButtons();
+    }
+
+    function parseJsonObject(value, label, optional) {
+      if (optional && !value.trim()) return undefined;
+      let parsed;
+      try { parsed = JSON.parse(value); }
+      catch (_error) { throw new Error(label + " must be valid JSON."); }
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        throw new Error(label + " must be a JSON object.");
+      }
+      return parsed;
+    }
+
+    function collectScenarioEvents() {
+      const cards = Array.from($("scenario-builder-events").querySelectorAll("[data-event-card]"));
+      if (cards.length > 20) throw new Error("The visual builder supports up to 20 events. Use YAML for larger scenarios.");
+      return cards.map((card, index) => {
+        const field = (name) => card.querySelector('[data-field="' + name + '"]').value.trim();
+        const statuses = field("expect-status").split(",").map((value) => Number(value.trim()));
+        if (!statuses.length || statuses.some((value) => !Number.isInteger(value) || value < 100 || value > 599)) {
+          throw new Error("Event " + (index + 1) + ": expected statuses must be HTTP codes from 100 to 599.");
+        }
+        const result = {
+          id: field("event-type"),
+          event_id: field("event-id"),
+          payload: parseJsonObject(field("payload"), "Event " + (index + 1) + " payload", false),
+          expect_status: statuses
+        };
+        const expected = parseJsonObject(field("expect-json"), "Event " + (index + 1) + " expected JSON", true);
+        if (expected) result.expect_json = expected;
+        return result;
+      });
+    }
+
+    $("scenario-add-event").addEventListener("click", () => {
+      const count = $("scenario-builder-events").querySelectorAll("[data-event-card]").length;
+      if (count >= 20) {
+        scenarioCreateStatus("The visual builder supports up to 20 events. Use YAML for larger scenarios.", "error");
+        return;
+      }
+      addScenarioEventCard();
+    });
     $("scenario-create-form").addEventListener("submit", async (event) => {
       event.preventDefault();
       const submit = $("scenario-create-submit");
       submit.disabled = true;
-      scenarioCreateStatus("Checking the scenario fields and writing a YAML file…", "info");
+      scenarioCreateStatus("Validating events and delivery behavior…", "info");
       try {
-        let eventPayload;
-        try {
-          eventPayload = JSON.parse($("scenario-builder-payload").value);
-        } catch (_error) {
-          throw new Error("Payload must be valid JSON.");
-        }
-        if (!eventPayload || typeof eventPayload !== "object" || Array.isArray(eventPayload)) {
-          throw new Error("Payload must be a JSON object.");
-        }
         const body = {
           name: $("scenario-builder-name").value.trim(),
-          event_type: $("scenario-builder-event").value.trim(),
-          event_id: $("scenario-builder-event-id").value.trim(),
-          event_payload: eventPayload,
-          expect_status: Number($("scenario-builder-status").value),
+          events: collectScenarioEvents(),
+          delivery: {
+            order: $("scenario-builder-order").value,
+            duplicate_count: Number($("scenario-builder-duplicates").value),
+            delay_ms: Number($("scenario-builder-delay").value),
+            timeout_ms: Number($("scenario-builder-timeout").value),
+            concurrency: Number($("scenario-builder-concurrency").value)
+          },
           max_attempts: Number($("scenario-builder-attempts").value),
           backoff_ms: Number($("scenario-builder-backoff").value)
         };
@@ -1230,7 +1347,7 @@ _INDEX_HTML = r"""<!doctype html>
           headers: {"Content-Type": "application/json", "X-HookStorm-Request": "1"},
           body: JSON.stringify(body)
         });
-        scenarioCreateStatus("Saved and validated " + created.scenario.file + ". It is ready to select and run against your local receiver.", "success");
+        scenarioCreateStatus("Saved " + created.scenario.events + " event(s) to " + created.scenario.file + ". The scenario is ready to run against your local receiver.", "success");
         await refreshAll();
         scenarioSelect.value = created.scenario.file;
         updateRunButton();
@@ -1800,34 +1917,41 @@ def create_server(
                 try:
                     name = payload.get("name")
                     description = payload.get("description", "")
-                    event_type = payload.get("event_type", "test.event")
-                    event_id = payload.get("event_id")
-                    event_payload = payload.get("event_payload", {})
-                    expect_status = payload.get("expect_status", 200)
                     max_attempts = payload.get("max_attempts", 1)
                     backoff_ms = payload.get("backoff_ms", 0)
                     if not isinstance(name, str) or not name.strip() or len(name) > 120:
                         raise ValueError("Scenario name must contain 1 to 120 characters.")
                     if not isinstance(description, str) or len(description) > 500:
                         raise ValueError("Description must be a string of at most 500 characters.")
-                    if not isinstance(event_payload, dict):
-                        raise ValueError("Payload must be a JSON object.")
-                    if isinstance(expect_status, bool) or not isinstance(expect_status, int):
-                        raise ValueError("Expected HTTP status must be an integer.")
+                    events = payload.get("events")
+                    if events is None:
+                        # Keep the original one-event request shape for API compatibility.
+                        event_payload = payload.get("event_payload", {})
+                        expect_status = payload.get("expect_status", 200)
+                        if not isinstance(event_payload, dict):
+                            raise ValueError("Payload must be a JSON object.")
+                        if isinstance(expect_status, bool) or not isinstance(expect_status, int):
+                            raise ValueError("Expected HTTP status must be an integer.")
+                        events = [{
+                            "id": payload.get("event_type", "test.event"),
+                            "event_id": payload.get("event_id"),
+                            "payload": event_payload,
+                            "expect_status": [expect_status],
+                        }]
+                    if not isinstance(events, list) or not events:
+                        raise ValueError("Add at least one event to the scenario.")
+                    if len(events) > 500:
+                        raise ValueError("A scenario may contain at most 500 events.")
                     document = {
                         "version": 1,
                         "name": name.strip(),
                         "description": description.strip(),
+                        "delivery": payload.get("delivery", {}),
                         "retry": {
                             "max_attempts": max_attempts,
                             "backoff_ms": backoff_ms,
                         },
-                        "events": [{
-                            "id": event_type,
-                            "event_id": event_id,
-                            "payload": event_payload,
-                            "expect_status": [expect_status],
-                        }],
+                        "events": events,
                     }
                     validated = validate_scenario(document)
                     serialized = yaml.safe_dump(
