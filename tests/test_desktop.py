@@ -42,3 +42,13 @@ def test_linux_data_directory_uses_default_when_xdg_is_missing(tmp_path: Path) -
     result = user_data_directory(platform="linux", environ={}, home=tmp_path)
 
     assert result == tmp_path / ".local" / "share" / "HookStorm"
+
+
+def test_desktop_version_flag_does_not_require_qt(monkeypatch, capsys) -> None:
+    import sys
+
+    from hookstorm.desktop import main
+
+    monkeypatch.setattr(sys, "argv", ["hookstorm-desktop", "--version"])
+    assert main() == 0
+    assert capsys.readouterr().out.startswith("HookStorm ")
