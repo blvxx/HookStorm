@@ -1,0 +1,112 @@
+# Desktop application roadmap
+
+HookStorm should grow from a local-first CLI into an approachable desktop application without creating a second execution engine or weakening its local-only security defaults.
+
+This document records a staged direction. It is a product/architecture plan, not a claim that a desktop installer or native application already exists.
+
+## Product direction
+
+The desktop app should make the common workflow possible without requiring users to edit YAML or work in a terminal:
+
+1. Open HookStorm and see whether the local engine is ready.
+2. Create or import a webhook test scenario through guided forms.
+3. Choose a local or explicitly authorized test/staging receiver.
+4. Run the test and watch delivery attempts, retries, and outcomes.
+5. Inspect a clear report and understand what failed.
+6. Save, reopen, and compare previous runs.
+
+Advanced users must retain access to YAML, CLI commands, and the full existing feature set.
+
+## What exists today
+
+The repository already includes:
+
+- A Python CLI and reusable execution core.
+- A local browser UI started with `hookstorm ui`.
+- Scenario selection, loopback-only run controls, sanitized run history, delivery details, and report downloads.
+- An optional investigation panel backed by the existing MCP integration.
+
+The browser UI is the first graphical product surface. It is not yet a packaged desktop application: users start a local server and open it in a browser.
+
+See [Local Web UI](local-web-ui.md) for current capabilities and security boundaries.
+
+## Recommended architecture
+
+Keep the Python package as the single source of truth for scenario validation, delivery execution, history, reports, and security policy.
+
+Build the desktop experience as a thin shell around the existing local UI and a managed local HookStorm process:
+
+- **Python core:** owns all webhook execution, validation, history, and policy decisions.
+- **Local UI/API:** remains the presentation and local control layer. Bind only to loopback; do not expose a network listener to the LAN.
+- **Desktop shell:** launches and supervises the local process, opens the UI in an application window, reports startup/shutdown errors, and provides native packaging.
+- **Data:** keep scenarios and SQLite history on the user's machine. Make data locations visible and offer explicit export/import rather than silently syncing them.
+- **Secrets:** never store signing keys in scenario files or frontend state. Continue to obtain secrets through environment-backed configuration initially; evaluate OS keychain integration separately.
+
+A desktop shell must not reimplement webhook delivery in JavaScript or duplicate the Python validation rules.
+
+## Technology decision
+
+Do not add a desktop framework to the core Python dependencies now.
+
+First stabilize the existing browser UI as a well-defined local frontend/backend boundary. Then run a small packaging spike comparing:
+
+- **Tauri 2 + Python sidecar:** attractive for a compact cross-platform desktop shell, but introduces Rust tooling and sidecar packaging/signing work.
+- **PySide6 + embedded web view:** keeps the application largely in Python, but adds a comparatively large GUI dependency and platform-specific WebView packaging considerations.
+- **Installable local web app (PWA):** the lowest-cost interim step, but does not provide the same managed-process lifecycle or native installer experience.
+
+Choose based on a working Windows prototype first, then verify macOS and Linux packaging. Do not commit to a framework until the prototype can reliably start, stop, and recover the Python engine on a clean machine.
+
+## Delivery stages
+
+### Stage 1 — improve the existing graphical workflow
+
+- Make the first-run path obvious: start the included receiver, open the UI, select a sample scenario, run it, and open the report.
+- Improve empty states and actionable error messages.
+- Add a guided scenario form for the most common fields while preserving an advanced YAML editor/import path.
+- Keep all run controls loopback-only in the initial beginner workflow.
+- Add UI tests for startup, scenario selection, preflight, execution, history, and report downloads.
+
+### Stage 2 — stabilize the local app boundary
+
+- Separate UI-facing operations from internal implementation details.
+- Define and test health/readiness and graceful-shutdown behavior.
+- Ensure the process binds only to 127.0.0.1 and rejects unexpected Host/Origin values.
+- Add bounded request/response handling and clear handling of a stopped or crashed engine.
+- Document data paths, backup, restore, and uninstall behavior.
+
+### Stage 3 — desktop proof of concept
+
+- Build a Windows desktop prototype that starts and supervises the local Python engine.
+- Open the existing UI in an application window.
+- Show startup errors and provide a reliable Quit action that stops the child process.
+- Package a clean-machine test build without requiring a globally installed Python.
+- Verify that closing the window cannot leave an unintended background listener running.
+
+### Stage 4 — cross-platform beta
+
+- Validate the packaging flow on Windows, macOS, and Linux.
+- Add code signing/notarization only when distribution requirements and credentials are available.
+- Provide version checks and a safe upgrade path that preserves user data.
+- Publish checksums and installation instructions for each platform.
+
+## First desktop MVP: acceptance criteria
+
+The first public desktop build is ready only when a new user can:
+
+- Install and open the application without manually installing Python.
+- See a clear ready/not-ready state for the local engine.
+- Run a bundled safe demo without contacting an external endpoint.
+- Create or import a scenario and validate it before execution.
+- Run against a local receiver and inspect delivery-level results.
+- Open and export a sanitized report.
+- Quit the app without leaving the local service running.
+
+The MVP must not silently run tests against production, expose the local service to the network, or upload scenarios, payloads, reports, or secrets.
+
+## Constraints and non-goals
+
+- Keep the core install lightweight; desktop dependencies belong in a separate packaging layer.
+- No paid hosting or mandatory account is required.
+- No cloud sync, team workspace, remote receiver management, or production webhook relay in the first desktop release.
+- Do not build a new frontend framework before validating the existing local UI with first-time users.
+- Keep CLI and CI use fully supported; the desktop app is an additional interface, not a replacement.
