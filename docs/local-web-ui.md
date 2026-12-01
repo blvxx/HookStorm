@@ -71,6 +71,8 @@ The result shows one timeline plus separate receiver, provider, and local-histor
 
 The browser endpoint returns bounded summaries and timeline fields, not raw request payloads, response bodies, headers, or credentials. The panel is read-only: it does not replay events or ask providers to redeliver. Guarded replay, when needed, remains a separate MCP operation with its own checks and explicit confirmation.
 
+Use **Download JSON** to save the bounded, sanitized investigation response, or **Download Markdown** to create a human-readable report with the summary, findings, evidence coverage, limitations, next steps, and bounded timeline. Exports are generated in the browser from the same whitelisted response shown in the UI; raw provider records, request payloads, response bodies, headers, and credentials are not included.
+
 ## Security boundary
 
 The console is deliberately local-only:
