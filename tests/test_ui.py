@@ -114,6 +114,38 @@ def test_local_ui_runs_scenario_through_core_and_reads_sanitized_history(
     assert loaded["deliveries"][0]["event_id"] == "evt_ui_local_001"
 
 
+def test_local_ui_preflight_rejects_remote_hosts_and_reports_unavailable_receiver(ui_server):
+    server, base_url = ui_server
+    origin = f"http://127.0.0.1:{server.server_port}"
+    headers = {
+        "Origin": origin,
+        "Content-Type": "application/json",
+        "X-HookStorm-Request": "1",
+    }
+
+    remote = Request(
+        base_url + "/api/preflight",
+        data=json.dumps({"target": "http://example.com/webhook"}).encode("utf-8"),
+        headers=headers,
+    )
+    with pytest.raises(HTTPError) as remote_error:
+        urlopen(remote, timeout=5)
+    assert remote_error.value.code == 400
+    assert "restricted" in json.loads(remote_error.value.read().decode("utf-8"))["error"]
+
+    unavailable = Request(
+        base_url + "/api/preflight",
+        data=json.dumps({"target": "http://127.0.0.1:1/webhook"}).encode("utf-8"),
+        headers=headers,
+    )
+    with pytest.raises(HTTPError) as unavailable_error:
+        urlopen(unavailable, timeout=5)
+    assert unavailable_error.value.code == 409
+    assert "Start your local receiver" in json.loads(
+        unavailable_error.value.read().decode("utf-8")
+    )["error"]
+
+
 def test_local_ui_rejects_remote_targets_and_path_traversal(ui_server, tmp_path) -> None:
     _write_scenario(tmp_path)
     server, base_url = ui_server
