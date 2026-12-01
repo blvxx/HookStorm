@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+_No changes yet._
+
+## 0.1.0a2 — Local console and investigation history (2026-12-01)
+
 - Add direct sanitized HTML, JSON, and JUnit XML report downloads to the local Web UI run details.
 
 - Add a local-only browser console via `hookstorm ui` for selecting YAML scenarios, running them through the existing core, and inspecting sanitized local run history. Keep the UI loopback-bound and remote targets disabled.
