@@ -247,12 +247,12 @@ def test_changelog_has_one_unreleased_placeholder_and_versioned_alpha_notes() ->
     assert len(versioned_sections) == 1
     release_heading = versioned_sections[0]
     assert changelog.index("## Unreleased") < changelog.index(release_heading)
-    release_section = changelog.split(release_heading, 1)[1].split("\\n## ", 1)[0]
+    release_section = changelog.split(release_heading, 1)[1].split("\n## ", 1)[0]
     assert "`hookstorm quickstart`" in release_section
     assert "bilingual onboarding updates" in release_section
     assert "wheel/source-distribution smoke tests" in release_section
 
-    a3_section = changelog.split("## 0.1.0a3 — ", 1)[1].split("\\n## ", 1)[0]
+    a3_section = changelog.split("## 0.1.0a3 — ", 1)[1].split("\n## ", 1)[0]
     assert "receiver readiness check" in a3_section
     assert "three-step Quickstart panel" in a3_section
 
