@@ -62,6 +62,7 @@ fault-injection, and signature examples.
 
 For the full receiver-log-to-MCP-investigation demonstration, see the [end-to-end demo walkthrough](docs/demo-walkthrough.md).
 For the browser-based local console, see the [Local Web UI guide](docs/local-web-ui.md) and the [onboarding guide](docs/onboarding.md).
+For the planned installable desktop application and staged implementation, see the [desktop app roadmap](docs/desktop-app-roadmap.md).
 
 ### 1. Install from source
 
