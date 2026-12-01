@@ -131,6 +131,10 @@ _INDEX_HTML = r"""<!doctype html>
     .attempt.bad { background: rgba(172,59,68,.15); color: #ffafb5; }
     .verify { margin-top: 12px; color: #b8c5d9; font-size: 11px; line-height: 1.6; }
     .investigation-panel { margin-top: 16px; }
+    .investigation-history-item { display:flex; align-items:center; justify-content:space-between; gap:12px; border:1px solid #283650; border-radius:11px; padding:11px 12px; background:rgba(10,18,33,.52); }
+    .comparison-delta { border:1px solid #293751; border-radius:10px; padding:12px; background:rgba(13,22,40,.58); min-width:0; }
+    .comparison-delta strong { display:block; font-size:12px; }
+    .comparison-delta p { color:#a7b6cd; font-size:11px; margin:6px 0 0; overflow-wrap:anywhere; }
     .form-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
     .form-grid label { margin-top: 12px; }
     .field-help { color: #8190a8; font-size: 10px; line-height: 1.45; margin-top: 5px; }
@@ -217,6 +221,27 @@ _INDEX_HTML = r"""<!doctype html>
           <div id="detail" class="detail" hidden></div>
         </div>
       </div>
+    </section>
+
+    <section class="panel investigation-panel" id="investigation-history-panel">
+      <div class="panel-head">
+        <div><div class="eyebrow">03 / Saved analysis</div>
+          <h2 style="margin-top:5px">Investigation history & recurring issues</h2>
+          <p class="subhead">Saved reports stay in your local SQLite history. Reopen or compare them later.</p>
+        </div>
+        <button class="secondary" id="refresh-investigations" type="button">Refresh</button>
+      </div>
+      <div class="form-grid">
+        <div><label for="investigation-baseline">Baseline report</label><select id="investigation-baseline"><option value="">Select baseline…</option></select></div>
+        <div><label for="investigation-current">Current report</label><select id="investigation-current"><option value="">Select current…</option></select></div>
+      </div>
+      <button class="secondary" id="compare-investigations" type="button">Compare reports</button>
+      <div class="status" id="comparison-status" role="status" aria-live="polite"></div>
+      <div id="comparison-result" class="investigation-grid"></div>
+      <div class="subsection-title">Saved investigations</div>
+      <div id="saved-investigations" class="history-list"><div class="empty">No saved investigations yet.</div></div>
+      <div class="subsection-title">Recurring findings</div>
+      <div id="recurring-findings" class="investigation-grid"><div class="empty">Run multiple investigations to discover recurring findings.</div></div>
     </section>
 
     <section class="panel investigation-panel" id="investigation-panel">
