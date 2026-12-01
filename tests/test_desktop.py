@@ -1,0 +1,44 @@
+"""Tests for the optional desktop shell's platform data paths."""
+
+from pathlib import Path
+
+from hookstorm.desktop import user_data_directory
+
+
+def test_windows_data_directory_prefers_local_app_data(tmp_path: Path) -> None:
+    result = user_data_directory(
+        platform="win32",
+        environ={"LOCALAPPDATA": str(tmp_path / "Local"), "APPDATA": str(tmp_path / "Roaming")},
+        home=tmp_path,
+    )
+
+    assert result == tmp_path / "Local" / "HookStorm"
+
+
+def test_windows_data_directory_falls_back_to_home(tmp_path: Path) -> None:
+    result = user_data_directory(platform="win32", environ={}, home=tmp_path)
+
+    assert result == tmp_path / "AppData" / "Local" / "HookStorm"
+
+
+def test_macos_data_directory_uses_application_support(tmp_path: Path) -> None:
+    result = user_data_directory(platform="darwin", environ={}, home=tmp_path)
+
+    assert result == tmp_path / "Library" / "Application Support" / "HookStorm"
+
+
+def test_linux_data_directory_honors_xdg_data_home(tmp_path: Path) -> None:
+    custom_data = tmp_path / "xdg-data"
+    result = user_data_directory(
+        platform="linux",
+        environ={"XDG_DATA_HOME": str(custom_data)},
+        home=tmp_path,
+    )
+
+    assert result == custom_data / "HookStorm"
+
+
+def test_linux_data_directory_uses_default_when_xdg_is_missing(tmp_path: Path) -> None:
+    result = user_data_directory(platform="linux", environ={}, home=tmp_path)
+
+    assert result == tmp_path / ".local" / "share" / "HookStorm"
