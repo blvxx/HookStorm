@@ -578,7 +578,7 @@ def _init_command(args: argparse.Namespace) -> int:
         if args.ci_provider == "github"
         else ".gitlab-ci.yml"
     )
-    initialize_project(
+    written = initialize_project(
         scenario_path=args.scenario_path,
         workflow_path=workflow_path,
         ci_provider=args.ci_provider,
@@ -592,6 +592,7 @@ def _init_command(args: argparse.Namespace) -> int:
         force=args.force,
     )
     print("HookStorm project files created:")
+    current_directory = Path.cwd().resolve()
     for path in written:
         try:
             display_path = path.relative_to(current_directory)
@@ -634,7 +635,7 @@ def _quickstart_command(args: argparse.Namespace) -> int:
     # The generic starter deliberately avoids requiring a secret before a user
     # has configured their receiver. Provider-specific templates retain signing.
     signature = "none" if args.template == "generic" else "valid"
-    written = initialize_project(
+    initialize_project(
         scenario_path=args.scenario_path,
         template=args.template,
         signature=signature,
@@ -653,7 +654,6 @@ def _quickstart_command(args: argparse.Namespace) -> int:
         )
         return demo_status
 
-    current_directory = Path.cwd().resolve()
     print(chr(10) + "HookStorm quickstart · READY")
     print("Your installation passed a local retry/duplicate self-test.")
     print("The demo used a temporary 127.0.0.1 receiver; no external endpoint was contacted.")
