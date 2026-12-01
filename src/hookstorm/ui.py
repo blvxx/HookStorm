@@ -216,7 +216,7 @@ _INDEX_HTML = r"""<!doctype html>
       <div class="local-pill"><span class="dot"></span> LOOPBACK ONLY · THIS MACHINE</div>
     </header>
 
-    <p class="intro">Run your existing YAML scenarios against a local receiver and inspect sanitized run history. The browser console does not contain a second test engine: each run is executed by HookStorm's existing core.</p>
+    <p class="intro">Create a simple webhook scenario with the guided form or select an existing YAML file, then run it against a local receiver and inspect sanitized history. Every run uses HookStorm's existing Python core.</p>
 
     <section class="quickstart" aria-label="First run guide">
       <div>
@@ -230,7 +230,7 @@ _INDEX_HTML = r"""<!doctype html>
       </div>
       <div class="quick-step">
         <strong>2 · Start a test receiver</strong>
-        <p>From the repository, run <code>python examples/receiver.py</code>, then choose a YAML scenario below.</p>
+        <p>From the repository, run <code>python examples/receiver.py</code>, then choose a YAML scenario below or create one with the guided form.</p>
       </div>
       <div class="quick-step">
         <strong>3 · Run and inspect</strong>
@@ -479,6 +479,7 @@ _INDEX_HTML = r"""<!doctype html>
       const previousScenario = scenarioSelect.value;
       scenarioSelect.replaceChildren();
       const validCount = items.filter((item) => item.valid).length;
+      $("scenario-builder").open = validCount === 0;
       const placeholder = node("option", "", validCount ? "Select a scenario…" : "No runnable scenarios");
       placeholder.value = "";
       scenarioSelect.appendChild(placeholder);
@@ -514,7 +515,9 @@ _INDEX_HTML = r"""<!doctype html>
         } else {
           emptyState.appendChild(node("span", "", "Create a safe starter scenario with the form below, or run "));
           emptyState.appendChild(node("code", "", "hookstorm quickstart"));
-          emptyState.appendChild(node("span", "", " in a terminal."));
+          emptyState.appendChild(node("span", "", " in a terminal. To load bundled examples, restart with "));
+          emptyState.appendChild(node("code", "", "hookstorm ui --scenarios-dir examples"));
+          emptyState.appendChild(node("span", "", "."));
         }
       } else {
         emptyState.hidden = true;
