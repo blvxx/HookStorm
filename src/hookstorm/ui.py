@@ -1906,34 +1906,41 @@ def create_server(
                 try:
                     name = payload.get("name")
                     description = payload.get("description", "")
-                    event_type = payload.get("event_type", "test.event")
-                    event_id = payload.get("event_id")
-                    event_payload = payload.get("event_payload", {})
-                    expect_status = payload.get("expect_status", 200)
                     max_attempts = payload.get("max_attempts", 1)
                     backoff_ms = payload.get("backoff_ms", 0)
                     if not isinstance(name, str) or not name.strip() or len(name) > 120:
                         raise ValueError("Scenario name must contain 1 to 120 characters.")
                     if not isinstance(description, str) or len(description) > 500:
                         raise ValueError("Description must be a string of at most 500 characters.")
-                    if not isinstance(event_payload, dict):
-                        raise ValueError("Payload must be a JSON object.")
-                    if isinstance(expect_status, bool) or not isinstance(expect_status, int):
-                        raise ValueError("Expected HTTP status must be an integer.")
+                    events = payload.get("events")
+                    if events is None:
+                        # Keep the original one-event request shape for API compatibility.
+                        event_payload = payload.get("event_payload", {})
+                        expect_status = payload.get("expect_status", 200)
+                        if not isinstance(event_payload, dict):
+                            raise ValueError("Payload must be a JSON object.")
+                        if isinstance(expect_status, bool) or not isinstance(expect_status, int):
+                            raise ValueError("Expected HTTP status must be an integer.")
+                        events = [{
+                            "id": payload.get("event_type", "test.event"),
+                            "event_id": payload.get("event_id"),
+                            "payload": event_payload,
+                            "expect_status": [expect_status],
+                        }]
+                    if not isinstance(events, list) or not events:
+                        raise ValueError("Add at least one event to the scenario.")
+                    if len(events) > 500:
+                        raise ValueError("A scenario may contain at most 500 events.")
                     document = {
                         "version": 1,
                         "name": name.strip(),
                         "description": description.strip(),
+                        "delivery": payload.get("delivery", {}),
                         "retry": {
                             "max_attempts": max_attempts,
                             "backoff_ms": backoff_ms,
                         },
-                        "events": [{
-                            "id": event_type,
-                            "event_id": event_id,
-                            "payload": event_payload,
-                            "expect_status": [expect_status],
-                        }],
+                        "events": events,
                     }
                     validated = validate_scenario(document)
                     serialized = yaml.safe_dump(
