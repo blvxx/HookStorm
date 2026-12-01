@@ -578,7 +578,7 @@ def _init_command(args: argparse.Namespace) -> int:
         if args.ci_provider == "github"
         else ".gitlab-ci.yml"
     )
-    written = initialize_project(
+    initialize_project(
         scenario_path=args.scenario_path,
         workflow_path=workflow_path,
         ci_provider=args.ci_provider,
@@ -592,7 +592,6 @@ def _init_command(args: argparse.Namespace) -> int:
         force=args.force,
     )
     print("HookStorm project files created:")
-    current_directory = Path.cwd().resolve()
     for path in written:
         try:
             display_path = path.relative_to(current_directory)
@@ -655,7 +654,7 @@ def _quickstart_command(args: argparse.Namespace) -> int:
         return demo_status
 
     current_directory = Path.cwd().resolve()
-    print("\\nHookStorm quickstart · READY")
+    print(chr(10) + "HookStorm quickstart · READY")
     print("Your installation passed a local retry/duplicate self-test.")
     print("The demo used a temporary 127.0.0.1 receiver; no external endpoint was contacted.")
     print(f"Starter scenario: {args.scenario_path}")
@@ -664,7 +663,7 @@ def _quickstart_command(args: argparse.Namespace) -> int:
         print("GitHub Actions workflow: .github/workflows/webhook-regression.yml")
     else:
         print("No CI workflow or credentials were created. Add CI later with: hookstorm init")
-    print("\\nNext steps:")
+    print(chr(10) + "Next steps:")
     print(f"  1. Edit {args.scenario_path}: replace the sample event and expected response.")
     print(f"  2. Validate it: hookstorm validate {args.scenario_path}")
     print(f"  3. Configure HOOKSTORM_TARGET_URL, then check it: hookstorm doctor {args.scenario_path} --connect")
