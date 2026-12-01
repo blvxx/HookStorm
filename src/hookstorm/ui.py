@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import json
 import logging
 import os
 import re
+import socket
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -209,6 +211,7 @@ _INDEX_HTML = r"""<!doctype html>
         <label for="target">Local receiver URL</label>
         <input id="target" type="url" spellcheck="false" value="http://127.0.0.1:8000/webhook" autocomplete="off">
         <div class="help">Only loopback targets are accepted in this UI. Remote hosts are rejected by HookStorm's existing target-safety checks.</div>
+        <button class="secondary" id="check-receiver" type="button" style="margin-top:10px">Check receiver connection</button>
 
         <button class="primary" id="run" type="button" disabled>Run scenario</button>
         <div class="status" id="status" role="status" aria-live="polite"></div>
@@ -1078,6 +1081,29 @@ _INDEX_HTML = r"""<!doctype html>
       }
     });
 
+    $("check-receiver").addEventListener("click", async () => {
+      const button = $("check-receiver");
+      const target = targetInput.value.trim();
+      if (!target) {
+        showStatus("Enter the local receiver URL first.", "error");
+        return;
+      }
+      button.disabled = true;
+      showStatus("Checking the local receiver TCP connection…", "info");
+      try {
+        const result = await api("/api/preflight", {
+          method: "POST",
+          headers: {"Content-Type": "application/json", "X-HookStorm-Request": "1"},
+          body: JSON.stringify({target})
+        });
+        showStatus("Receiver is reachable at " + result.host + ":" + result.port + ". You can run the scenario.", "success");
+      } catch (error) {
+        showStatus(error.message, "error");
+      } finally {
+        button.disabled = false;
+      }
+    });
+
     $("refresh").addEventListener("click", refreshAll);
     scenarioSelect.addEventListener("change", () => { runButton.disabled = !scenarioSelect.value; });
     setDefaultInvestigationWindow();
@@ -1608,7 +1634,7 @@ def create_server(
                 self._json(403, {"error": "Request origin was not accepted."})
                 return
             request_path = urlsplit(self.path).path
-            if request_path not in {"/api/runs", "/api/investigations", "/api/investigations/compare"}:
+            if request_path not in {"/api/runs", "/api/investigations", "/api/investigations/compare", "/api/preflight"}:
                 self._json(404, {"error": "Not found."})
                 return
             media_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
@@ -1630,6 +1656,45 @@ def create_server(
                 return
             if not isinstance(payload, dict):
                 self._json(400, {"error": "Request body must be a JSON object."})
+                return
+
+            if request_path == "/api/preflight":
+                target = payload.get("target")
+                if not isinstance(target, str) or not target.strip() or len(target) > 2048:
+                    self._json(400, {"error": "Enter a valid local receiver URL."})
+                    return
+                parsed = urlsplit(target.strip())
+                hostname = parsed.hostname
+                if (
+                    parsed.scheme != "http"
+                    or not hostname
+                    or parsed.username is not None
+                    or parsed.password is not None
+                    or parsed.port is None and parsed.netloc.endswith(":")
+                ):
+                    self._json(400, {"error": "Use a local http:// receiver URL with a valid port."})
+                    return
+                try:
+                    address = ipaddress.ip_address(hostname)
+                    is_loopback = address.is_loopback
+                except ValueError:
+                    is_loopback = hostname.lower() == "localhost"
+                if not is_loopback:
+                    self._json(400, {"error": "Receiver checks are restricted to localhost, 127.0.0.1, or ::1."})
+                    return
+                port = parsed.port or 80
+                if not 1 <= port <= 65535:
+                    self._json(400, {"error": "Receiver port must be between 1 and 65535."})
+                    return
+                try:
+                    with socket.create_connection((hostname, port), timeout=1.5):
+                        pass
+                except OSError:
+                    self._json(409, {
+                        "error": f"No receiver is accepting connections on {hostname}:{port}. Start your local receiver in another terminal, then check again."
+                    })
+                    return
+                self._json(200, {"reachable": True, "host": hostname, "port": port})
                 return
 
             if request_path == "/api/investigations":
