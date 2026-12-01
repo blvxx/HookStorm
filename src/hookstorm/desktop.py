@@ -39,10 +39,10 @@ def user_data_directory(
     return root / "HookStorm"
 
 
-def run_desktop() -> int:
+def run_desktop(*, smoke_test: bool = False) -> int:
     """Start the local engine and display it in a native Qt WebEngine window."""
     try:
-        from PySide6.QtCore import QUrl
+        from PySide6.QtCore import QTimer, QUrl
         from PySide6.QtWebEngineWidgets import QWebEngineView
         from PySide6.QtWidgets import QApplication, QMainWindow, QStatusBar
     except ImportError:
@@ -99,10 +99,21 @@ def run_desktop() -> int:
             self.setMinimumSize(820, 600)
 
             view = QWebEngineView(self)
+            if smoke_test:
+                view.loadFinished.connect(self._smoke_load_finished)
             view.setUrl(QUrl(f"http://127.0.0.1:{server.server_port}/"))
             self.setCentralWidget(view)
+            self._smoke_loaded = False
 
             status = QStatusBar(self)
+
+        def _smoke_load_finished(self, ok: bool) -> None:
+            self._smoke_loaded = bool(ok)
+            if smoke_test:
+                app.quit()
+
+        def smoke_loaded(self) -> bool:
+            return self._smoke_loaded
             status.showMessage("Local-only mode · data stays on this device")
             self.setStatusBar(status)
 
@@ -112,8 +123,11 @@ def run_desktop() -> int:
 
     window = MainWindow()
     window.show()
+    if smoke_test:
+        QTimer.singleShot(15_000, app.quit)
     try:
-        return int(app.exec())
+        result = int(app.exec())
+        return 0 if not smoke_test or window.smoke_loaded() else 3
     finally:
         stop_server()
 
@@ -123,7 +137,7 @@ def main() -> int:
     if "--version" in sys.argv[1:]:
         print(f"HookStorm {__version__}")
         return 0
-    return run_desktop()
+    return run_desktop(smoke_test="--smoke-test" in sys.argv[1:])
 
 
 if __name__ == "__main__":
