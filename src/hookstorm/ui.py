@@ -16,6 +16,7 @@ from urllib.parse import unquote, urlsplit
 from hookstorm import __version__
 from hookstorm.config import load_scenario, scenario_fingerprint
 from hookstorm.history import HistoryError, get_run, list_runs, save_run
+from hookstorm.report import render_html, render_json, render_junit
 from hookstorm.runner import run_scenario
 
 _MAX_REQUEST_BYTES = 16 * 1024
@@ -109,6 +110,9 @@ _INDEX_HTML = r"""<!doctype html>
     .fail { color: #ffc0c3; background: rgba(255,123,131,.12); }
     .empty { color: #8190a8; font-size: 12px; line-height: 1.6; padding: 16px 4px; }
     .detail { border-top: 1px solid var(--line); margin-top: 17px; padding-top: 17px; }
+    .download-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; }
+    .download-link { display: inline-flex; align-items: center; border: 1px solid #34435d; border-radius: 8px; color: #c9d6e9; background: #111b2d; padding: 7px 10px; font-size: 11px; text-decoration: none; }
+    .download-link:hover, .download-link:focus-visible { border-color: #638cc8; color: var(--text); outline: none; }
     .detail-title { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-bottom: 7px; }
     .detail-title strong { font-size: 13px; overflow-wrap: anywhere; }
     .detail-meta { color: var(--muted); font-size: 11px; line-height: 1.6; }
@@ -429,6 +433,18 @@ _INDEX_HTML = r"""<!doctype html>
       detailBox.appendChild(heading);
       detailBox.appendChild(node("div", "detail-meta", "Run ID: " + run.run_id + " · " + run.started_at));
       detailBox.appendChild(node("div", "detail-meta", "Deliveries: " + summary.passed + "/" + summary.total_deliveries + " · HTTP attempts: " + summary.attempts + " · Duration: " + Number(run.duration_ms || 0).toFixed(0) + " ms"));
+      const downloads = node("div", "download-links");
+      for (const [format, label, extension] of [
+        ["html", "Download HTML report", "html"],
+        ["json", "Download JSON", "json"],
+        ["junit", "Download JUnit XML", "xml"]
+      ]) {
+        const link = node("a", "download-link", label);
+        link.href = "/api/runs/" + encodeURIComponent(run.run_id) + "/report." + format;
+        link.download = "hookstorm-" + run.run_id + "." + extension;
+        downloads.appendChild(link);
+      }
+      detailBox.appendChild(downloads);
       for (const delivery of (run.deliveries || [])) {
         const card = node("div", "delivery");
         const top = node("div", "delivery-top");
@@ -1087,12 +1103,41 @@ def create_server(
                 return
             prefix = "/api/runs/"
             if path.startswith(prefix):
-                run_id = unquote(path[len(prefix):])
-                if not _RUN_ID_PATTERN.fullmatch(run_id):
+                resource = unquote(path[len(prefix):])
+                if "/report." in resource:
+                    run_id, report_format = resource.rsplit("/report.", 1)
+                    if not _RUN_ID_PATTERN.fullmatch(run_id):
+                        self._json(400, {"error": "Invalid run identifier."})
+                        return
+                    formats = {
+                        "html": ("text/html; charset=utf-8", "html", render_html),
+                        "json": ("application/json; charset=utf-8", "json", render_json),
+                        "junit": ("application/xml; charset=utf-8", "xml", render_junit),
+                    }
+                    if report_format not in formats:
+                        self._json(400, {"error": "Choose html, json, or junit report format."})
+                        return
+                    try:
+                        stored_run = get_run(run_id, self.server.history_db)
+                    except HistoryError:
+                        self._json(404, {"error": "Run not found in local history."})
+                        return
+                    content_type, extension, renderer = formats[report_format]
+                    body = renderer(stored_run).encode("utf-8")
+                    self.send_response(200)
+                    self.send_header("Content-Type", content_type)
+                    self.send_header("Content-Length", str(len(body)))
+                    self.send_header("Content-Disposition", f'attachment; filename="hookstorm-{run_id}.{extension}"')
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
+                if not _RUN_ID_PATTERN.fullmatch(resource):
                     self._json(400, {"error": "Invalid run identifier."})
                     return
                 try:
-                    self._json(200, {"run": get_run(run_id, self.server.history_db)})
+                    self._json(200, {"run": get_run(resource, self.server.history_db)})
                 except HistoryError:
                     self._json(404, {"error": "Run not found in local history."})
                 return
