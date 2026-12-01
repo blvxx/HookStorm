@@ -10,8 +10,9 @@ def test_release_workflow_only_publishes_after_a_published_release() -> None:
     workflow = yaml.load(workflow_path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
 
     assert workflow["on"]["release"]["types"] == ["published"]
-    assert "workflow_dispatch" in workflow["on"]
-    assert workflow["jobs"]["build"]["steps"][4]["if"] == "github.event_name == 'release'"
+    assert workflow["on"]["workflow_dispatch"]["inputs"]["release_tag"]["required"] == "true"
+    assert workflow["on"]["workflow_dispatch"]["inputs"]["prerelease"]["type"] == "boolean"
+    assert "if" not in workflow["jobs"]["build"]["steps"][4]
     assert workflow["jobs"]["publish"]["needs"] == "build"
     assert workflow["jobs"]["publish"]["if"] == (
         "github.event_name == 'release' && github.event.action == 'published' "
@@ -20,7 +21,8 @@ def test_release_workflow_only_publishes_after_a_published_release() -> None:
     # Publishing to GitHub Releases must not automatically publish to PyPI.
     assert "vars.PUBLISH_TO_PYPI" in workflow["jobs"]["publish"]["if"]
     assert workflow["jobs"]["attach"]["if"] == (
-        "github.event_name == 'release' && github.event.action == 'published'"
+        "(github.event_name == 'release' && github.event.action == 'published') "
+        "|| github.event_name == 'workflow_dispatch'"
     )
 
 
@@ -67,8 +69,9 @@ def test_release_commit_must_be_reachable_from_main() -> None:
         step for step in steps
         if step.get("name") == "Verify release commit is reachable from main"
     )
-    assert ancestry_check["if"] == "github.event_name == 'release'"
+    assert "if" not in ancestry_check
     assert "git merge-base --is-ancestor" in ancestry_check["run"]
+    assert "refs/tags/$RELEASE_TAG" in ancestry_check["run"]
     assert "FETCH_HEAD" in ancestry_check["run"]
 
 
@@ -179,7 +182,10 @@ def test_published_release_attaches_validated_distributions_with_limited_permiss
     workflow = yaml.load(workflow_path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
 
     attach = workflow["jobs"]["attach"]
-    assert attach["if"] == "github.event_name == 'release' && github.event.action == 'published'"
+    assert attach["if"] == (
+        "(github.event_name == 'release' && github.event.action == 'published') "
+        "|| github.event_name == 'workflow_dispatch'"
+    )
     assert attach["needs"] == "build"
     assert attach["permissions"] == {"contents": "write"}
 
@@ -189,7 +195,7 @@ def test_published_release_attaches_validated_distributions_with_limited_permiss
 
     upload = next(step for step in attach["steps"] if step.get("name") == "Attach wheel and source archive")
     assert upload["env"]["GH_TOKEN"] == "${{ github.token }}"
-    assert upload["env"]["RELEASE_TAG"] == "${{ github.event.release.tag_name }}"
+    assert upload["env"]["RELEASE_TAG"] == "${{ github.event_name == 'release' && github.event.release.tag_name || inputs.release_tag }}"
     assert upload["run"] == 'gh release upload "$RELEASE_TAG" dist/* --repo "$GITHUB_REPOSITORY"'
     assert "--clobber" not in upload["run"]
 
