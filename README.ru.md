@@ -63,6 +63,7 @@ staging можно командой `hookstorm quickstart --with-ci`; staging cr
 
 Полная демонстрация от локального receiver до MCP-расследования: [пошаговый сценарий](docs/demo-walkthrough.md).
 Инструкция по локальному интерфейсу в браузере: [Local Web UI](docs/local-web-ui.ru.md).
+Направление развития устанавливаемого desktop-приложения и этапы реализации описаны в [плане desktop-приложения](docs/desktop-app-roadmap.md).
 
 ### 1. Установка из исходников
 
