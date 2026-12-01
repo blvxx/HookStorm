@@ -1840,13 +1840,17 @@ def create_server(
                 except (TypeError, ValueError, yaml.YAMLError) as exc:
                     self._json(400, {"error": str(exc)[:400]})
                     return
+                created_file = False
                 try:
                     with scenario_file.open("x", encoding="utf-8", newline="\n") as stream:
+                        created_file = True
                         stream.write(serialized)
                 except FileExistsError:
                     self._json(409, {"error": "A scenario with this name already exists. Choose a different name."})
                     return
                 except OSError:
+                    if created_file:
+                        scenario_file.unlink(missing_ok=True)
                     self._json(500, {"error": "HookStorm could not write the scenario file in the configured directory."})
                     return
                 try:
