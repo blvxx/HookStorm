@@ -143,6 +143,15 @@ def test_local_ui_preflight_rejects_remote_hosts_and_reports_unavailable_receive
     assert port_error.value.code == 400
     assert "invalid port" in json.loads(port_error.value.read().decode("utf-8"))["error"]
 
+    zero_port = Request(
+        base_url + "/api/preflight",
+        data=json.dumps({"target": "http://127.0.0.1:0/webhook"}).encode("utf-8"),
+        headers=headers,
+    )
+    with pytest.raises(HTTPError) as zero_port_error:
+        urlopen(zero_port, timeout=5)
+    assert zero_port_error.value.code == 400
+
     unavailable = Request(
         base_url + "/api/preflight",
         data=json.dumps({"target": "http://127.0.0.1:1/webhook"}).encode("utf-8"),
