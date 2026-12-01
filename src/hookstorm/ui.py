@@ -247,7 +247,7 @@ _INDEX_HTML = r"""<!doctype html>
     <section class="panel investigation-panel" id="investigation-panel">
       <div class="panel-head">
         <div>
-          <div class="eyebrow">03 / Evidence correlation</div>
+          <div class="eyebrow">04 / Evidence correlation</div>
           <h2 style="margin-top:5px">Unified delivery investigation</h2>
           <p class="subhead">Join receiver evidence, provider-side observations, and a selected local HookStorm run.</p>
         </div>
