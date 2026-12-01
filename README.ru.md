@@ -44,13 +44,22 @@ HookStorm помогает воспроизводить такие ситуац�
 
 **Требования:** Python 3.11 или новее.
 
-После установки попробуйте автономную демонстрацию. Она поднимает временный receiver на
-loopback, показывает повторную попытку и дублирующую доставку и сохраняет HTML-отчёт —
-внешний endpoint не нужен:
+После установки запустите единый сценарий первого знакомства:
 
 ```bash
-hookstorm demo
+hookstorm quickstart
 ```
+
+Команда проверит retry/duplicate на временном loopback receiver, сохранит HTML-отчёт
+и создаст `scenarios/webhook.yaml` для вашего receiver. Шаблон generic не требует секрета
+подписи, не создаёт CI workflow и не обращается к внешним endpoint. Перед тестированием
+реальной интеграции проверьте и отредактируйте YAML. Добавить GitHub Actions workflow для
+staging можно командой `hookstorm quickstart --with-ci`; staging credentials храните в GitHub,
+а не в YAML.
+
+Только автономную демонстрацию без создания сценария запускает `hookstorm demo`.
+Готовые примеры повторов, дубликатов, порядка событий, таймаутов, fault injection и подписей
+собраны в [каталоге сценариев](docs/scenario-catalog.ru.md).
 
 Полная демонстрация от локального receiver до MCP-расследования: [пошаговый сценарий](docs/demo-walkthrough.md).
 Инструкция по локальному интерфейсу в браузере: [Local Web UI](docs/local-web-ui.ru.md).
