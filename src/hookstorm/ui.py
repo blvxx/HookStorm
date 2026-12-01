@@ -1687,7 +1687,7 @@ def create_server(
                 if not is_loopback:
                     self._json(400, {"error": "Receiver checks are restricted to localhost, 127.0.0.1, or ::1."})
                     return
-                port = parsed.port or 80
+                port = 80 if parsed_port is None else parsed_port
                 if not 1 <= port <= 65535:
                     self._json(400, {"error": "Receiver port must be between 1 and 65535."})
                     return
