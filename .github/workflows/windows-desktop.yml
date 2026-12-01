@@ -32,7 +32,7 @@ jobs:
       - name: Install HookStorm desktop and packaging tools
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e ".[desktop]" "pyinstaller>=6.10,<7"
+          python -m pip install -e ".[desktop]" "pyinstaller>=6.10,<7" "pytest>=8,<10"
 
       - name: Run desktop lifecycle and package smoke tests
         run: |
@@ -54,7 +54,6 @@ jobs:
           }
           & $exe --smoke-test
           if ($LASTEXITCODE -ne 0) { throw "Packaged desktop UI smoke test failed" }
-          Write-Host $version
         shell: pwsh
 
       - name: Compile per-user Windows installer
