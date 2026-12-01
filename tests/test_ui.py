@@ -237,6 +237,50 @@ def test_local_ui_creates_signature_and_business_state_verification_scenario(ui_
     assert "actual-secret-value" not in saved_text
 
 
+def test_local_ui_builder_accepts_all_json_payload_value_types(ui_server, tmp_path) -> None:
+    server, base_url = ui_server
+    origin = f"http://127.0.0.1:{server.server_port}"
+    with urlopen(base_url + "/", timeout=5) as response:
+        html = response.read().decode("utf-8")
+    assert "function parseJsonValue(value, label)" in html
+    assert 'payload: parseJsonValue(field("payload")' in html
+
+    payload_values = [
+        {"object": True},
+        ["array", 2, False],
+        "plain text",
+        42,
+        None,
+    ]
+    payload = {
+        "name": "JSON value payloads",
+        "events": [
+            {
+                "id": f"test.payload.{index}",
+                "event_id": f"evt_payload_value_{index:03d}",
+                "payload": value,
+                "expect_status": [200],
+            }
+            for index, value in enumerate(payload_values, start=1)
+        ],
+    }
+    request = Request(
+        base_url + "/api/scenarios",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Origin": origin,
+            "Content-Type": "application/json",
+            "X-HookStorm-Request": "1",
+        },
+    )
+    with urlopen(request, timeout=5) as response:
+        assert response.status == 201
+        created = json.loads(response.read().decode("utf-8"))["scenario"]
+
+    scenario = load_scenario(tmp_path / created["file"])
+    assert [event["payload"] for event in scenario["events"]] == payload_values
+
+
 def test_local_ui_rejects_invalid_scenario_without_creating_a_file(ui_server, tmp_path) -> None:
     server, base_url = ui_server
     origin = f"http://127.0.0.1:{server.server_port}"
