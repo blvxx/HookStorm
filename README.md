@@ -319,6 +319,7 @@ See [CI integration for application repositories](docs/ci-integration.md) for se
 - [Scenario format](docs/scenario-format.md)
 - [Architecture](docs/architecture.md)
 - [Ambiguous acknowledgements and idempotency](docs/ambiguous-acknowledgements.md)
+- [Commit-then-drop technical walkthrough](docs/articles/webhook-acknowledgement-loss.md)
 - [GitHub Actions integration](docs/ci-integration.md)
 - [Changelog](CHANGELOG.md)
 - [Security policy](SECURITY.md)
