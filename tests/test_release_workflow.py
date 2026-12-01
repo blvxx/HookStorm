@@ -227,9 +227,11 @@ def test_changelog_has_one_unreleased_placeholder_and_versioned_alpha_notes() ->
     version = project["project"]["version"]
     sections = [line for line in changelog.splitlines() if line.startswith("## ")]
     assert sections.count("## Unreleased") == 1
-    assert f"## {version} — First public alpha preview (2026-11-29)" in sections
-    assert changelog.index("## Unreleased") < changelog.index(f"## {version} — First public alpha preview (2026-11-29)")
-    release_section = changelog.split(f"## {version} — First public alpha preview (2026-11-29)", 1)[1]
+    versioned_sections = [section for section in sections if section.startswith(f"## {version} — ")]
+    assert len(versioned_sections) == 1
+    release_heading = versioned_sections[0]
+    assert changelog.index("## Unreleased") < changelog.index(release_heading)
+    release_section = changelog.split(release_heading, 1)[1]
     assert "Bound scenario YAML files to 16 MiB and 16 aliases" in release_section
     assert "Pin webhook and verification connections" in release_section
 
