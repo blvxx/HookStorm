@@ -56,6 +56,10 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         assert "Local Console" in html
         assert "Download JSON" in html
         assert "Download Markdown" in html
+        assert "Start with three small steps" in html
+        assert "hookstorm demo" in html
+        assert "python examples/receiver.py" in html
+        assert "Full first-run guide" in html
         assert "application/json;charset=utf-8" in html
         assert response.headers["Content-Security-Policy"]
 
