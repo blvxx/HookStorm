@@ -1663,12 +1663,12 @@ def create_server(
                 if not isinstance(target, str) or not target.strip() or len(target) > 2048:
                     self._json(400, {"error": "Enter a valid local receiver URL."})
                     return
-                parsed = urlsplit(target.strip())
-                hostname = parsed.hostname
                 try:
+                    parsed = urlsplit(target.strip())
+                    hostname = parsed.hostname
                     parsed_port = parsed.port
                 except ValueError:
-                    self._json(400, {"error": "Receiver URL contains an invalid port."})
+                    self._json(400, {"error": "Receiver URL contains an invalid host or port."})
                     return
                 if (
                     parsed.scheme != "http"
