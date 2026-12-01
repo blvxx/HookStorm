@@ -318,6 +318,7 @@ JSON-baseline позволяет сравнивать запуски между 
 - [Формат сценариев](docs/scenario-format.md)
 - [Архитектура](docs/architecture.md)
 - [Неоднозначные подтверждения и идемпотентность](docs/ambiguous-acknowledgements.md)
+- [Сценарий потери подтверждения после commit](docs/articles/webhook-acknowledgement-loss.ru.md)
 - [Интеграция с GitHub Actions](docs/ci-integration.md)
 - [История изменений](CHANGELOG.md)
 - [Политика безопасности](SECURITY.md)
