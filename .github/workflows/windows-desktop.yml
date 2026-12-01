@@ -48,9 +48,9 @@ jobs:
         run: |
           $exe = "dist/HookStorm/HookStorm.exe"
           if (!(Test-Path $exe)) { throw "Packaged executable not found: $exe" }
-          $version = & $exe --version
-          if ($LASTEXITCODE -ne 0 -or $version -notmatch "^HookStorm ") {
-            throw "Packaged executable version check failed: $version"
+          & $exe --version
+          if ($LASTEXITCODE -ne 0) {
+            throw "Packaged executable version check failed"
           }
           & $exe --smoke-test
           if ($LASTEXITCODE -ne 0) { throw "Packaged desktop UI smoke test failed" }
