@@ -1054,3 +1054,87 @@ def test_history_persists_pending_post_replay_probe_before_verification(tmp_path
         "state": "pending",
     }
     assert stored["summary"]["success"] is False
+
+
+def _investigation_snapshot(event_id: str, *, status: str, finding: str) -> dict:
+    return {
+        "event_id": event_id,
+        "read_only": True,
+        "investigation_report": {
+            "status": status,
+            "evidence": {"consistency_status": "consistent" if status == "confirmed" else "incomplete"},
+            "findings": [{"id": finding, "title": finding, "status": "observed"}],
+        },
+        "receiver_evidence": {
+            "matching_record_count": 1 if status == "confirmed" else 0,
+            "evidence_integrity": {"complete": status == "confirmed"},
+        },
+        "timeline": [{"kind": "receiver_record"}] if status == "confirmed" else [],
+        "local_history": {"runs": [{"run_id": "run_local_001"}]},
+    }
+
+
+def test_investigation_history_save_list_get_and_compare(tmp_path) -> None:
+    db = tmp_path / "history.sqlite3"
+    first_id = history_module.save_investigation(
+        _investigation_snapshot("evt_compare_001", status="incomplete", finding="receiver_missing"),
+        db,
+    )
+    second_id = history_module.save_investigation(
+        _investigation_snapshot("evt_compare_001", status="confirmed", finding="receiver_committed"),
+        db,
+    )
+
+    listed = history_module.list_investigations(db)
+    assert [item["investigation_id"] for item in listed] == [second_id, first_id]
+    assert listed[0]["event_id"] == "evt_compare_001"
+    assert history_module.get_investigation(first_id, db)["investigation"]["event_id"] == "evt_compare_001"
+
+    comparison = history_module.compare_investigations(first_id, second_id, db)
+    assert comparison["baseline_status"] == "incomplete"
+    assert comparison["current_status"] == "confirmed"
+    assert comparison["new_findings"] == ["receiver_committed"]
+    assert comparison["resolved_findings"] == ["receiver_missing"]
+    assert {item["field"] for item in comparison["changes"]} == {
+        "status", "consistency_status", "receiver_complete",
+        "receiver_matching_records", "timeline_records",
+    }
+
+
+def test_recurring_investigation_findings_groups_stable_ids(tmp_path) -> None:
+    db = tmp_path / "history.sqlite3"
+    history_module.save_investigation(
+        _investigation_snapshot("evt_repeat_001", status="incomplete", finding="receiver_missing"),
+        db,
+    )
+    history_module.save_investigation(
+        _investigation_snapshot("evt_repeat_002", status="incomplete", finding="receiver_missing"),
+        db,
+    )
+    history_module.save_investigation(
+        _investigation_snapshot("evt_other_003", status="confirmed", finding="signature_invalid"),
+        db,
+    )
+
+    result = history_module.recurring_investigation_findings(db)
+    assert result["scanned_investigations"] == 3
+    assert result["recurring_findings"] == [{
+        "finding": "receiver_missing",
+        "occurrences": 2,
+        "event_ids": ["evt_repeat_002", "evt_repeat_001"],
+        "latest_at": result["recurring_findings"][0]["latest_at"],
+    }]
+
+
+def test_get_investigation_rejects_invalid_id_and_unknown_id(tmp_path) -> None:
+    with pytest.raises(HistoryError, match="Invalid investigation identifier"):
+        history_module.get_investigation("../unsafe", tmp_path / "history.sqlite3")
+    with pytest.raises(HistoryError, match="not found"):
+        history_module.get_investigation("0" * 32, tmp_path / "history.sqlite3")
+
+
+def test_save_investigation_enforces_storage_limit(tmp_path) -> None:
+    result = _investigation_snapshot("evt_big_001", status="incomplete", finding="x")
+    result["oversized"] = "x" * (1024 * 1024)
+    with pytest.raises(HistoryError, match="1 MiB"):
+        history_module.save_investigation(result, tmp_path / "history.sqlite3")
