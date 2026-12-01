@@ -52,7 +52,7 @@ hookstorm demo
 ```
 
 For the full receiver-log-to-MCP-investigation demonstration, see the [end-to-end demo walkthrough](docs/demo-walkthrough.md).
-For the browser-based local console, see the [Local Web UI guide](docs/local-web-ui.md).
+For the browser-based local console, see the [Local Web UI guide](docs/local-web-ui.md). For a step-by-step first run, see the [onboarding guide](docs/onboarding.md).
 
 ### 1. Install from source
 
