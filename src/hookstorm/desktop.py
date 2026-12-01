@@ -120,6 +120,9 @@ def run_desktop() -> int:
 
 def main() -> int:
     """Console entry point for launching the optional desktop shell."""
+    if "--version" in sys.argv[1:]:
+        print(f"HookStorm {__version__}")
+        return 0
     return run_desktop()
 
 
