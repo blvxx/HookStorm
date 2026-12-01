@@ -1,0 +1,100 @@
+# HookStorm onboarding
+
+This is the shortest path from a fresh checkout to a useful webhook reliability test. Use a local receiver and synthetic data; do not begin with production credentials or production endpoints.
+
+## 1. Install
+
+Requirements: Python 3.11 or newer.
+
+~~~bash
+git clone https://github.com/blvxx/HookStorm.git
+cd HookStorm
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install .
+~~~
+
+On Windows PowerShell:
+
+~~~powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install .
+~~~
+
+## 2. Run the built-in demo first
+
+~~~bash
+hookstorm demo
+~~~
+
+This runs a self-contained retry/duplicate example against a temporary loopback receiver and writes a report. It is the fastest way to confirm that the CLI is installed and working.
+
+## 3. Try a receiver scenario
+
+Open a second terminal and start the included receiver:
+
+~~~bash
+python examples/receiver.py
+~~~
+
+Then run a scenario:
+
+~~~bash
+hookstorm validate examples/payment-retry.yaml
+hookstorm run examples/payment-retry.yaml --target http://127.0.0.1:8000/webhook/flaky
+~~~
+
+The example receiver is local and intended for synthetic test data. Review the generated HTML report.
+
+## 4. Use the browser console
+
+~~~bash
+hookstorm ui --scenarios-dir examples
+~~~
+
+Open http://127.0.0.1:8765/. Select a YAML scenario, keep the target on loopback, and run it. The console uses the same HookStorm core and local SQLite run history.
+
+## 5. Investigate a delivery
+
+The unified investigation panel requires the optional MCP dependencies:
+
+~~~bash
+python -m pip install 'hookstorm[mcp]'
+hookstorm ui --scenarios-dir examples --evidence-dir .
+~~~
+
+Run a scenario, open a delivery card, and choose Investigate this event. Select the matching scenario file and configure only evidence sources you can actually access. For a first local-only session, turn provider lookup off and use receiver evidence if available.
+
+A report can remain unconfirmed when evidence is missing. This is intentional: provider delivery observations and a local test run do not, by themselves, prove the receiver's internal root cause.
+
+## 6. Save, reopen, compare
+
+After a successful investigation:
+- Download JSON for structured processing.
+- Download Markdown for a human-readable summary.
+- Reopen it later in Investigation history & recurring issues.
+- Compare two saved snapshots to see changes in status, evidence coverage, timeline size, and findings.
+- Review recurring finding IDs across recent saved investigations.
+
+Saved investigations are stored locally in the configured HookStorm SQLite history database. Keep that file private; it contains operational metadata such as event IDs, run IDs, source names, and timestamps.
+
+## Troubleshooting
+
+| Symptom | What to check |
+|---|---|
+| hookstorm command not found | Activate the virtual environment or reinstall with python -m pip install . |
+| No scenarios listed | Run from the repository root or pass --scenarios-dir examples |
+| Receiver connection refused | Confirm python examples/receiver.py is still running on 127.0.0.1:8000 |
+| Investigation says MCP is missing | Install hookstorm[mcp] in the same environment that runs the UI |
+| No receiver evidence found | Configure JSONL/OTLP paths or read-only Loki/Datadog environment settings |
+| Provider source skipped | Check required identifiers and environment credentials; do not paste secrets into the browser |
+| Root cause remains unconfirmed | Check evidence completeness, identity linkage, contradictions, and proof boundaries; do not treat missing evidence as proof |
+
+## Safety checklist
+
+- Use local or isolated staging receivers you own or are authorized to test.
+- Use synthetic events and non-production credentials.
+- Keep the UI bound to 127.0.0.1; do not expose it through a tunnel, reverse proxy, or port forward.
+- Keep provider adapters read-only unless using a separate explicitly guarded MCP action.
+- Do not interpret a successful HTTP response as proof of exactly-once business processing.
