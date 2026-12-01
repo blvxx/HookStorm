@@ -110,6 +110,21 @@ def test_existing_history_database_gains_new_tables_without_losing_runs(tmp_path
     assert restored["deliveries"] == result["deliveries"]
     assert list_runs(database)[0]["run_id"] == result["run_id"]
 
+    first_id = history_module.save_investigation(
+        _investigation_snapshot("evt_legacy_001", status="incomplete", finding="receiver_missing"),
+        database,
+    )
+    second_id = history_module.save_investigation(
+        _investigation_snapshot("evt_legacy_002", status="confirmed", finding="receiver_committed"),
+        database,
+    )
+    assert history_module.get_investigation(first_id, database)["investigation"]["event_id"] == "evt_legacy_001"
+    assert len(history_module.list_investigations(database)) == 2
+    comparison = history_module.compare_investigations(first_id, second_id, database)
+    assert comparison["new_findings"] == ["receiver_committed"]
+    recurring = history_module.recurring_investigation_findings(database)
+    assert recurring["scanned_investigations"] == 2
+
     with sqlite3.connect(database) as connection:
         tables = {
             row[0]
