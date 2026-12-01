@@ -107,6 +107,9 @@ _INDEX_HTML = r"""<!doctype html>
     }
     input:focus, select:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(112,167,255,.12); }
     .help { color: #8190a8; font-size: 11px; line-height: 1.5; margin-top: 8px; }
+    .scenario-empty { margin-top: 12px; padding: 12px; border: 1px solid #34435d; border-radius: 10px; background: rgba(10,18,33,.52); color: #aebdd2; font-size: 11px; line-height: 1.6; }
+    .scenario-empty strong { display: block; color: #e2eaf7; font-size: 12px; margin-bottom: 5px; }
+    .scenario-empty code { color: #b9d3ff; overflow-wrap: anywhere; }
     .primary {
       width: 100%; border: 0; border-radius: 10px; padding: 13px 15px; margin-top: 20px;
       color: #07101f; font-weight: 800; background: linear-gradient(135deg,#9cc4ff,#67a0f4);
@@ -241,11 +244,13 @@ _INDEX_HTML = r"""<!doctype html>
         <label for="scenario">YAML scenario</label>
         <select id="scenario"><option value="">Loading scenarios…</option></select>
         <div class="help" id="scenario-help">Choose a scenario from the configured directory.</div>
+        <div class="scenario-empty" id="scenario-empty" role="status" hidden></div>
 
         <label for="target">Local receiver URL</label>
         <input id="target" type="url" spellcheck="false" value="http://127.0.0.1:8000/webhook" autocomplete="off">
         <div class="help">Only loopback targets are accepted in this UI. Remote hosts are rejected by HookStorm's existing target-safety checks.</div>
         <button class="secondary" id="check-receiver" type="button" style="margin-top:10px">Check receiver connection</button>
+        <div class="help">This checks whether a process is listening on the selected host and port. It does not send a webhook or verify the route, payload, or expected response.</div>
 
         <button class="primary" id="run" type="button" disabled>Run scenario</button>
         <div class="status" id="status" role="status" aria-live="polite"></div>
@@ -435,6 +440,10 @@ _INDEX_HTML = r"""<!doctype html>
       box.className = "status visible " + kind;
     }
 
+    function updateRunButton() {
+      runButton.disabled = !(scenarioSelect.value && targetInput.value.trim());
+    }
+
     function renderScenarios(items) {
       scenarioSelect.replaceChildren();
       const placeholder = node("option", "", items.length ? "Select a scenario…" : "No YAML scenarios found");
@@ -456,10 +465,28 @@ _INDEX_HTML = r"""<!doctype html>
         investigationScenario.appendChild(investigationOption);
       }
       if (previousInvestigationScenario) investigationScenario.value = previousInvestigationScenario;
+      const validCount = items.filter((item) => item.valid).length;
       $("scenario-help").textContent = items.length
-        ? "Found " + items.filter((item) => item.valid).length + " valid scenario(s) in the configured directory."
-        : "Run hookstorm init or start the UI with --scenarios-dir examples.";
-      runButton.disabled = true;
+        ? "Found " + validCount + " valid scenario(s) in the configured directory."
+        : "Choose a scenario from the configured directory.";
+      const emptyState = $("scenario-empty");
+      emptyState.replaceChildren();
+      if (validCount === 0) {
+        emptyState.hidden = false;
+        emptyState.appendChild(node("strong", "", items.length ? "No runnable scenarios yet" : "Let’s create your first scenario"));
+        if (items.length) {
+          emptyState.appendChild(node("span", "", "YAML files were found, but none passed validation. Run hookstorm validate FILE.yaml in your terminal and fix the reported errors."));
+        } else {
+          emptyState.appendChild(node("span", "", "Create a safe starter scenario and run a local self-test with "));
+          emptyState.appendChild(node("code", "", "hookstorm quickstart"));
+          emptyState.appendChild(node("span", "", ". Or restart the console with "));
+          emptyState.appendChild(node("code", "", "hookstorm ui --scenarios-dir examples"));
+          emptyState.appendChild(node("span", "", " to load the bundled examples."));
+        }
+      } else {
+        emptyState.hidden = true;
+      }
+      updateRunButton();
     }
 
     function renderHistory(items) {
@@ -1111,7 +1138,7 @@ _INDEX_HTML = r"""<!doctype html>
       } catch (error) {
         showStatus(error.message, "error");
       } finally {
-        runButton.disabled = !scenarioSelect.value;
+        updateRunButton();
       }
     });
 
@@ -1130,7 +1157,7 @@ _INDEX_HTML = r"""<!doctype html>
           headers: {"Content-Type": "application/json", "X-HookStorm-Request": "1"},
           body: JSON.stringify({target})
         });
-        showStatus("Receiver is reachable at " + result.host + ":" + result.port + ". You can run the scenario.", "success");
+        showStatus("TCP connection succeeded at " + result.host + ":" + result.port + ". This confirms that a process is listening; the scenario run will test the route and expected response.", "success");
       } catch (error) {
         showStatus(error.message, "error");
       } finally {
@@ -1139,7 +1166,8 @@ _INDEX_HTML = r"""<!doctype html>
     });
 
     $("refresh").addEventListener("click", refreshAll);
-    scenarioSelect.addEventListener("change", () => { runButton.disabled = !scenarioSelect.value; });
+    scenarioSelect.addEventListener("change", updateRunButton);
+    targetInput.addEventListener("input", updateRunButton);
     setDefaultInvestigationWindow();
     configureInvestigationSourceChecks();
     refreshAll();
