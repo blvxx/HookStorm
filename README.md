@@ -10,7 +10,7 @@ HookStorm is a local-first CLI for testing webhook receivers under controlled fa
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-> **Status: alpha (0.1.0a1).** The package has not yet been published to PyPI. Until the first release, install HookStorm from this repository.
+> **Status: alpha (0.1.0a2).** The package is available as a GitHub pre-release; PyPI publication is not enabled.
 
 ## Why HookStorm?
 
