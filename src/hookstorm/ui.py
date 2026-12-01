@@ -1303,11 +1303,14 @@ _INDEX_HTML = r"""<!doctype html>
       updateEventRemoveButtons();
     }
 
+    function parseJsonValue(value, label) {
+      try { return JSON.parse(value); }
+      catch (_error) { throw new Error(label + " must be valid JSON."); }
+    }
+
     function parseJsonObject(value, label, optional) {
       if (optional && !value.trim()) return undefined;
-      let parsed;
-      try { parsed = JSON.parse(value); }
-      catch (_error) { throw new Error(label + " must be valid JSON."); }
+      const parsed = parseJsonValue(value, label);
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
         throw new Error(label + " must be a JSON object.");
       }
@@ -1326,7 +1329,7 @@ _INDEX_HTML = r"""<!doctype html>
         const result = {
           id: field("event-type"),
           event_id: field("event-id"),
-          payload: parseJsonObject(field("payload"), "Event " + (index + 1) + " payload", false),
+          payload: parseJsonValue(field("payload"), "Event " + (index + 1) + " payload"),
           expect_status: statuses
         };
         const expected = parseJsonObject(field("expect-json"), "Event " + (index + 1) + " expected JSON", true);
