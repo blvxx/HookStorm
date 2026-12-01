@@ -500,7 +500,7 @@ def test_local_ui_downloads_sanitized_run_reports(ui_server, tmp_path) -> None:
             assert response.status == 200
             assert content_type in response.headers["Content-Type"]
             assert response.headers["Content-Disposition"].endswith(
-                f'hookstorm-run_ui_report_001.{extension}"'
+                f'hookstorm-run_ui_report_001{extension}"'
             )
             assert marker in body
             assert "must-not-be-exported" not in body
