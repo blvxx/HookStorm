@@ -53,7 +53,7 @@ The example receiver is local and intended for synthetic test data. Review the g
 hookstorm ui --scenarios-dir examples
 ~~~
 
-Open http://127.0.0.1:8765/. Select a YAML scenario, keep the target on loopback, and run it. The console uses the same HookStorm core and local SQLite run history.
+Open http://127.0.0.1:8765/. Select a YAML scenario and keep the target on loopback. Before running, use **Check receiver connection**: it verifies that a local process is accepting TCP connections at the selected host and port without sending a webhook event. If the check reports that no receiver is accepting connections, start `python examples/receiver.py` in another terminal and check again. A successful connection check confirms reachability only; it does not validate the route, payload, or expected response. Then run the scenario. The console uses the same HookStorm core and local SQLite run history.
 
 ## 5. Investigate a delivery
 
