@@ -10,8 +10,8 @@ from __future__ import annotations
 import os
 import sys
 import threading
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Mapping
 
 from hookstorm import __version__
 from hookstorm.ui import create_server
@@ -43,8 +43,8 @@ def run_desktop() -> int:
     """Start the local engine and display it in a native Qt WebEngine window."""
     try:
         from PySide6.QtCore import QUrl
-        from PySide6.QtWidgets import QApplication, QMainWindow, QStatusBar
         from PySide6.QtWebEngineWidgets import QWebEngineView
+        from PySide6.QtWidgets import QApplication, QMainWindow, QStatusBar
     except ImportError:
         print(
             'The desktop interface requires the optional dependency. '
