@@ -517,6 +517,98 @@ _INDEX_HTML = r"""<!doctype html>
       return card;
     }
 
+    function safeExportName(value) {
+      return String(value || "event").replace(/[^A-Za-z0-9._-]+/g, "_").slice(0, 80) || "event";
+    }
+
+    function downloadInvestigationFile(filename, content, mimeType) {
+      const blob = new Blob([content], {type: mimeType});
+      const url = URL.createObjectURL(blob);
+      const link = node("a");
+      link.href = url;
+      link.download = filename;
+      link.hidden = true;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function investigationMarkdown(data) {
+      const report = data.investigation_report || {};
+      const receiver = data.receiver_evidence || {};
+      const integrity = receiver.evidence_integrity || {};
+      const provider = data.provider_evidence || {};
+      const evidence = report.evidence || {};
+      const findings = Array.isArray(report.findings) ? report.findings : [];
+      const limitations = Array.isArray(report.limitations) ? report.limitations : [];
+      const nextSteps = report.actions && Array.isArray(report.actions.recommended_next_steps)
+        ? report.actions.recommended_next_steps : [];
+      const timeline = Array.isArray(data.timeline) ? data.timeline : [];
+      const lines = [
+        "# HookStorm delivery investigation", "",
+        "- Event ID: " + (report.event_id || data.event_id || "unknown"),
+        "- Status: " + (report.status || "unconfirmed"),
+        "- Read-only: " + (data.read_only ? "yes" : "no"), "",
+        "## Summary", "",
+        report.headline || "Investigation assembled", "",
+        report.summary || "No summary was provided.", "",
+        "## Evidence overview", "",
+        "- Receiver records: " + (receiver.matching_record_count || 0),
+        "- Receiver evidence complete: " + (integrity.complete === true ? "yes" : "no"),
+        "- Receiver root cause confirmed: " + (((receiver.root_cause || {}).confirmed) ? "yes" : "no"),
+        "- Provider: " + (provider.provider || "not queried"),
+        "- Provider status: " + (provider.status || "not available"),
+        "- Evidence consistency: " + (evidence.consistency_status || "insufficient_evidence"),
+        "- Contradictions: " + (evidence.contradiction_count || 0),
+        "- Divergences: " + (evidence.divergence_count || 0), "",
+        "## Findings", ""
+      ];
+      if (findings.length) {
+        for (const finding of findings.slice(0, 30)) {
+          lines.push("- **" + (finding.status || "observed") + "** — " +
+            (finding.title || finding.id || "Finding") + ": " + (finding.detail || ""));
+        }
+      } else {
+        lines.push("- No findings were reported.");
+      }
+      lines.push("", "## Limitations and proof boundaries", "");
+      if (limitations.length) {
+        for (const item of limitations.slice(0, 20)) lines.push("- " + item);
+      } else {
+        lines.push("- No limitations were listed.");
+      }
+      lines.push("", "## Recommended next steps", "");
+      if (nextSteps.length) {
+        for (const item of nextSteps.slice(0, 10)) lines.push("- " + item);
+      } else {
+        lines.push("- No next steps were listed.");
+      }
+      lines.push("", "## Unified timeline", "");
+      if (timeline.length) {
+        for (const item of timeline.slice(0, 100)) {
+          const identity = [
+            item.provider || "", item.event_type || "",
+            item.event_id ? ("event " + item.event_id) : "",
+            item.provider_delivery_id ? ("delivery " + item.provider_delivery_id) : "",
+            item.request_id ? ("request " + item.request_id) : "",
+            item.status_code != null ? ("HTTP " + item.status_code) : "",
+            item.outcome || "", item.error_code || ""
+          ].filter(Boolean).join(" · ");
+          lines.push("- " + (item.timestamp || "Timestamp unavailable") + " — " +
+            ([item.kind, item.source].filter(Boolean).join(" · ") || "Evidence record") +
+            (identity ? " — " + identity : ""));
+        }
+      } else {
+        lines.push("- No timeline records matched.");
+      }
+      if (timeline.length > 100 || data.timeline_truncated) {
+        lines.push("", "Note: the exported timeline is bounded; not every source record is necessarily shown.");
+      }
+      lines.push("", "---", "Generated locally by HookStorm. Provider observations are not, by themselves, proof of receiver-side root cause.");
+      return lines.join(String.fromCharCode(10)) + String.fromCharCode(10);
+    }
+
     function renderInvestigation(data) {
       investigationResult.hidden = false;
       investigationResult.replaceChildren();
@@ -530,6 +622,30 @@ _INDEX_HTML = r"""<!doctype html>
       summary.appendChild(node("p", "", report.summary || "Review the evidence and proof boundaries below."));
       summary.appendChild(node("p", "detail-meta", "Event: " + (report.event_id || data.event_id || "—") + " · Read-only: " + (data.read_only ? "yes" : "no")));
       investigationResult.appendChild(summary);
+
+      const exportActions = node("div", "source-row");
+      const jsonExport = node("button", "secondary", "Download JSON");
+      jsonExport.type = "button";
+      jsonExport.addEventListener("click", () => {
+        const eventName = safeExportName(report.event_id || data.event_id);
+        downloadInvestigationFile(
+          "hookstorm-investigation-" + eventName + ".json",
+          JSON.stringify(data, null, 2) + String.fromCharCode(10),
+          "application/json;charset=utf-8"
+        );
+      });
+      const markdownExport = node("button", "secondary", "Download Markdown");
+      markdownExport.type = "button";
+      markdownExport.addEventListener("click", () => {
+        const eventName = safeExportName(report.event_id || data.event_id);
+        downloadInvestigationFile(
+          "hookstorm-investigation-" + eventName + ".md",
+          investigationMarkdown(data),
+          "text/markdown;charset=utf-8"
+        );
+      });
+      exportActions.append(jsonExport, markdownExport);
+      investigationResult.appendChild(exportActions);
 
       const summaryGrid = node("div", "investigation-grid");
       const receiver = data.receiver_evidence || {};
