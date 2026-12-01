@@ -1665,12 +1665,17 @@ def create_server(
                     return
                 parsed = urlsplit(target.strip())
                 hostname = parsed.hostname
+                try:
+                    parsed_port = parsed.port
+                except ValueError:
+                    self._json(400, {"error": "Receiver URL contains an invalid port."})
+                    return
                 if (
                     parsed.scheme != "http"
                     or not hostname
                     or parsed.username is not None
                     or parsed.password is not None
-                    or parsed.port is None and parsed.netloc.endswith(":")
+                    or parsed.netloc.endswith(":")
                 ):
                     self._json(400, {"error": "Use a local http:// receiver URL with a valid port."})
                     return
