@@ -106,6 +106,8 @@ def run_desktop(*, smoke_test: bool = False) -> int:
             self._smoke_loaded = False
 
             status = QStatusBar(self)
+            status.showMessage("Local-only mode · data stays on this device")
+            self.setStatusBar(status)
 
         def _smoke_load_finished(self, ok: bool) -> None:
             self._smoke_loaded = bool(ok)
@@ -114,8 +116,6 @@ def run_desktop(*, smoke_test: bool = False) -> int:
 
         def smoke_loaded(self) -> bool:
             return self._smoke_loaded
-            status.showMessage("Local-only mode · data stays on this device")
-            self.setStatusBar(status)
 
         def closeEvent(self, event) -> None:  # noqa: N802 - Qt API
             stop_server()
