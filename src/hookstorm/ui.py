@@ -371,6 +371,7 @@ _INDEX_HTML = r"""<!doctype html>
     const historyBox = $("history");
     const detailBox = $("detail");
     const investigationResult = $("investigation-result");
+    let savedInvestigations = [];
 
     function node(tag, className, value) {
       const element = document.createElement(tag);
@@ -516,6 +517,121 @@ _INDEX_HTML = r"""<!doctype html>
       const data = await api("/api/runs");
       renderHistory(data.runs);
     }
+
+    function renderInvestigationHistory(items) {
+      savedInvestigations = Array.isArray(items) ? items : [];
+      const list = $("saved-investigations");
+      list.replaceChildren();
+      for (const selectId of ["investigation-baseline", "investigation-current"]) {
+        const select = $(selectId);
+        const previous = select.value;
+        select.replaceChildren();
+        const placeholder = node("option", "", "Select report…");
+        placeholder.value = "";
+        select.appendChild(placeholder);
+        for (const item of savedInvestigations) {
+          const option = node("option", "", item.event_id + " · " + item.status + " · " + item.created_at);
+          option.value = item.investigation_id;
+          select.appendChild(option);
+        }
+        if (savedInvestigations.some((item) => item.investigation_id === previous)) select.value = previous;
+      }
+      if (!savedInvestigations.length) {
+        list.appendChild(node("div", "empty", "No saved investigations yet. Build a unified investigation to create the first report."));
+        return;
+      }
+      for (const item of savedInvestigations) {
+        const row = node("div", "investigation-history-item");
+        const info = node("div");
+        info.appendChild(node("div", "history-name", item.event_id + " · " + item.status));
+        info.appendChild(node("div", "history-meta", item.created_at + (item.run_id ? " · run " + item.run_id : "")));
+        const open = node("button", "secondary", "Open report");
+        open.type = "button";
+        open.addEventListener("click", async () => {
+          try {
+            const saved = await api("/api/investigations/" + encodeURIComponent(item.investigation_id));
+            renderInvestigation(saved.investigation);
+            $("investigation-panel").scrollIntoView({behavior:"smooth",block:"start"});
+            investigationStatus("Loaded saved investigation from local history.", "success");
+          } catch (error) {
+            investigationStatus(error.message, "error");
+          }
+        });
+        row.append(info, open);
+        list.appendChild(row);
+      }
+    }
+
+    async function loadInvestigationHistory() {
+      const [history, recurring] = await Promise.all([
+        api("/api/investigations"),
+        api("/api/recurring-findings")
+      ]);
+      renderInvestigationHistory(history.investigations);
+      const target = $("recurring-findings");
+      target.replaceChildren();
+      const items = recurring.recurring_findings || [];
+      if (!items.length) {
+        target.appendChild(node("div", "empty", "No repeated finding IDs yet. This uses saved local reports; it does not monitor external systems."));
+      } else {
+        for (const item of items) {
+          const card = node("section", "evidence-card");
+          card.appendChild(node("h4", "", item.finding));
+          card.appendChild(node("p", "", item.occurrences + " occurrence(s) across " + item.event_ids.length + " event ID(s)"));
+          target.appendChild(card);
+        }
+      }
+    }
+
+    function showComparison(data) {
+      const target = $("comparison-result");
+      target.replaceChildren();
+      const changes = data.changes || [];
+      if (!changes.length) target.appendChild(node("div", "empty", "No changes in the compared summary fields."));
+      for (const change of changes) {
+        const card = node("div", "comparison-delta");
+        card.appendChild(node("strong", "", change.field.replaceAll("_", " ")));
+        card.appendChild(node("p", "", String(change.baseline) + " → " + String(change.current)));
+        target.appendChild(card);
+      }
+      for (const entry of [
+        ["New findings", data.new_findings || []],
+        ["Resolved findings", data.resolved_findings || []],
+        ["Unchanged findings", data.unchanged_findings || []]
+      ]) {
+        const card = node("div", "comparison-delta");
+        card.appendChild(node("strong", "", entry[0]));
+        card.appendChild(node("p", "", entry[1].length ? entry[1].join(", ") : "None"));
+        target.appendChild(card);
+      }
+    }
+
+    $("compare-investigations").addEventListener("click", async () => {
+      const baselineId = $("investigation-baseline").value;
+      const currentId = $("investigation-current").value;
+      const status = $("comparison-status");
+      if (!baselineId || !currentId) {
+        status.textContent = "Select both reports to compare.";
+        status.className = "status visible error";
+        return;
+      }
+      try {
+        const result = await api("/api/investigations/compare", {
+          method: "POST",
+          headers: {"Content-Type":"application/json","X-HookStorm-Request":"1"},
+          body: JSON.stringify({baseline_id:baselineId,current_id:currentId})
+        });
+        showComparison(result.comparison);
+        status.textContent = "Comparison complete. Differences use saved report summaries and finding identifiers.";
+        status.className = "status visible success";
+      } catch (error) {
+        status.textContent = error.message;
+        status.className = "status visible error";
+      }
+    });
+    $("refresh-investigations").addEventListener("click", () => {
+      loadInvestigationHistory().catch((error) => showStatus(error.message, "error"));
+    });
 
     function selectedInvestigationSources() {
       return Array.from(document.querySelectorAll('input[name="investigation-source"]:checked'))
@@ -909,7 +1025,8 @@ _INDEX_HTML = r"""<!doctype html>
           body: JSON.stringify(body)
         });
         renderInvestigation(response.investigation);
-        investigationStatus("Investigation completed. Review the proof boundaries before treating an explanation as confirmed.", "success");
+        await loadInvestigationHistory();
+        investigationStatus("Investigation saved locally. Review the proof boundaries before treating an explanation as confirmed.", "success");
       } catch (error) {
         investigationStatus(error.message, "error");
       } finally {
@@ -923,6 +1040,7 @@ _INDEX_HTML = r"""<!doctype html>
         $("version").textContent = results[0].version;
         renderScenarios(results[1].scenarios);
         renderHistory(results[2].runs);
+        await loadInvestigationHistory();
       } catch (error) {
         showStatus(error.message, "error");
       }
