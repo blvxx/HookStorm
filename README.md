@@ -36,6 +36,7 @@ HookStorm helps reproduce these cases with repeatable YAML scenarios. It is a **
 | Diagnostics | Preflight checks for scenario, endpoint, signing secret, verification credentials, and optional DNS/TCP/TLS connectivity |
 | Reports | Self-contained HTML, JSON, and JUnit XML |
 | History | Local SQLite run history, sanitized JSON baselines, and regression comparisons for failures, coverage, and latency |
+| Investigation history | Saved local reports, snapshot comparison, recurring finding summaries, and sanitized JSON/Markdown exports |
 
 Each retry and duplicate delivery reuses the event ID and request body. Timestamped signatures are regenerated for each attempt. JSON and JUnit reports preserve scenario order even when the network execution order is reversed or concurrent.
 
@@ -52,6 +53,7 @@ hookstorm demo
 ```
 
 For the full receiver-log-to-MCP-investigation demonstration, see the [end-to-end demo walkthrough](docs/demo-walkthrough.md).
+For the browser-based local console, see the [Local Web UI guide](docs/local-web-ui.md). For a step-by-step first run, see the [onboarding guide](docs/onboarding.md).
 
 ### 1. Install from source
 
@@ -102,6 +104,25 @@ hookstorm run examples/payment-retry.yaml \
 ```
 
 The demo endpoint returns HTTP 503 once, then accepts the retry. HookStorm writes an HTML report to `hookstorm-report.html` by default.
+
+### Local browser interface
+
+Start the local console from a project with YAML scenarios:
+
+```bash
+hookstorm ui
+```
+
+To use the repository's example scenarios, run `hookstorm ui --scenarios-dir examples`. The console opens at `http://127.0.0.1:8765/` (or prints the URL); it uses the existing HookStorm core and local run history. The UI accepts loopback targets only. See the [security boundary and usage guide](docs/local-web-ui.md).
+
+To enable the unified receiver/provider/local-history investigation panel, install the optional MCP extra and set up read-only source credentials:
+
+```bash
+python -m pip install 'hookstorm[mcp]'
+hookstorm ui --scenarios-dir examples --evidence-dir .
+```
+
+The panel reuses `hookstorm_investigate_delivery`; it does not expose raw payloads or execute replay. See the [investigation guide](docs/local-web-ui.md) and [MCP source configuration](docs/mcp-server.md).
 
 ## A scenario is just YAML
 

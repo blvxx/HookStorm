@@ -5,8 +5,10 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 import sqlite3
 import threading
+import uuid
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -140,6 +142,22 @@ def _initialize(connection: sqlite3.Connection) -> None:
     connection.execute(
         "CREATE INDEX IF NOT EXISTS idx_replay_attempts_state "
         "ON replay_attempts(state, updated_at DESC)"
+    )
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS investigations (
+            investigation_id TEXT PRIMARY KEY,
+            event_id TEXT NOT NULL,
+            run_id TEXT NOT NULL,
+            status TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            result_json TEXT NOT NULL
+        )
+        """
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_investigations_event_created "
+        "ON investigations(event_id, created_at DESC)"
     )
     connection.commit()
 
@@ -1389,5 +1407,230 @@ def find_linked_replay_runs(
         }
     except (JSONNestingError, RecursionError, sqlite3.Error, json.JSONDecodeError) as exc:
         raise HistoryError(f"Cannot inspect linked replay history: {exc}") from exc
+    finally:
+        connection.close()
+
+
+_INVESTIGATION_ID_RE = re.compile(r"[a-f0-9]{32}\Z")
+_MAX_INVESTIGATION_BYTES = 1_048_576
+
+
+def save_investigation(result: dict[str, Any], path: str | Path | None = None) -> str:
+    """Persist an already-sanitized investigation result in local SQLite history."""
+    if not isinstance(result, dict):
+        raise HistoryError("Investigation result must be a JSON object")
+    event_id = result.get("event_id")
+    report = result.get("investigation_report")
+    if not isinstance(event_id, str) or not event_id.strip() or len(event_id) > 256:
+        raise HistoryError("Investigation result has no valid event ID")
+    if not isinstance(report, dict):
+        raise HistoryError("Investigation result has no report object")
+    status = report.get("status", "unconfirmed")
+    if not isinstance(status, str) or len(status) > 64:
+        raise HistoryError("Investigation report has an invalid status")
+    run_id = ""
+    local = result.get("local_history")
+    if isinstance(local, dict) and isinstance(local.get("runs"), list) and local["runs"]:
+        first = local["runs"][0]
+        if isinstance(first, dict) and isinstance(first.get("run_id"), str):
+            run_id = first["run_id"]
+    from datetime import UTC, datetime
+
+    investigation_id = uuid.uuid4().hex
+    created_at = datetime.now(UTC).isoformat(timespec="milliseconds")
+    try:
+        encoded = json.dumps(result, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    except (TypeError, ValueError, RecursionError) as exc:
+        raise HistoryError(f"Investigation result is not safe JSON: {exc}") from exc
+    if len(encoded.encode("utf-8")) > _MAX_INVESTIGATION_BYTES:
+        raise HistoryError("Investigation result exceeds the 1 MiB storage limit")
+    connection = _connect(path)
+    try:
+        _initialize(connection)
+        connection.execute(
+            "INSERT INTO investigations VALUES (?, ?, ?, ?, ?, ?)",
+            (investigation_id, event_id, run_id, status, created_at, encoded),
+        )
+        connection.commit()
+        return investigation_id
+    except sqlite3.Error as exc:
+        connection.rollback()
+        raise HistoryError(f"Cannot save investigation: {exc}") from exc
+    finally:
+        connection.close()
+
+
+def list_investigations(
+    path: str | Path | None = None, *, limit: int = 50
+) -> list[dict[str, Any]]:
+    """List saved investigations without returning full report bodies."""
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 200:
+        raise HistoryError("Investigation list limit must be between 1 and 200")
+    connection = _connect(path)
+    try:
+        _initialize(connection)
+        rows = connection.execute(
+            """SELECT investigation_id, event_id, run_id, status, created_at
+               FROM investigations ORDER BY created_at DESC, rowid DESC LIMIT ?""",
+            (limit,),
+        ).fetchall()
+        return [
+            {
+                "investigation_id": row["investigation_id"],
+                "event_id": row["event_id"],
+                "run_id": row["run_id"] or None,
+                "status": row["status"],
+                "created_at": row["created_at"],
+            }
+            for row in rows
+        ]
+    except sqlite3.Error as exc:
+        raise HistoryError(f"Cannot list investigations: {exc}") from exc
+    finally:
+        connection.close()
+
+
+def get_investigation(
+    investigation_id: str, path: str | Path | None = None
+) -> dict[str, Any]:
+    """Load one saved investigation by its opaque local identifier."""
+    if not isinstance(investigation_id, str) or not _INVESTIGATION_ID_RE.fullmatch(investigation_id):
+        raise HistoryError("Invalid investigation identifier")
+    connection = _connect(path)
+    try:
+        _initialize(connection)
+        row = connection.execute(
+            "SELECT result_json FROM investigations WHERE investigation_id = ?",
+            (investigation_id,),
+        ).fetchone()
+        if row is None:
+            raise HistoryError("Investigation not found in local history")
+        encoded = row["result_json"]
+        ensure_json_nesting_depth(encoded, label="Stored investigation JSON")
+        result = json.loads(encoded)
+        if not isinstance(result, dict):
+            raise HistoryError("Stored investigation is not a JSON object")
+        return {"investigation_id": investigation_id, "investigation": result}
+    except (sqlite3.Error, json.JSONDecodeError, JSONNestingError, RecursionError) as exc:
+        raise HistoryError(f"Cannot read saved investigation: {exc}") from exc
+    finally:
+        connection.close()
+
+
+def compare_investigations(
+    baseline_id: str, current_id: str, path: str | Path | None = None
+) -> dict[str, Any]:
+    """Compare two saved investigation snapshots using stable report-level fields."""
+    if baseline_id == current_id:
+        raise HistoryError("Choose two different investigations to compare")
+    baseline = get_investigation(baseline_id, path)["investigation"]
+    current = get_investigation(current_id, path)["investigation"]
+    old_report = baseline.get("investigation_report") or {}
+    new_report = current.get("investigation_report") or {}
+    old_evidence = old_report.get("evidence") or {}
+    new_evidence = new_report.get("evidence") or {}
+    old_receiver = baseline.get("receiver_evidence") or {}
+    new_receiver = current.get("receiver_evidence") or {}
+    old_integrity = old_receiver.get("evidence_integrity") or {}
+    new_integrity = new_receiver.get("evidence_integrity") or {}
+    fields = {
+        "status": (old_report.get("status"), new_report.get("status")),
+        "consistency_status": (
+            old_evidence.get("consistency_status"), new_evidence.get("consistency_status")
+        ),
+        "receiver_complete": (old_integrity.get("complete"), new_integrity.get("complete")),
+        "receiver_matching_records": (
+            old_receiver.get("matching_record_count"), new_receiver.get("matching_record_count")
+        ),
+        "timeline_records": (
+            len(baseline.get("timeline", [])), len(current.get("timeline", []))
+        ),
+    }
+    changes = [
+        {"field": key, "baseline": old, "current": new}
+        for key, (old, new) in fields.items() if old != new
+    ]
+
+    def keys(report: dict[str, Any]) -> set[str]:
+        found: set[str] = set()
+        items = report.get("findings", [])
+        if isinstance(items, list):
+            for item in items[:100]:
+                if not isinstance(item, dict):
+                    continue
+                identity = item.get("id") or item.get("code") or item.get("title")
+                if isinstance(identity, str) and identity:
+                    found.add(identity[:160])
+        return found
+
+    before, after = keys(old_report), keys(new_report)
+    return {
+        "event_id": current.get("event_id"),
+        "baseline_id": baseline_id,
+        "current_id": current_id,
+        "baseline_status": old_report.get("status"),
+        "current_status": new_report.get("status"),
+        "changes": changes,
+        "new_findings": sorted(after - before),
+        "resolved_findings": sorted(before - after),
+        "unchanged_findings": sorted(before & after),
+    }
+
+
+def recurring_investigation_findings(
+    path: str | Path | None = None, *, limit: int = 200, minimum_occurrences: int = 2
+) -> dict[str, Any]:
+    """Group recurring finding IDs across a bounded window of saved investigations."""
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 1000:
+        raise HistoryError("Recurring-issue scan limit must be between 1 and 1000")
+    if (
+        isinstance(minimum_occurrences, bool) or not isinstance(minimum_occurrences, int)
+        or not 2 <= minimum_occurrences <= 100
+    ):
+        raise HistoryError("Minimum recurring occurrences must be between 2 and 100")
+    connection = _connect(path)
+    try:
+        _initialize(connection)
+        rows = connection.execute(
+            """SELECT event_id, created_at, result_json FROM investigations
+               ORDER BY created_at DESC, rowid DESC LIMIT ?""",
+            (limit,),
+        ).fetchall()
+        groups: dict[str, dict[str, Any]] = {}
+        for row in rows:
+            encoded = row["result_json"]
+            ensure_json_nesting_depth(encoded, label="Stored investigation JSON")
+            result = json.loads(encoded)
+            report = result.get("investigation_report", {}) if isinstance(result, dict) else {}
+            findings = report.get("findings", []) if isinstance(report, dict) else []
+            seen: set[str] = set()
+            if not isinstance(findings, list):
+                continue
+            for finding in findings[:100]:
+                if not isinstance(finding, dict):
+                    continue
+                identity = finding.get("id") or finding.get("code") or finding.get("title")
+                if not isinstance(identity, str) or not identity:
+                    continue
+                identity = identity[:160]
+                if identity in seen:
+                    continue
+                seen.add(identity)
+                group = groups.setdefault(
+                    identity,
+                    {"finding": identity, "occurrences": 0, "event_ids": [], "latest_at": row["created_at"]},
+                )
+                group["occurrences"] += 1
+                if row["event_id"] not in group["event_ids"] and len(group["event_ids"]) < 20:
+                    group["event_ids"].append(row["event_id"])
+        recurring = [item for item in groups.values() if item["occurrences"] >= minimum_occurrences]
+        recurring.sort(key=lambda item: (-item["occurrences"], item["finding"]))
+        return {
+            "scanned_investigations": len(rows),
+            "minimum_occurrences": minimum_occurrences,
+            "recurring_findings": recurring[:100],
+        }
+    except (sqlite3.Error, json.JSONDecodeError, JSONNestingError, RecursionError) as exc:
+        raise HistoryError(f"Cannot analyze recurring investigation findings: {exc}") from exc
     finally:
         connection.close()

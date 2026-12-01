@@ -33,6 +33,7 @@ from hookstorm.scaffold import (
     template_defaults,
     update_workflow_install_ref,
 )
+from hookstorm.ui import run_ui
 
 
 def _add_execution_arguments(parser: argparse.ArgumentParser) -> None:
@@ -128,6 +129,26 @@ def _parser() -> argparse.ArgumentParser:
     )
     demo.add_argument("--output", help="report path (default: hookstorm-demo-report.<format>)")
     demo.add_argument("--format", choices=("html", "json", "junit"), default="html")
+
+    ui = subparsers.add_parser(
+        "ui", help="start the local-only browser console for scenarios and run history"
+    )
+    ui.add_argument(
+        "--scenarios-dir",
+        default="scenarios",
+        help="directory containing top-level YAML scenarios (default: scenarios)",
+    )
+    ui.add_argument("--history-db", help="local history database path")
+    ui.add_argument(
+        "--evidence-dir",
+        help="root directory for local JSONL and OTLP evidence files (default: HOOKSTORM_MCP_EVIDENCE_ROOT or current directory)",
+    )
+    ui.add_argument("--port", type=int, default=8765, help="loopback port (default: 8765)")
+    ui.add_argument(
+        "--open-browser",
+        action="store_true",
+        help="open the local console in the default browser",
+    )
 
     update_workflow = subparsers.add_parser(
         "update-workflow", help="refresh the HookStorm version pin in a generated CI workflow"
@@ -731,6 +752,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _update_workflow_command(args)
         if args.command == "demo":
             return run_demo(output=args.output, report_format=args.format)
+        if args.command == "ui":
+            return run_ui(
+                scenarios_dir=args.scenarios_dir,
+                history_db=args.history_db,
+                evidence_dir=args.evidence_dir,
+                port=args.port,
+                open_browser=args.open_browser,
+            )
         if args.command == "watch":
             return _watch_command(args)
         if args.command == "run":

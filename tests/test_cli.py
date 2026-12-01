@@ -566,3 +566,34 @@ def test_init_can_generate_gitlab_ci_config(tmp_path, monkeypatch, capsys) -> No
     assert "GitLab CI/CD variables" in output
     assert "HOOKSTORM_TARGET_URL" in output
     assert ".gitlab-ci.yml" in output
+
+
+def test_ui_command_dispatches_to_local_server(tmp_path, monkeypatch) -> None:
+    from hookstorm import cli
+
+    captured = {}
+
+    def fake_run_ui(**kwargs):
+        captured.update(kwargs)
+        return 0
+
+    monkeypatch.setattr(cli, "run_ui", fake_run_ui)
+    history_db = tmp_path / "history.sqlite3"
+
+    assert main([
+        "ui",
+        "--scenarios-dir",
+        str(tmp_path),
+        "--history-db",
+        str(history_db),
+        "--port",
+        "9012",
+        "--open-browser",
+    ]) == 0
+    assert captured == {
+        "scenarios_dir": str(tmp_path),
+        "history_db": str(history_db),
+        "evidence_dir": None,
+        "port": 9012,
+        "open_browser": True,
+    }

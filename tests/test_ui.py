@@ -1,0 +1,514 @@
+from __future__ import annotations
+
+import json
+import threading
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+import pytest
+
+from hookstorm.config import load_scenario, scenario_fingerprint
+from hookstorm.history import save_investigation, save_run
+from hookstorm.ui import create_server
+
+
+@pytest.fixture
+def ui_server(tmp_path):
+    server = create_server(
+        scenarios_dir=tmp_path,
+        history_db=tmp_path / "history.sqlite3",
+        port=0,
+    )
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    base_url = f"http://127.0.0.1:{server.server_port}"
+    try:
+        yield server, base_url
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+
+
+def _write_scenario(directory, name: str = "local.yaml") -> None:
+    (directory / name).write_text(
+        """version: 1
+name: UI local scenario
+events:
+  - id: ping
+    event_id: evt_ui_local_001
+    payload:
+      ok: true
+    expect_status: [200]
+""",
+        encoding="utf-8",
+    )
+
+
+def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path) -> None:
+    _write_scenario(tmp_path)
+    _, base_url = ui_server
+
+    with urlopen(base_url + "/", timeout=5) as response:
+        html = response.read().decode("utf-8")
+        assert response.status == 200
+        assert "HookStorm" in html
+        assert "Local Console" in html
+        assert "Download JSON" in html
+        assert "Download Markdown" in html
+        assert "application/json;charset=utf-8" in html
+        assert response.headers["Content-Security-Policy"]
+
+    with urlopen(base_url + "/api/health", timeout=5) as response:
+        health = json.loads(response.read().decode("utf-8"))
+    assert health["ok"] is True
+    assert health["loopback_only"] is True
+
+    with urlopen(base_url + "/api/scenarios", timeout=5) as response:
+        scenarios = json.loads(response.read().decode("utf-8"))["scenarios"]
+    assert scenarios == [
+        {
+            "file": "local.yaml",
+            "name": "UI local scenario",
+            "events": 1,
+            "fingerprint": scenario_fingerprint(load_scenario(tmp_path / "local.yaml")),
+            "valid": True,
+        }
+    ]
+
+
+def test_local_ui_runs_scenario_through_core_and_reads_sanitized_history(
+    ui_server, tmp_path, receiver
+) -> None:
+    _write_scenario(tmp_path)
+    server, base_url = ui_server
+    target, _state = receiver
+    origin = f"http://127.0.0.1:{server.server_port}"
+    payload = {"scenario": "local.yaml", "target": target + "/nested"}
+    request = Request(
+        base_url + "/api/runs",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Origin": origin,
+            "Content-Type": "application/json",
+            "X-HookStorm-Request": "1",
+        },
+    )
+    with urlopen(request, timeout=10) as response:
+        assert response.status == 201
+        created = json.loads(response.read().decode("utf-8"))
+
+    run = created["run"]
+    assert run["summary"]["success"] is True
+    assert run["summary"]["total_deliveries"] == 1
+    assert run["summary"]["attempts"] == 1
+
+    with urlopen(base_url + "/api/runs", timeout=5) as response:
+        recent = json.loads(response.read().decode("utf-8"))["runs"]
+    assert len(recent) == 1
+    assert recent[0]["run_id"] == run["run_id"]
+
+    with urlopen(base_url + "/api/runs/" + run["run_id"], timeout=5) as response:
+        loaded = json.loads(response.read().decode("utf-8"))["run"]
+    assert loaded["run_id"] == run["run_id"]
+    assert loaded["deliveries"][0]["event_id"] == "evt_ui_local_001"
+
+
+def test_local_ui_rejects_remote_targets_and_path_traversal(ui_server, tmp_path) -> None:
+    _write_scenario(tmp_path)
+    server, base_url = ui_server
+    origin = f"http://127.0.0.1:{server.server_port}"
+    headers = {
+        "Origin": origin,
+        "Content-Type": "application/json",
+        "X-HookStorm-Request": "1",
+    }
+
+    for payload in (
+        {"scenario": "local.yaml", "target": "https://example.com/webhook"},
+        {"scenario": "../local.yaml", "target": "http://127.0.0.1:8000/webhook"},
+    ):
+        request = Request(
+            base_url + "/api/runs",
+            data=json.dumps(payload).encode("utf-8"),
+            headers=headers,
+        )
+        with pytest.raises(HTTPError) as error:
+            urlopen(request, timeout=5)
+        assert error.value.code == 400
+        document = json.loads(error.value.read().decode("utf-8"))
+        assert document["error"]
+
+
+def test_local_ui_rejects_unexpected_host_and_origin(ui_server) -> None:
+    server, base_url = ui_server
+    host_request = Request(base_url + "/api/health", headers={"Host": "attacker.example"})
+    with pytest.raises(HTTPError) as host_error:
+        urlopen(host_request, timeout=5)
+    assert host_error.value.code == 403
+
+    request = Request(
+        base_url + "/api/runs",
+        data=b"{}",
+        headers={
+            "Host": f"127.0.0.1:{server.server_port}",
+            "Origin": "https://attacker.example",
+            "Content-Type": "application/json",
+            "X-HookStorm-Request": "1",
+        },
+    )
+    with pytest.raises(HTTPError) as origin_error:
+        urlopen(request, timeout=5)
+    assert origin_error.value.code == 403
+
+
+def test_local_ui_rejects_symbolic_link_scenarios(ui_server, tmp_path) -> None:
+    server, base_url = ui_server
+    outside = tmp_path.parent / "outside.yaml"
+    _write_scenario(tmp_path.parent, "outside.yaml")
+    link = tmp_path / "linked.yaml"
+    try:
+        link.symlink_to(outside)
+    except (OSError, NotImplementedError):
+        pytest.skip("Symlink creation is not available on this platform")
+
+    origin = f"http://127.0.0.1:{server.server_port}"
+    request = Request(
+        base_url + "/api/runs",
+        data=json.dumps(
+            {"scenario": "linked.yaml", "target": "http://127.0.0.1:8000/webhook"}
+        ).encode("utf-8"),
+        headers={
+            "Origin": origin,
+            "Content-Type": "application/json",
+            "X-HookStorm-Request": "1",
+        },
+    )
+    with pytest.raises(HTTPError) as error:
+        urlopen(request, timeout=5)
+    assert error.value.code == 400
+
+
+def test_local_ui_exposes_sanitized_read_only_mcp_investigation(ui_server, tmp_path) -> None:
+    server, base_url = ui_server
+    _write_scenario(tmp_path)
+    database = tmp_path / "history.sqlite3"
+    result = {
+        "schema_version": 1,
+        "tool": "HookStorm",
+        "version": "0.1.0a1",
+        "run_id": "run_ui_investigation_1",
+        "scenario": "UI local scenario",
+        "started_at": "2026-11-30T12:00:00+00:00",
+        "target": "http://127.0.0.1:8000/webhook",
+        "duration_ms": 12.0,
+        "summary": {
+            "total_deliveries": 1,
+            "passed": 1,
+            "failed": 0,
+            "attempts": 1,
+            "success": True,
+        },
+        "deliveries": [
+            {
+                "event_type": "ping",
+                "event_id": "evt_ui_local_001",
+                "duplicate_index": 0,
+                "passed": True,
+                "attempts": [
+                    {
+                        "attempt": 1,
+                        "status_code": 200,
+                        "latency_ms": 12.0,
+                        "error": None,
+                        "expected_status": True,
+                        "expected_json": True,
+                        "passed": True,
+                    }
+                ],
+            }
+        ],
+    }
+    save_run(result, database)
+    calls = []
+
+    def fake_investigator(**kwargs):
+        calls.append(kwargs)
+        return {
+            "event_id": "evt_ui_local_001",
+            "read_only": True,
+            "investigation_report": {
+                "schema_version": 1,
+                "event_id": "evt_ui_local_001",
+                "status": "unconfirmed",
+                "headline": "Receiver cause not confirmed",
+                "summary": "Only local history was found.",
+                "findings": [],
+                "evidence": {
+                    "consistency_status": "insufficient_evidence",
+                    "local_history": {"matching_runs": 1},
+                },
+                "limitations": ["No receiver evidence source was configured."],
+                "actions": {"recommended_next_steps": ["Add receiver evidence."]},
+                "replay": {"status": "blocked"},
+            },
+            "receiver_evidence": {
+                "root_cause": {"confirmed": False, "code": None},
+                "evidence_integrity": {"complete": False},
+                "source_reports": [],
+                "source_evidence": [],
+                "matching_record_count": 0,
+                "records": [{"payload": "do-not-return-this-record"}],
+            },
+            "provider_evidence": {
+                "provider": "github",
+                "source": "github_repository_webhook_delivery_api",
+                "status": "observed",
+                "complete": True,
+                "count": 1,
+                "records": [{"payload": "do-not-return-provider-payload", "headers": {"secret": "no"}}],
+                "limitations": ["Provider response is not receiver root-cause proof."],
+            },
+            "local_history": {
+                "matching_runs": 1,
+                "runs": [
+                    {
+                        "run_id": "run_ui_investigation_1",
+                        "kind": "source_run",
+                        "scenario": "UI local scenario",
+                        "started_at": "2026-11-30T12:00:00+00:00",
+                        "local_correlation": {
+                            "status": "confirmed",
+                            "scenario_matches_recorded_fingerprint": True,
+                            "scenario_event_found": True,
+                            "local_delivery_found": True,
+                            "local_event": {
+                                "event_type": "ping",
+                                "passed": True,
+                                "attempt_count": 1,
+                                "payload": "do-not-return-local-payload",
+                            },
+                            "secret": "do-not-return-local-secret",
+                        },
+                    }
+                ],
+            },
+            "source_selection": {"mode": "auto", "selected": []},
+            "provider_selection": {"mode": "explicit", "selected": "github"},
+            "evidence_consistency": {"status": "insufficient_evidence"},
+            "root_cause_explanation": {"status": "unconfirmed"},
+            "replay_recommendation": {"status": "blocked", "eligible_for_guarded_replay": False},
+            "proof_boundaries": {"receiver_root_cause": "structured receiver evidence only"},
+            "timeline": [
+                {
+                    "timestamp": "2026-11-30T12:00:00Z",
+                    "kind": "provider_delivery_attempt",
+                    "source": "github_repository_webhook_delivery_api",
+                    "event_id": "evt_ui_local_001",
+                    "status_code": 500,
+                    "body": "do-not-return-body",
+                    "headers": {"secret": "do-not-return-header"},
+                }
+            ],
+            "timeline_truncated": False,
+        }
+
+    server.investigation_tool = fake_investigator
+    origin = f"http://127.0.0.1:{server.server_port}"
+    request = Request(
+        base_url + "/api/investigations",
+        data=json.dumps(
+            {
+                "event_id": "evt_ui_local_001",
+                "run_id": "run_ui_investigation_1",
+                "scenario": "local.yaml",
+                "start": "2026-11-30T00:00:00Z",
+                "end": "2026-11-30T23:59:59Z",
+                "sources": ["jsonl", "otel"],
+                "provider_source": "shopify",
+                "shopify_since": "6h",
+                "shopify_until": "2h",
+                "shopify_status": "any",
+            }
+        ).encode("utf-8"),
+        headers={
+            "Origin": origin,
+            "Content-Type": "application/json",
+            "X-HookStorm-Request": "1",
+        },
+    )
+    with urlopen(request, timeout=5) as response:
+        assert response.status == 200
+        document = json.loads(response.read().decode("utf-8"))
+
+    investigation = document["investigation"]
+    assert investigation["read_only"] is True
+    assert investigation["investigation_report"]["status"] == "unconfirmed"
+    assert investigation["timeline"][0]["kind"] == "provider_delivery_attempt"
+    assert "do-not-return-this-record" not in json.dumps(investigation)
+    assert "do-not-return-provider-payload" not in json.dumps(investigation)
+    assert "do-not-return-body" not in json.dumps(investigation)
+    assert "do-not-return-header" not in json.dumps(investigation)
+    assert "do-not-return-local-payload" not in json.dumps(investigation)
+    assert "do-not-return-local-secret" not in json.dumps(investigation)
+    assert investigation["local_history"]["runs"][0]["local_correlation"]["status"] == "confirmed"
+    assert investigation["local_history"]["runs"][0]["local_correlation"]["local_event"] == {
+        "event_type": "ping",
+        "passed": True,
+        "attempt_count": 1,
+    }
+    assert len(calls) == 1
+    assert calls[0]["event_id"] == "evt_ui_local_001"
+    assert calls[0]["run_id"] == "run_ui_investigation_1"
+    assert calls[0]["scenario_path"] == "local.yaml"
+    assert calls[0]["sources"] == ["jsonl", "otel"]
+    assert calls[0]["provider_source"] == "shopify"
+    assert calls[0]["shopify_since"] == "6h"
+    assert calls[0]["shopify_until"] == "2h"
+    assert calls[0]["shopify_status"] is None
+    assert calls[0]["provider_source"] == "shopify"
+
+    with urlopen(base_url + "/api/investigations", timeout=5) as response:
+        saved = json.loads(response.read().decode("utf-8"))["investigations"]
+    assert len(saved) == 1
+    investigation_id = saved[0]["investigation_id"]
+    assert len(investigation_id) == 32
+    with urlopen(base_url + "/api/investigations/" + investigation_id, timeout=5) as response:
+        reopened = json.loads(response.read().decode("utf-8"))
+    assert reopened["investigation"]["event_id"] == "evt_ui_local_001"
+
+    compare_request = Request(
+        base_url + "/api/investigations/compare",
+        data=json.dumps({
+            "baseline_id": investigation_id,
+            "current_id": "0" * 32,
+        }).encode("utf-8"),
+        headers={
+            "Origin": origin,
+            "Content-Type": "application/json",
+            "X-HookStorm-Request": "1",
+        },
+    )
+    with pytest.raises(HTTPError) as compare_error:
+        urlopen(compare_request, timeout=5)
+    assert compare_error.value.code == 400
+    with urlopen(base_url + "/api/recurring-findings", timeout=5) as response:
+        recurring = json.loads(response.read().decode("utf-8"))
+    assert recurring["scanned_investigations"] == 1
+
+
+def test_local_ui_compares_two_saved_investigations(ui_server, tmp_path) -> None:
+    server, base_url = ui_server
+    database = tmp_path / "history.sqlite3"
+
+    def snapshot(status: str, finding: str) -> dict:
+        return {
+            "event_id": "evt_ui_compare",
+            "read_only": True,
+            "investigation_report": {
+                "status": status,
+                "evidence": {"consistency_status": status},
+                "findings": [{"id": finding, "title": finding}],
+            },
+            "receiver_evidence": {
+                "matching_record_count": 1 if status == "confirmed" else 0,
+                "evidence_integrity": {"complete": status == "confirmed"},
+            },
+            "timeline": [{"kind": "receiver"}] if status == "confirmed" else [],
+        }
+
+    baseline_id = save_investigation(snapshot("incomplete", "receiver_missing"), database)
+    current_id = save_investigation(snapshot("confirmed", "receiver_verified"), database)
+    origin = f"http://127.0.0.1:{server.server_port}"
+    request = Request(
+        base_url + "/api/investigations/compare",
+        data=json.dumps({
+            "baseline_id": baseline_id,
+            "current_id": current_id,
+        }).encode("utf-8"),
+        headers={
+            "Origin": origin,
+            "Content-Type": "application/json",
+            "X-HookStorm-Request": "1",
+        },
+    )
+    with urlopen(request, timeout=5) as response:
+        comparison = json.loads(response.read().decode("utf-8"))["comparison"]
+
+    assert comparison["baseline_status"] == "incomplete"
+    assert comparison["current_status"] == "confirmed"
+    assert comparison["new_findings"] == ["receiver_verified"]
+    assert comparison["resolved_findings"] == ["receiver_missing"]
+
+
+def test_local_ui_downloads_sanitized_run_reports(ui_server, tmp_path) -> None:
+    _write_scenario(tmp_path)
+    _, base_url = ui_server
+    database = tmp_path / "history.sqlite3"
+    result = {
+        "schema_version": 1,
+        "tool": "HookStorm",
+        "version": "0.1.0a1",
+        "run_id": "run_ui_report_001",
+        "scenario": "UI report scenario",
+        "started_at": "2026-12-01T10:00:00+00:00",
+        "target": "http://127.0.0.1:8000/webhook",
+        "duration_ms": 15.0,
+        "summary": {
+            "total_deliveries": 1,
+            "passed": 1,
+            "failed": 0,
+            "attempts": 1,
+            "success": True,
+        },
+        "deliveries": [
+            {
+                "event_type": "order.created",
+                "event_id": "evt_report_001",
+                "duplicate_index": 0,
+                "passed": True,
+                "payload": {"secret": "must-not-be-exported"},
+                "attempts": [
+                    {
+                        "attempt": 1,
+                        "status_code": 200,
+                        "latency_ms": 15.0,
+                        "elapsed_ms": 0.0,
+                        "error": None,
+                        "expected_status": True,
+                        "expected_json": True,
+                        "passed": True,
+                        "request_headers": {"Authorization": "Bearer must-not-be-exported"},
+                    }
+                ],
+            }
+        ],
+    }
+    save_run(result, database)
+
+    expected = {
+        "html": ("text/html", ".html", "Delivery timeline"),
+        "json": ("application/json", ".json", "evt_report_001"),
+        "junit": ("application/xml", ".xml", "testsuite"),
+    }
+    for report_format, (content_type, extension, marker) in expected.items():
+        with urlopen(
+            base_url + f"/api/runs/run_ui_report_001/report.{report_format}",
+            timeout=5,
+        ) as response:
+            body = response.read().decode("utf-8")
+            assert response.status == 200
+            assert content_type in response.headers["Content-Type"]
+            assert response.headers["Content-Disposition"].endswith(
+                f'hookstorm-run_ui_report_001{extension}"'
+            )
+            assert marker in body
+            assert "must-not-be-exported" not in body
+
+    with pytest.raises(HTTPError) as error:
+        urlopen(base_url + "/api/runs/run_ui_report_001/report.pdf", timeout=5)
+    assert error.value.code == 400
+
+    with pytest.raises(HTTPError) as error:
+        urlopen(base_url + "/api/runs/missing_run/report.html", timeout=5)
+    assert error.value.code == 404

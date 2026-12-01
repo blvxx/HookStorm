@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Add direct sanitized HTML, JSON, and JUnit XML report downloads to the local Web UI run details.
+
+- Add a local-only browser console via `hookstorm ui` for selecting YAML scenarios, running them through the existing core, and inspecting sanitized local run history. Keep the UI loopback-bound and remote targets disabled.
+- Add a unified investigation panel that reuses the MCP delivery-investigation engine to correlate receiver JSONL/OTLP/Loki/Datadog evidence, read-only GitHub/Stripe/Shopify provider observations, local run history, evidence consistency, root-cause findings, and the bounded timeline. Keep provider records read-only and the browser response free of raw payloads and headers.
+- Add browser-side JSON and Markdown exports for sanitized unified investigation reports, including findings, evidence coverage, proof boundaries, next steps, and the bounded timeline.
+
+- Persist sanitized UI investigation snapshots in local SQLite history and expose bounded list/reopen APIs.
+- Add snapshot comparison for report status, evidence consistency, receiver completeness, record counts, timeline size, and new/resolved finding identifiers.
+- Add retrospective recurring-finding summaries across a bounded window of saved investigations; this is not live monitoring or alerting.
+- Add an investigation-history workspace to the local UI and first-time user onboarding guides in English and Russian.
+
 ## 0.1.0a1 — First public alpha preview (2026-11-29)
 
 ### Generated workflow pin

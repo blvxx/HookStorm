@@ -11,6 +11,8 @@ HookStorm is currently in the pre-release stage. Do not publish a stable release
 - [ ] Move the corresponding changelog entries from **Unreleased** into a dated/versioned section.
 - [ ] Build both wheel and source distribution with `python -m build`.
 - [ ] Install both wheel and source distribution in clean virtual environments; run `hookstorm --version`, `hookstorm init --no-workflow`, and `hookstorm validate` on the generated scenario without relying on source-checkout files.
+- [ ] Verify investigation history persistence, report reopening, snapshot comparison, and recurring-finding summaries against an upgraded existing SQLite database.
+- [ ] Inspect saved investigation JSON and Markdown exports for payloads, response bodies, headers, credentials, and unbounded provider records.
 - [ ] Review README installation instructions, supported Python versions, security defaults, and known limitations.
 - [ ] Confirm no credentials, private endpoint URLs, local database files, or generated reports are included in the release artifacts.
 
