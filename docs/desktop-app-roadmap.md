@@ -2,7 +2,7 @@
 
 HookStorm should grow from a local-first CLI into an approachable desktop application without creating a second execution engine or weakening its local-only security defaults.
 
-This document records a staged direction. It is a product/architecture plan, not a claim that a desktop installer or native application already exists.
+This document records a staged direction. A working desktop shell is a prototype until clean-machine packaging and lifecycle tests pass.
 
 ## Product direction
 
@@ -19,16 +19,36 @@ Advanced users must retain access to YAML, CLI commands, and the full existing f
 
 ## What exists today
 
-The repository already includes:
+The repository includes:
 
 - A Python CLI and reusable execution core.
 - A local browser UI started with `hookstorm ui`.
 - Scenario selection, loopback-only run controls, sanitized run history, delivery details, and report downloads.
 - An optional investigation panel backed by the existing MCP integration.
+- An initial optional native desktop shell in `hookstorm.desktop` (prototype; not yet a packaged installer).
 
-The browser UI is the first graphical product surface. It is not yet a packaged desktop application: users start a local server and open it in a browser.
+The browser UI is the first graphical product surface. The desktop prototype embeds that same UI in a native window and supervises the existing local Python server. It does not create a second execution engine.
 
-See [Local Web UI](local-web-ui.md) for current capabilities and security boundaries.
+## Desktop prototype: current implementation
+
+The first proof of concept uses **PySide6 + Qt WebEngine** because it keeps the shell in Python and can host the existing local UI without rewriting it.
+
+Install the optional dependency and launch the desktop window:
+
+~~~bash
+python -m pip install -e ".[desktop]"
+hookstorm-desktop
+~~~
+
+The prototype:
+
+- Starts the existing UI server on an ephemeral port bound to IPv4 loopback.
+- Opens the UI in a native application window.
+- Stores scenarios, evidence files, and SQLite history under the user's application-data directory.
+- Stops the local server when the window closes.
+- Keeps desktop dependencies out of the core installation.
+
+This is a technology spike, not a final framework commitment. PySide6/Qt WebEngine increases the packaged application size; Windows packaging and clean-machine behavior must be measured before deciding whether to keep it or compare a Tauri sidecar implementation.
 
 ## Recommended architecture
 
@@ -46,15 +66,13 @@ A desktop shell must not reimplement webhook delivery in JavaScript or duplicate
 
 ## Technology decision
 
-Do not add a desktop framework to the core Python dependencies now.
+The current prototype is a reversible PySide6 + Qt WebEngine spike, not a final decision. Compare it against:
 
-First stabilize the existing browser UI as a well-defined local frontend/backend boundary. Then run a small packaging spike comparing:
-
-- **Tauri 2 + Python sidecar:** attractive for a compact cross-platform desktop shell, but introduces Rust tooling and sidecar packaging/signing work.
-- **PySide6 + embedded web view:** keeps the application largely in Python, but adds a comparatively large GUI dependency and platform-specific WebView packaging considerations.
+- **Tauri 2 + Python sidecar:** potentially smaller, but introduces Rust tooling and sidecar packaging/signing work.
+- **PySide6 + embedded web view:** the current simplest Python-first prototype, but likely produces a larger bundle.
 - **Installable local web app (PWA):** the lowest-cost interim step, but does not provide the same managed-process lifecycle or native installer experience.
 
-Choose based on a working Windows prototype first, then verify macOS and Linux packaging. Do not commit to a framework until the prototype can reliably start, stop, and recover the Python engine on a clean machine.
+Choose based on a working Windows build first, then verify macOS and Linux packaging. Do not commit to a framework until the prototype can reliably start, stop, and recover the Python engine on a clean machine.
 
 ## Delivery stages
 
