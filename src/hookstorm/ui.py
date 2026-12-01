@@ -10,12 +10,12 @@ import os
 import re
 import socket
 import threading
-
-import yaml
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlsplit
+
+import yaml
 
 from hookstorm import __version__
 from hookstorm.config import load_scenario, scenario_fingerprint, validate_scenario
@@ -275,6 +275,7 @@ _INDEX_HTML = r"""<!doctype html>
         <input id="target" type="url" spellcheck="false" value="http://127.0.0.1:8000/webhook" autocomplete="off">
         <div class="help">Only loopback targets are accepted in this UI. Remote hosts are rejected by HookStorm's existing target-safety checks.</div>
         <button class="secondary" id="check-receiver" type="button" style="margin-top:10px">Check receiver connection</button>
+        <div class="help">This checks whether a process is listening on the selected host and port. It does not send a webhook or verify the route, payload, or expected response.</div>
 
         <button class="primary" id="run" type="button" disabled>Run scenario</button>
         <div class="status" id="status" role="status" aria-live="polite"></div>
@@ -1840,7 +1841,7 @@ def create_server(
                     self._json(400, {"error": str(exc)[:400]})
                     return
                 try:
-                    with scenario_file.open("x", encoding="utf-8", newline="\\n") as stream:
+                    with scenario_file.open("x", encoding="utf-8", newline="\n") as stream:
                         stream.write(serialized)
                 except FileExistsError:
                     self._json(409, {"error": "A scenario with this name already exists. Choose a different name."})
