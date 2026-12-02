@@ -42,7 +42,7 @@ _INDEX_HTML = r"""<!doctype html>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark">
+  <meta name="color-scheme" content="light">
   <title>HookStorm · Local Console</title>
   <style>
     :root {
@@ -206,9 +206,225 @@ _INDEX_HTML = r"""<!doctype html>
       .quick-step { border-left: 0; border-top: 1px solid #34435d; padding: 10px 0 0; }
       .timeline-entry { grid-template-columns: 1fr; gap: 4px; }
     }
+
+    /* Minimal, airy light interface */
+    :root {
+      color-scheme: light;
+      --bg: #f7f8fa;
+      --panel: #ffffff;
+      --line: #e7eaf0;
+      --muted: #788294;
+      --text: #202a38;
+      --blue: #315fbd;
+      --green: #238261;
+      --red: #c24f59;
+    }
+    body[data-theme="minimal"] {
+      color: var(--text);
+      background: var(--bg);
+    }
+    .shell { max-width: 1240px; padding: 48px 44px 72px; }
+    header { align-items: center; margin-bottom: 42px; }
+    .brand { gap: 12px; }
+    .mark {
+      width: 40px; height: 40px; border-radius: 12px;
+      color: #ffffff; background: #202a38; box-shadow: none; font-size: 17px;
+    }
+    h1 { color: #202a38; font-size: 23px; letter-spacing: -.55px; }
+    .subhead { color: #7b8493; }
+    .local-pill {
+      border: 1px solid #e4e8ee; background: #ffffff; color: #697586;
+      padding: 8px 11px; font-size: 10px; font-weight: 650; letter-spacing: .45px;
+    }
+    .dot { box-shadow: none; width: 6px; height: 6px; }
+    .intro {
+      max-width: 720px; margin-bottom: 24px; color: #687386;
+      font-size: 14px; line-height: 1.75;
+    }
+    .quickstart {
+      margin: 0 0 26px; padding: 0; border: 0; border-bottom: 1px solid #e8ebf0;
+      border-radius: 0; background: transparent; color: #505b6b;
+    }
+    .quickstart > summary {
+      display: flex; align-items: center; gap: 10px; width: fit-content;
+      padding: 7px 0 15px; color: #4a5565; font-size: 12px;
+      font-weight: 650; cursor: pointer; list-style: none;
+    }
+    .quickstart > summary::-webkit-details-marker { display: none; }
+    .quickstart > summary::after {
+      content: "+"; color: #8791a0; font-size: 17px; font-weight: 400;
+    }
+    .quickstart[open] > summary::after { content: "−"; }
+    .quickstart > summary span { color: #8791a0; font-weight: 450; }
+    .quickstart-content {
+      display: grid; grid-template-columns: minmax(170px,.8fr) repeat(3,minmax(0,1fr));
+      gap: 22px; padding: 8px 0 20px;
+    }
+    .quickstart h2 { color: #273244; font-size: 13px; }
+    .quickstart p { color: #778294; font-size: 11px; line-height: 1.7; }
+    .quick-step { border-left-color: #e7eaf0; padding-left: 16px; }
+    .quick-step strong { color: #3c4656; font-size: 11px; }
+    .quickstart code, .scenario-empty code { color: #315fbd; }
+    .quickstart a { color: #315fbd; }
+    .stats { gap: 24px; margin: 0 0 28px; padding: 0 2px; }
+    .stat {
+      padding: 4px 0; border: 0; border-radius: 0;
+      background: transparent; box-shadow: none;
+    }
+    .stat-label { color: #7a8493; font-size: 11px; }
+    .stat-value {
+      margin-top: 5px; color: #253044; font-size: 25px;
+      font-weight: 650; letter-spacing: -.65px;
+    }
+    .stat-note { color: #9aa2af; font-size: 10px; }
+    .workspace {
+      grid-template-columns: minmax(320px,.9fr) minmax(0,1.1fr);
+      gap: 22px;
+    }
+    .panel {
+      min-width: 0; padding: 28px; border: 1px solid #e8ebf0;
+      border-radius: 15px; background: #ffffff;
+      box-shadow: 0 5px 24px rgba(27,39,58,.035);
+    }
+    .panel-head { margin-bottom: 22px; }
+    h2 { color: #263246; font-size: 16px; }
+    .eyebrow { color: #929baa; font-size: 10px; letter-spacing: .9px; }
+    label { color: #596475; margin: 18px 0 8px; font-size: 11px; font-weight: 600; }
+    input, select, textarea {
+      color: #263246; background: #ffffff; border: 1px solid #dfe4eb;
+      border-radius: 9px; padding: 12px 14px; min-height: 44px; box-shadow: none;
+    }
+    textarea {
+      color: #263246; background: #ffffff; border-color: #dfe4eb; border-radius: 9px;
+      font: 12px/1.65 ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+    input:focus, select:focus, textarea:focus {
+      border-color: #8ba8df; box-shadow: 0 0 0 3px rgba(49,95,189,.08);
+    }
+    .help, .field-help, .read-only-note { color: #8993a2; line-height: 1.65; }
+    .scenario-empty {
+      border: 1px solid #e8ebf0; border-radius: 10px;
+      background: #fafbfc; color: #687386; padding: 14px;
+    }
+    .scenario-empty strong { color: #303b4d; }
+    .scenario-builder {
+      border: 1px solid #e8ebf0; border-radius: 11px;
+      background: #fafbfc; padding: 15px;
+    }
+    .scenario-builder summary { color: #384354; font-size: 12px; }
+    .builder-event {
+      border: 1px solid #e8ebf0; border-radius: 9px;
+      background: #ffffff; padding: 14px;
+    }
+    .primary {
+      margin-top: 18px; border: 0; border-radius: 9px; padding: 13px 16px;
+      color: #ffffff; background: #315fbd; font-weight: 650;
+      box-shadow: none; transition: background .15s ease;
+    }
+    .primary:hover:not(:disabled) { background: #284f9e; }
+    .primary:disabled { opacity: .42; }
+    .secondary {
+      border: 1px solid #e0e5ec; border-radius: 9px; color: #4b5667;
+      background: #ffffff; padding: 8px 11px; font-size: 11px;
+      font-weight: 550; box-shadow: none;
+    }
+    .secondary:hover, .secondary:focus-visible {
+      border-color: #c8d2e0; background: #fafbfc; outline: none;
+    }
+    .status { border-radius: 9px; padding: 11px 13px; line-height: 1.6; }
+    .status.info { color: #395b91; background: #f1f5fb; border-color: #dce6f5; }
+    .status.success { color: #267053; background: #f0f8f4; border-color: #d8eee2; }
+    .status.error { color: #a23f4a; background: #fff5f5; border-color: #f2dddd; }
+    .right-stack { gap: 22px; }
+    .history-list { gap: 9px; }
+    .history-item {
+      border: 1px solid #edf0f4; border-radius: 10px; padding: 13px 14px;
+      background: #ffffff; color: #253044;
+    }
+    .history-item:hover, .history-item:focus-visible {
+      border-color: #cfd9e8; background: #fafbfd; outline: none;
+    }
+    .history-name { color: #2e394b; font-size: 12px; }
+    .history-meta { color: #9099a7; font-size: 10px; }
+    .result-tag { border-radius: 6px; padding: 5px 7px; font-size: 9px; letter-spacing: .4px; }
+    .pass { color: #287657; background: #edf7f1; }
+    .fail { color: #ad4852; background: #fff0f1; }
+    .empty { color: #929baa; padding: 18px 2px; }
+    .detail { border-color: #edf0f4; }
+    .download-link { border-color: #e1e6ed; border-radius: 8px; color: #4b5c78; background: #ffffff; }
+    .delivery {
+      border: 1px solid #edf0f4; border-radius: 10px;
+      background: #fafbfc; padding: 13px;
+    }
+    .delivery-name { color: #344054; }
+    .delivery-id, .detail-meta { color: #8993a2; }
+    .attempt { color: #566174; background: #eef1f5; }
+    .attempt.bad { color: #a23f4a; background: #fff0f1; }
+    .verify { color: #687386; }
+    .advanced-section {
+      display: block; margin-top: 13px; border: 1px solid #e8ebf0;
+      border-radius: 13px; background: #ffffff; overflow: hidden;
+    }
+    .advanced-section > summary {
+      display: flex; align-items: center; gap: 12px; padding: 18px 22px;
+      color: #3c4758; cursor: pointer; list-style: none;
+      font-size: 12px; font-weight: 650;
+    }
+    .advanced-section > summary::-webkit-details-marker { display: none; }
+    .advanced-section > summary::after {
+      content: "+"; margin-left: auto; color: #929baa; font-size: 17px; font-weight: 400;
+    }
+    .advanced-section[open] > summary::after { content: "−"; }
+    .advanced-section > summary small { color: #929baa; font-size: 10px; font-weight: 450; }
+    .advanced-section > .investigation-panel {
+      margin: 0; padding: 26px 28px; border: 0;
+      border-top: 1px solid #edf0f4; border-radius: 0; box-shadow: none;
+    }
+    .investigation-history-item, .comparison-delta {
+      border-color: #e8ebf0; border-radius: 9px; background: #fafbfc;
+    }
+    .comparison-delta strong, .evidence-card h4 { color: #384354; }
+    .comparison-delta p, .evidence-card p, .evidence-card ul { color: #788394; }
+    .investigation-summary, .evidence-card {
+      border-color: #e8ebf0; border-radius: 10px; background: #fafbfc;
+    }
+    .investigation-summary p { color: #687386; }
+    .state-tag { background: #eef1f5; color: #586477; }
+    .state-tag.confirmed { background: #edf7f1; color: #287657; }
+    .state-tag.conflicted { background: #fff0f1; color: #ad4852; }
+    .state-tag.incomplete { background: #fbf5e9; color: #8b6a2c; }
+    .timeline-entry { border-color: #edf0f4; border-radius: 8px; background: #fafbfc; }
+    .timeline-time, .timeline-meta { color: #8993a2; }
+    .timeline-title { color: #3b4657; }
+    .subsection-title { color: #566174; }
+    footer {
+      max-width: 850px; margin-top: 34px; color: #9aa2af;
+      font-size: 10px; line-height: 1.8;
+    }
+    @media (max-width: 900px) {
+      .shell { padding: 32px 24px 52px; }
+      .workspace { grid-template-columns: 1fr; }
+      .quickstart-content { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 600px) {
+      .shell { padding: 24px 16px 40px; }
+      header { gap: 16px; margin-bottom: 32px; }
+      .local-pill { align-self: flex-start; }
+      .stats { gap: 16px; }
+      .workspace { gap: 14px; }
+      .panel { padding: 20px; }
+      .advanced-section > .investigation-panel { padding: 20px; }
+      .quickstart-content { grid-template-columns: 1fr; gap: 14px; }
+      .quick-step { border-left: 0; border-top: 1px solid #e7eaf0; padding: 12px 0 0; }
+      .advanced-section > summary { align-items: flex-start; flex-direction: column; gap: 5px; padding: 16px 18px; }
+      .advanced-section > summary::after { position: absolute; right: 18px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
   </style>
 </head>
-<body>
+<body data-theme="minimal">
   <main class="shell">
     <header>
       <div class="brand">
@@ -223,8 +439,9 @@ _INDEX_HTML = r"""<!doctype html>
 
     <p class="intro">Create a simple webhook scenario with the guided form or select an existing YAML file, then run it against a local receiver and inspect sanitized history. Every run uses HookStorm's existing Python core.</p>
 
-    <section class="quickstart" aria-label="First run guide">
-      <div>
+    <details class="quickstart" aria-label="First run guide">
+      <summary>First time here? <span>Open the 3-step quickstart</span></summary>
+      <div class="quickstart-content">
         <div class="eyebrow">New here?</div>
         <h2>Start with three small steps</h2>
         <p>No provider account or production endpoint is needed. Keep the receiver on this machine.</p>
@@ -241,7 +458,8 @@ _INDEX_HTML = r"""<!doctype html>
         <strong>3 · Run and inspect</strong>
         <p>Keep the target on <code>127.0.0.1</code>. Open a recent run to inspect attempts and download a report. <a href="https://github.com/blvxx/HookStorm/blob/main/docs/onboarding.md">Full first-run guide</a>.</p>
       </div>
-    </section>
+      </div>
+    </details>
 
     <section class="stats" aria-label="Recent activity">
       <div class="stat"><div class="stat-label">Runs in recent history</div><div class="stat-value" id="stat-runs">—</div><div class="stat-note">Latest 30 entries</div></div>
@@ -336,6 +554,8 @@ _INDEX_HTML = r"""<!doctype html>
       </div>
     </section>
 
+    <details class="advanced-section">
+      <summary><span>Saved analysis</span><small>Compare reports and recurring issues</small></summary>
     <section class="panel investigation-panel" id="investigation-history-panel">
       <div class="panel-head">
         <div><div class="eyebrow">03 / Saved analysis</div>
@@ -356,7 +576,10 @@ _INDEX_HTML = r"""<!doctype html>
       <div class="subsection-title">Recurring findings</div>
       <div id="recurring-findings" class="investigation-grid"><div class="empty">Run multiple investigations to discover recurring findings.</div></div>
     </section>
+    </details>
 
+    <details class="advanced-section" id="investigation-details">
+      <summary><span>Delivery investigation</span><small>Correlate local and provider evidence</small></summary>
     <section class="panel investigation-panel" id="investigation-panel">
       <div class="panel-head">
         <div>
@@ -472,6 +695,7 @@ _INDEX_HTML = r"""<!doctype html>
       <div class="read-only-note">Read-only analysis. Provider adapters never request redelivery. The report distinguishes provider HTTP observations from receiver-side root-cause evidence; replay remains a separate, explicitly guarded MCP operation.</div>
       <div class="investigation-result" id="investigation-result" hidden></div>
     </section>
+    </details>
 
     <footer>Local-only preview. The server binds to 127.0.0.1, rejects unexpected Host/Origin headers, and exposes no CORS API. Runs are serialized. Use a development receiver or an isolated staging receiver you are authorized to test.</footer>
   </main>
@@ -509,6 +733,13 @@ _INDEX_HTML = r"""<!doctype html>
 
     function updateRunButton() {
       runButton.disabled = !(scenarioSelect.value && targetInput.value.trim());
+    }
+
+    function revealInvestigationPanel() {
+      const panel = $("investigation-panel");
+      const disclosure = panel.closest("details");
+      if (disclosure) disclosure.open = true;
+      panel.scrollIntoView({behavior: "smooth", block: "start"});
     }
 
     function scenarioCreateStatus(message, kind) {
@@ -646,7 +877,7 @@ _INDEX_HTML = r"""<!doctype html>
             ? scenarioOptions.find((option) => option.dataset.fingerprint === run.scenario_fingerprint)
             : scenarioOptions.find((option) => option.dataset.name === run.scenario);
           if (matchingScenario) $("investigation-scenario").value = matchingScenario.value;
-          $("investigation-panel").scrollIntoView({behavior: "smooth", block: "start"});
+          revealInvestigationPanel();
           $("investigation-event-id").focus();
         });
         card.appendChild(investigateButton);
@@ -705,7 +936,7 @@ _INDEX_HTML = r"""<!doctype html>
           try {
             const saved = await api("/api/investigations/" + encodeURIComponent(item.investigation_id));
             renderInvestigation(saved.investigation);
-            $("investigation-panel").scrollIntoView({behavior:"smooth",block:"start"});
+            revealInvestigationPanel();
             investigationStatus("Loaded saved investigation from local history.", "success");
           } catch (error) {
             investigationStatus(error.message, "error");
