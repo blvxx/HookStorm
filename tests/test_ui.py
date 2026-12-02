@@ -60,6 +60,10 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         assert '<details class="advanced-section">' in html
         assert "Minimal, airy light interface" in html
         assert "function revealInvestigationPanel()" in html
+        assert 'id="language-toggle"' in html
+        assert "RU_TRANSLATIONS" in html
+        assert 'localStorage.setItem("hookstorm-language"' in html
+        assert "Переключить язык на английский" in html
         assert "Download JSON" in html
         assert "Download Markdown" in html
         assert "Start with three small steps" in html
