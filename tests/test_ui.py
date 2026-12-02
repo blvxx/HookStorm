@@ -298,7 +298,7 @@ events:
   - id: ping
     event_id: evt_broken_001
 """
-    invalid_path.write_text(invalid_text, encoding="utf-8")
+    invalid_path.write_bytes(invalid_text.encode("utf-8"))
     with urlopen(base_url + "/api/scenarios/broken.yaml", timeout=5) as response:
         opened = json.loads(response.read().decode("utf-8"))
     assert opened["scenario"]["valid"] is False
