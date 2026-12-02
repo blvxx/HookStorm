@@ -147,6 +147,7 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         {
             "file": "local.yaml",
             "name": "UI local scenario",
+            "description": "",
             "events": 1,
             "fingerprint": scenario_fingerprint(load_scenario(tmp_path / "local.yaml")),
             "valid": True,
