@@ -1090,3 +1090,28 @@ def test_local_ui_downloads_sanitized_run_reports(ui_server, tmp_path) -> None:
     with pytest.raises(HTTPError) as error:
         urlopen(base_url + "/api/runs/missing_run/report.html", timeout=5)
     assert error.value.code == 404
+
+
+def test_local_ui_runs_workspace_exposes_filters_progress_and_summary_actions(ui_server) -> None:
+    _, base_url = ui_server
+    with urlopen(base_url + "/", timeout=5) as response:
+        html = response.read().decode("utf-8")
+
+    for marker in (
+        'id="runs-search"',
+        'id="runs-status"',
+        'id="runs-period"',
+        'id="runs-sort"',
+        'id="runs-clear-filters"',
+        'id="run-progress"',
+        'id="runs-filter-summary"',
+        "function renderFilteredHistory()",
+        "function compareWithPreviousRun(run, button)",
+        "function buildRunMarkdown(run)",
+        'node("button", "secondary", "Run again")',
+        "Investigate failure",
+        "Copy Markdown summary",
+        "This is a quick summary check, not the full event-level history comparison."
+    ):
+        assert marker in html
+
