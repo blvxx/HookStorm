@@ -233,6 +233,17 @@ _INDEX_HTML = r"""<!doctype html>
     h1 { color: #202a38; font-size: 23px; letter-spacing: -.55px; }
     .brand h1 span { color: #8b95a4 !important; font-weight: 500; }
     .subhead { color: #7b8493; }
+
+    .header-actions { display: flex; align-items: center; gap: 10px; }
+    .lang-toggle {
+      min-width: 44px; min-height: 36px; padding: 7px 10px;
+      border: 1px solid #e4e8ee; border-radius: 9px;
+      color: #536073; background: #ffffff; font-size: 11px;
+      font-weight: 700; letter-spacing: .4px; cursor: pointer;
+    }
+    .lang-toggle:hover, .lang-toggle:focus-visible {
+      border-color: #c8d2e0; background: #fafbfd; outline: none;
+    }
     .local-pill {
       border: 1px solid #e4e8ee; background: #ffffff; color: #697586;
       padding: 8px 11px; font-size: 10px; font-weight: 650; letter-spacing: .45px;
@@ -411,6 +422,7 @@ _INDEX_HTML = r"""<!doctype html>
     @media (max-width: 600px) {
       .shell { padding: 24px 16px 40px; }
       header { gap: 16px; margin-bottom: 32px; }
+      .header-actions { align-self: flex-start; flex-wrap: wrap; }
       .local-pill { align-self: flex-start; }
       .stats { gap: 16px; }
       .workspace { gap: 14px; }
@@ -436,7 +448,10 @@ _INDEX_HTML = r"""<!doctype html>
           <p class="subhead">Webhook reliability testing · version <span id="version">—</span></p>
         </div>
       </div>
-      <div class="local-pill"><span class="dot"></span> LOOPBACK ONLY · THIS MACHINE</div>
+      <div class="header-actions">
+        <button class="lang-toggle" id="language-toggle" type="button" aria-label="Switch language to Russian">RU</button>
+        <div class="local-pill"><span class="dot"></span> LOOPBACK ONLY · THIS MACHINE</div>
+      </div>
     </header>
 
     <p class="intro">Create a simple webhook scenario with the guided form or select an existing YAML file, then run it against a local receiver and inspect sanitized history. Every run uses HookStorm's existing Python core.</p>
@@ -713,10 +728,336 @@ _INDEX_HTML = r"""<!doctype html>
     const investigationResult = $("investigation-result");
     let savedInvestigations = [];
 
+
+    const RU_TRANSLATIONS = {
+      "Local Console": "Локальная консоль",
+      "/ Local Console": "/ Локальная консоль",
+      "Webhook reliability testing · version": "Тестирование надёжности вебхуков · версия",
+      "LOOPBACK ONLY · THIS MACHINE": "ТОЛЬКО ЛОКАЛЬНО · ЭТО УСТРОЙСТВО",
+      "Create a simple webhook scenario with the guided form or select an existing YAML file, then run it against a local receiver and inspect sanitized history. Every run uses HookStorm's existing Python core.": "Создайте сценарий вебхука с помощью формы или выберите YAML-файл. Запустите проверку на локальном приёмнике и просмотрите историю. Все проверки выполняются ядром HookStorm.",
+      "First time here?": "Впервые здесь?",
+      "Open the 3-step quickstart": "Открыть краткую инструкцию",
+      "New here?": "Начинаете работу?",
+      "Start with three small steps": "Три простых шага для начала",
+      "No provider account or production endpoint is needed. Keep the receiver on this machine.": "Аккаунт провайдера и рабочий endpoint не нужны. Приёмник должен работать на этом компьютере.",
+      "1 · Check the installation": "1 · Проверьте установку",
+      "In a terminal, run": "В терминале выполните",
+      ". It starts its own temporary receiver and writes a report.": ". Команда запустит временный приёмник и сохранит отчёт.",
+      "2 · Start a test receiver": "2 · Запустите тестовый приёмник",
+      "From the repository, run": "В каталоге проекта выполните",
+      ", then choose a YAML scenario below or create one with the guided form.": ", затем выберите YAML-сценарий ниже или создайте его с помощью формы.",
+      "3 · Run and inspect": "3 · Запустите тест и изучите результат",
+      "Keep the target on": "Укажите адрес",
+      ". Open a recent run to inspect attempts and download a report.": ". Откройте недавний запуск, чтобы посмотреть попытки и скачать отчёт.",
+      "Full first-run guide": "Полная инструкция по первому запуску",
+      "Recent activity": "Недавняя активность",
+      "Runs in recent history": "Запусков в истории",
+      "Latest 30 entries": "Последние 30 записей",
+      "Successful runs": "Успешные запуски",
+      "Within this view": "В текущем списке",
+      "HTTP attempts": "HTTP-попытки",
+      "Across recent runs": "Во всех недавних запусках",
+      "01 / Run a test": "01 / Запуск теста",
+      "Scenario runner": "Запуск сценария",
+      "YAML scenario": "YAML-сценарий",
+      "Loading scenarios…": "Загрузка сценариев…",
+      "Choose a scenario from the configured directory.": "Выберите сценарий из настроенной папки.",
+      "Create a scenario with a simple form": "Создать сценарий с помощью формы",
+      "Scenario name": "Название сценария",
+      "Order webhook smoke test": "Быстрая проверка вебхука заказа",
+      "Events": "События",
+      "Event type": "Тип события",
+      "Event ID": "ID события",
+      "Expected HTTP status codes": "Ожидаемые HTTP-коды ответа",
+      "JSON payload": "JSON-данные",
+      "Expected JSON fields (optional)": "Ожидаемые поля JSON (необязательно)",
+      "Event IDs must be unique within this scenario.": "ID событий в сценарии не должны повторяться.",
+      "Remove event": "Удалить событие",
+      "+ Add another event": "+ Добавить событие",
+      "Delivery behavior": "Параметры доставки",
+      "Event order": "Порядок событий",
+      "In order": "По порядку",
+      "Reverse order": "В обратном порядке",
+      "Duplicate deliveries per event": "Повторные доставки на событие",
+      "Delay before each delivery (ms)": "Задержка перед каждой доставкой (мс)",
+      "Request timeout (ms)": "Тайм-аут запроса (мс)",
+      "Concurrent events": "Параллельные события",
+      "Maximum attempts": "Максимум попыток",
+      "Retry delay (ms)": "Задержка повтора (мс)",
+      "Webhook signature": "Подпись вебхука",
+      "Signature provider": "Провайдер подписи",
+      "Generic HMAC": "Универсальная HMAC",
+      "Signature mode": "Режим подписи",
+      "No signature": "Без подписи",
+      "Valid signature": "Корректная подпись",
+      "Invalid signature": "Некорректная подпись",
+      "Missing signature": "Подпись отсутствует",
+      "Timestamp offset (seconds)": "Смещение времени (секунды)",
+      "For valid or invalid signatures, set HOOKSTORM_SECRET in the environment where HookStorm runs. Standard Webhooks requires a whsec_ secret. The secret is never entered here or saved in YAML.": "Для проверки подписи задайте HOOKSTORM_SECRET в окружении HookStorm. Для Standard Webhooks нужен секрет whsec_. Сам секрет не вводится в форму и не сохраняется в YAML.",
+      "Verify receiver state after delivery": "Проверка состояния приёмника после доставки",
+      "Enable read-only GET verification": "Включить GET-проверку без изменения данных",
+      "Verification URL": "URL проверки",
+      "Verification timeout (ms)": "Тайм-аут проверки (мс)",
+      "Authentication": "Аутентификация",
+      "No authentication": "Без аутентификации",
+      "Bearer token": "Bearer-токен",
+      "API key": "API-ключ",
+      "Credential environment variable": "Переменная окружения с учётными данными",
+      "API-key header (optional)": "Заголовок API-ключа (необязательно)",
+      "Expected receiver state (JSON object)": "Ожидаемое состояние приёмника (JSON-объект)",
+      "The endpoint must expose read-only state for the current run. HookStorm sends X-HookStorm-Run. Credentials are read from environment variables, never from this form. This local console accepts loopback verification URLs only; use the CLI with its explicit remote-target options for remote HTTPS checks.": "Endpoint должен предоставлять состояние текущего запуска только для чтения. HookStorm отправляет X-HookStorm-Run. Учётные данные берутся из переменных окружения, а не из этой формы. Локальная консоль принимает только loopback URL; для удалённых HTTPS-проверок используйте CLI с явным разрешением удалённого адреса.",
+      "Use synthetic test data only. Do not put credentials, API keys, or real customer data into a scenario file.": "Используйте только тестовые данные. Не добавляйте пароли, API-ключи и реальные данные клиентов в файлы сценариев.",
+      "Validate and save scenario": "Проверить и сохранить сценарий",
+      "Local receiver URL": "URL локального приёмника",
+      "Only loopback targets are accepted in this UI. Remote hosts are rejected by HookStorm's existing target-safety checks.": "Интерфейс принимает только локальные адреса (loopback). Удалённые узлы блокируются встроенными проверками безопасности HookStorm.",
+      "Check receiver connection": "Проверить соединение с приёмником",
+      "This checks whether a process is listening on the selected host and port. It does not send a webhook or verify the route, payload, or expected response.": "Проверяется, принимает ли процесс соединения на указанном адресе и порту. Вебхук не отправляется; маршрут, данные и ожидаемый ответ не проверяются.",
+      "Run scenario": "Запустить сценарий",
+      "Signing and verification secrets are read from the HookStorm process environment. They are never requested by this page or sent back to the browser.": "Секреты подписи и проверки считываются из окружения процесса HookStorm. Эта страница не запрашивает их и не передаёт в браузер.",
+      "02 / Local database": "02 / Локальная база",
+      "Recent runs": "Недавние запуски",
+      "Refresh": "Обновить",
+      "Loading run history…": "Загрузка истории запусков…",
+      "Saved analysis": "Сохранённый анализ",
+      "Compare reports and recurring issues": "Сравнение отчётов и повторяющиеся проблемы",
+      "03 / Saved analysis": "03 / Сохранённый анализ",
+      "Investigation history & recurring issues": "История расследований и повторяющиеся проблемы",
+      "Saved reports stay in your local SQLite history. Reopen or compare them later.": "Отчёты сохраняются в локальной базе SQLite. Их можно открыть или сравнить позже.",
+      "Baseline report": "Исходный отчёт",
+      "Current report": "Текущий отчёт",
+      "Select baseline…": "Выберите исходный отчёт…",
+      "Select current…": "Выберите текущий отчёт…",
+      "Compare reports": "Сравнить отчёты",
+      "Saved investigations": "Сохранённые расследования",
+      "No saved investigations yet.": "Сохранённых расследований пока нет.",
+      "Recurring findings": "Повторяющиеся наблюдения",
+      "Run multiple investigations to discover recurring findings.": "Запустите несколько расследований, чтобы найти повторяющиеся проблемы.",
+      "Delivery investigation": "Расследование доставки",
+      "Correlate local and provider evidence": "Сопоставление локальных данных и данных провайдера",
+      "04 / Evidence correlation": "04 / Сопоставление доказательств",
+      "Unified delivery investigation": "Комплексное расследование доставки",
+      "Join receiver evidence, provider-side observations, and a selected local HookStorm run.": "Объедините данные приёмника, наблюдения провайдера и выбранный локальный запуск HookStorm.",
+      "Local HookStorm run": "Локальный запуск HookStorm",
+      "Select a local run…": "Выберите локальный запуск…",
+      "Scenario used by that run": "Сценарий этого запуска",
+      "Select the matching YAML scenario…": "Выберите соответствующий YAML-сценарий…",
+      "The MCP correlation check compares the scenario fingerprint stored in the run.": "Проверка MCP сравнивает отпечаток сценария, сохранённый в запуске.",
+      "Provider source": "Источник данных провайдера",
+      "Auto-select configured provider": "Автоматически выбрать настроенный провайдер",
+      "Do not query a provider": "Не запрашивать провайдера",
+      "GitHub delivery API": "API доставок GitHub",
+      "Stripe Event API": "API событий Stripe",
+      "Shopify CLI logs": "Логи Shopify CLI",
+      "Provider credentials are read from environment variables, never from browser form fields.": "Учётные данные провайдера читаются из переменных окружения, а не из полей браузера.",
+      "Start of evidence window": "Начало временного окна",
+      "End of evidence window": "Конец временного окна",
+      "Receiver evidence queries support a maximum 24-hour window. Provider-specific lookups may use their own bounded time range.": "Запросы к данным приёмника ограничены окном до 24 часов. У провайдеров могут быть собственные ограничения периода.",
+      "Receiver JSONL / NDJSON path": "Путь к JSONL / NDJSON приёмника",
+      "Relative to the evidence directory. Leave blank when using configured Loki/Datadog or OTLP only.": "Путь относительно папки с данными. Оставьте поле пустым, если используются только Loki/Datadog или OTLP.",
+      "OpenTelemetry OTLP JSON export path": "Путь к экспорту OpenTelemetry OTLP JSON",
+      "Receiver evidence sources": "Источники данных приёмника",
+      "Auto-select configured sources": "Автоматически выбрать доступные источники",
+      "Choose one or more sources to compare them on one timeline. Auto-select must be used by itself.": "Выберите один или несколько источников для общей временной шкалы. Автоматический выбор нельзя совмещать с другими пунктами.",
+      "Optional request ID": "ID запроса (необязательно)",
+      "Exact receiver/provider request ID": "Точный ID запроса приёмника или провайдера",
+      "Optional provider delivery ID": "ID доставки провайдера (необязательно)",
+      "Provider delivery identifier": "Идентификатор доставки провайдера",
+      "Shopify store (for Shopify source)": "Магазин Shopify (для источника Shopify)",
+      "Shopify lookback start": "Начало периода Shopify",
+      "Shopify lookback end (optional)": "Конец периода Shopify (необязательно)",
+      "Shopify delivery status": "Статус доставки Shopify",
+      "Failures": "С ошибками",
+      "Successes": "Успешные",
+      "All statuses": "Все статусы",
+      "GitHub delivery identifiers (required only for GitHub source)": "Идентификаторы доставки GitHub (нужны только для источника GitHub)",
+      "GitHub owner": "Владелец GitHub",
+      "Repository": "Репозиторий",
+      "Webhook hook ID": "ID webhook hook",
+      "Build unified investigation": "Собрать комплексное расследование",
+      "Read-only analysis. Provider adapters never request redelivery. The report distinguishes provider HTTP observations from receiver-side root-cause evidence; replay remains a separate, explicitly guarded MCP operation.": "Анализ только для чтения. Адаптеры провайдеров не запрашивают повторную доставку. В отчёте наблюдения HTTP со стороны провайдера отделены от доказательств причины сбоя на стороне приёмника; повторный запуск — отдельная защищённая операция MCP.",
+      "Local-only preview. The server binds to 127.0.0.1, rejects unexpected Host/Origin headers, and exposes no CORS API. Runs are serialized. Use a development receiver or an isolated staging receiver you are authorized to test.": "Локальный интерфейс. Сервер работает на 127.0.0.1, отклоняет неожиданные Host/Origin и не открывает CORS API. Запуски выполняются по очереди. Используйте тестовый или изолированный staging-приёмник, который вы вправе проверять.",
+      "Select a scenario…": "Выберите сценарий…",
+      "No runnable scenarios": "Нет доступных сценариев",
+      "No runnable scenarios yet": "Пока нет доступных сценариев",
+      "Let’s create your first scenario": "Создадим ваш первый сценарий",
+      "YAML files were found, but none passed validation. Run hookstorm validate FILE.yaml in your terminal and fix the reported errors.": "YAML-файлы найдены, но ни один не прошёл проверку. Выполните hookstorm validate FILE.yaml в терминале и исправьте ошибки.",
+      "No local runs yet": "Локальных запусков пока нет",
+      "No runs in local history yet. Select a scenario and run it against your local receiver.": "В локальной истории пока нет запусков. Выберите сценарий и запустите его на локальном приёмнике.",
+      "Unnamed scenario": "Без названия",
+      "Run": "Запуск",
+      "PASS": "УСПЕХ",
+      "FAIL": "ОШИБКА",
+      "Download HTML report": "Скачать HTML-отчёт",
+      "Download JSON": "Скачать JSON",
+      "Download Markdown": "Скачать Markdown",
+      "Download JUnit XML": "Скачать JUnit XML",
+      "delivery": "доставка",
+      "Investigate this event": "Исследовать это событие",
+      "Open report": "Открыть отчёт",
+      "Select report…": "Выберите отчёт…",
+      "No saved investigations yet. Build a unified investigation to create the first report.": "Сохранённых расследований пока нет. Создайте первое комплексное расследование.",
+      "No repeated finding IDs yet. This uses saved local reports; it does not monitor external systems.": "Повторяющихся ID пока нет. Используются сохранённые локальные отчёты; внешние системы не отслеживаются.",
+      "No changes in the compared summary fields.": "В полях сравниваемой сводки нет изменений.",
+      "New findings": "Новые наблюдения",
+      "Resolved findings": "Устранённые наблюдения",
+      "Unchanged findings": "Без изменений",
+      "None": "Нет",
+      "Select both reports to compare.": "Выберите оба отчёта для сравнения.",
+      "Comparison complete. Differences use saved report summaries and finding identifiers.": "Сравнение завершено. Различия определены по сводкам отчётов и идентификаторам наблюдений.",
+      "Loaded saved investigation from local history.": "Расследование загружено из локальной истории.",
+      "Select an event ID, local run, and matching YAML scenario.": "Выберите ID события, локальный запуск и соответствующий YAML-сценарий.",
+      "Choose one or more receiver sources. Auto-select must be used by itself.": "Выберите один или несколько источников приёмника. Автоматический выбор используется отдельно.",
+      "The evidence window must have a valid start before its end.": "Начало временного окна должно быть раньше его окончания.",
+      "Querying selected read-only evidence sources and correlating the local run…": "Запрашиваем выбранные источники только для чтения и сопоставляем их с локальным запуском…",
+      "Investigation saved locally. Review the proof boundaries before treating an explanation as confirmed.": "Расследование сохранено локально. Проверьте ограничения доказательств, прежде чем считать причину подтверждённой.",
+      "Running the selected scenario through HookStorm core…": "Выполняем выбранный сценарий через ядро HookStorm…",
+      "Run completed successfully.": "Запуск завершён успешно.",
+      "Run completed with failed assertions. Inspect the result below.": "Запуск завершён, но некоторые проверки не пройдены. Изучите результат ниже.",
+      "Enter the local receiver URL first.": "Сначала укажите URL локального приёмника.",
+      "Checking the local receiver TCP connection…": "Проверяем TCP-соединение с локальным приёмником…",
+      "Event IDs must be unique.": "ID событий не должны повторяться.",
+      "The visual builder supports up to 20 events. Use YAML for larger scenarios.": "В визуальном редакторе можно создать до 20 событий. Для более сложных сценариев используйте YAML.",
+      "Validating events and delivery behavior…": "Проверяем события и параметры доставки…",
+      "Verification statuses must be HTTP codes from 100 to 599.": "Коды проверки должны быть HTTP-кодами от 100 до 599.",
+      "Expected receiver state": "Ожидаемое состояние приёмника",
+      "Enter the environment variable name for verification credentials.": "Укажите имя переменной окружения с данными для проверки.",
+      "Findings": "Наблюдения",
+      "No findings were reported.": "Наблюдений нет.",
+      "Limitations and proof boundaries": "Ограничения и границы доказательств",
+      "No limitations were listed.": "Ограничения не указаны.",
+      "Recommended next steps": "Рекомендуемые следующие шаги",
+      "No next steps were listed.": "Следующие шаги не указаны.",
+      "Unified timeline": "Общая временная шкала",
+      "No timeline records matched.": "Записи для временной шкалы не найдены.",
+      "Timestamp unavailable": "Время неизвестно",
+      "Evidence record": "Запись доказательства",
+      "Receiver evidence": "Данные приёмника",
+      "Provider observation": "Наблюдения провайдера",
+      "Provider": "Провайдер",
+      "unknown": "неизвестно",
+      "No provider record was queried. Provider selection:": "Записи провайдера не запрашивались. Выбор провайдера:",
+      "Local run / scenario correlation": "Связь локального запуска и сценария",
+      "Evidence consistency": "Согласованность доказательств",
+      "Receiver source coverage": "Покрытие источников приёмника",
+      "Source selection and coverage": "Выбор источников и покрытие",
+      "No receiver evidence sources were selected.": "Источники данных приёмника не выбраны.",
+      "Observation recorded; no additional identity fields.": "Наблюдение сохранено; дополнительных идентификаторов нет.",
+      "The combined timeline was truncated at the server safety limit.": "Общая временная шкала сокращена до безопасного лимита сервера.",
+      "Event": "Событие",
+      "Read-only": "Только чтение",
+      "Complete": "Полнота",
+      "Confirmed": "Подтверждено",
+      "Not confirmed": "Не подтверждено",
+      "Truncated": "Обрезано"
+    };
+
+    let activeLanguage = (() => {
+      try {
+        const saved = localStorage.getItem("hookstorm-language");
+        if (saved === "en" || saved === "ru") return saved;
+      } catch (_error) {}
+      return (navigator.language || "").toLowerCase().startsWith("ru") ? "ru" : "en";
+    })();
+
+    const originalTextNodes = new WeakMap();
+    const originalAttributes = new WeakMap();
+
+    function localizeText(value) {
+      const source = String(value);
+      if (activeLanguage !== "ru") return source;
+      const trimmed = source.trim();
+      let translated = RU_TRANSLATIONS[trimmed];
+      let match;
+      if (translated === undefined) {
+        match = trimmed.match(/^Found (\d+) valid scenario\(s\) in the configured directory\.$/);
+        if (match) {
+          const n = Number(match[1]);
+          const noun = n % 10 === 1 && n % 100 !== 11 ? "сценарий" :
+            n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14) ? "сценария" : "сценариев";
+          translated = "Найдено " + n + " корректных " + noun + " в настроенной папке.";
+        }
+        match = trimmed.match(/^Saved (\d+) event\(s\) to (.+)\. The scenario is ready to run against your local receiver\.$/);
+        if (match) {
+          const n = Number(match[1]);
+          const noun = n % 10 === 1 && n % 100 !== 11 ? "событие" :
+            n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14) ? "события" : "событий";
+          translated = "Сохранено " + n + " " + noun + " в " + match[2] + ". Сценарий готов к запуску на локальном приёмнике.";
+        }
+        match = trimmed.match(/^No receiver is accepting connections on (.+):(\d+)\. Start your local receiver in another terminal, then check again\.$/);
+        if (match) translated = "Приёмник не принимает соединения на " + match[1] + ":" + match[2] + ". Запустите локальный приёмник в другом окне терминала и повторите проверку.";
+        match = trimmed.match(/^TCP connection succeeded at (.+):(\d+)\. This confirms that a process is listening; the scenario run will test the route and expected response\.$/);
+        if (match) translated = "TCP-соединение установлено: " + match[1] + ":" + match[2] + ". Это подтверждает, что процесс принимает соединения; маршрут и ответ проверит запуск сценария.";
+        match = trimmed.match(/^Event ID: (.+) · duplicate (\d+)$/);
+        if (match) translated = "ID события: " + match[1] + " · повтор: " + match[2];
+        match = trimmed.match(/^Attempt (\d+) · HTTP (.+) · ([\d.]+) ms$/);
+        if (match) translated = "Попытка " + match[1] + " · HTTP " + match[2] + " · " + match[3] + " мс";
+        match = trimmed.match(/^Run ID: (.+)$/);
+        if (match) translated = "ID запуска: " + match[1];
+        match = trimmed.match(/^Deliveries: (\d+)\/(\d+) · HTTP attempts: (\d+) · Duration: ([\d.]+) ms$/);
+        if (match) translated = "Доставки: " + match[1] + "/" + match[2] + " · HTTP-попытки: " + match[3] + " · Длительность: " + match[4] + " мс";
+        match = trimmed.match(/^Event (\d+): expected statuses must be HTTP codes from 100 to 599\.$/);
+        if (match) translated = "Событие " + match[1] + ": ожидаемые статусы должны быть HTTP-кодами от 100 до 599.";
+        match = trimmed.match(/^The visual builder supports up to (\d+) events\. Use YAML for larger scenarios\.$/);
+        if (match) translated = "В визуальном редакторе можно создать до " + match[1] + " событий. Для более сложных сценариев используйте YAML.";
+        if (translated === undefined && trimmed.startsWith("No provider record was queried. Provider selection: ")) {
+          translated = "Записи провайдера не запрашивались. Выбор провайдера: " + trimmed.slice("No provider record was queried. Provider selection: ".length);
+        }
+      }
+      if (translated === undefined) translated = trimmed;
+      return (source.match(/^\s*/)?.[0] || "") + translated + (source.match(/\s*$/)?.[0] || "");
+    }
+
+    function translatePage(root) {
+      const target = root || document;
+      const walker = document.createTreeWalker(target, NodeFilter.SHOW_TEXT);
+      let textNode;
+      while ((textNode = walker.nextNode())) {
+        if (textNode.parentElement && ["SCRIPT", "STYLE"].includes(textNode.parentElement.tagName)) continue;
+        if (!originalTextNodes.has(textNode)) originalTextNodes.set(textNode, textNode.nodeValue || "");
+        textNode.nodeValue = localizeText(originalTextNodes.get(textNode));
+      }
+      const attrs = ["placeholder", "title", "aria-label"];
+      for (const element of (target.querySelectorAll ? target.querySelectorAll("*") : [])) {
+        let saved = originalAttributes.get(element);
+        if (!saved) { saved = {}; originalAttributes.set(element, saved); }
+        for (const attr of attrs) {
+          if (!element.hasAttribute(attr)) continue;
+          if (!(attr in saved)) saved[attr] = element.getAttribute(attr);
+          element.setAttribute(attr, localizeText(saved[attr]));
+        }
+      }
+    }
+
+    function setLocalizedText(element, value) {
+      element.replaceChildren();
+      const textNode = document.createTextNode(String(value));
+      originalTextNodes.set(textNode, String(value));
+      textNode.nodeValue = localizeText(value);
+      element.appendChild(textNode);
+    }
+
+    function applyLanguage(language) {
+      activeLanguage = language === "ru" ? "ru" : "en";
+      document.documentElement.lang = activeLanguage;
+      document.title = activeLanguage === "ru" ? "HookStorm · Локальная консоль" : "HookStorm · Local Console";
+      try { localStorage.setItem("hookstorm-language", activeLanguage); } catch (_error) {}
+      translatePage(document);
+      const toggle = $("language-toggle");
+      if (toggle) {
+        toggle.textContent = activeLanguage === "en" ? "RU" : "EN";
+        toggle.setAttribute("aria-label", activeLanguage === "en" ? "Switch language to Russian" : "Переключить язык на английский");
+      }
+    }
+
     function node(tag, className, value) {
       const element = document.createElement(tag);
       if (className) element.className = className;
-      if (value !== undefined) element.textContent = String(value);
+      if (value !== undefined) {
+        const textNode = document.createTextNode(String(value));
+        originalTextNodes.set(textNode, String(value));
+        textNode.nodeValue = localizeText(value);
+        element.appendChild(textNode);
+      }
       return element;
     }
 
@@ -730,7 +1071,7 @@ _INDEX_HTML = r"""<!doctype html>
 
     function showStatus(message, kind) {
       const box = $("status");
-      box.textContent = message;
+      setLocalizedText(box, message);
       box.className = "status visible " + kind;
     }
 
@@ -747,7 +1088,7 @@ _INDEX_HTML = r"""<!doctype html>
 
     function scenarioCreateStatus(message, kind) {
       const box = $("scenario-create-status");
-      box.textContent = message;
+      setLocalizedText(box, message);
       box.className = "status visible " + kind;
     }
 
@@ -771,16 +1112,19 @@ _INDEX_HTML = r"""<!doctype html>
         option.dataset.name = item.name;
         option.disabled = !item.valid;
         scenarioSelect.appendChild(option);
-        const investigationOption = option.cloneNode(true);
+        const investigationOption = node("option", "", item.valid ? (item.name + " · " + item.events + " event(s)") : (item.file + " · invalid YAML"));
+        investigationOption.value = item.file;
+        investigationOption.dataset.name = item.name;
+        investigationOption.disabled = !item.valid;
         investigationScenario.appendChild(investigationOption);
       }
       if (previousScenario && [...scenarioSelect.options].some((option) => option.value === previousScenario && !option.disabled)) {
         scenarioSelect.value = previousScenario;
       }
       if (previousInvestigationScenario) investigationScenario.value = previousInvestigationScenario;
-      $("scenario-help").textContent = items.length
+      setLocalizedText($("scenario-help"), items.length
         ? "Found " + validCount + " valid scenario(s) in the configured directory."
-        : "Choose an existing scenario or create one with the form below.";
+        : "Choose an existing scenario or create one with the form below.");
       const emptyState = $("scenario-empty");
       emptyState.replaceChildren();
       if (validCount === 0) {
@@ -999,7 +1343,7 @@ _INDEX_HTML = r"""<!doctype html>
       const currentId = $("investigation-current").value;
       const status = $("comparison-status");
       if (!baselineId || !currentId) {
-        status.textContent = "Select both reports to compare.";
+        setLocalizedText(status, "Select both reports to compare.");
         status.className = "status visible error";
         return;
       }
@@ -1010,10 +1354,10 @@ _INDEX_HTML = r"""<!doctype html>
           body: JSON.stringify({baseline_id:baselineId,current_id:currentId})
         });
         showComparison(result.comparison);
-        status.textContent = "Comparison complete. Differences use saved report summaries and finding identifiers.";
+        setLocalizedText(status, "Comparison complete. Differences use saved report summaries and finding identifiers.");
         status.className = "status visible success";
       } catch (error) {
-        status.textContent = error.message;
+        setLocalizedText(status, error.message);
         status.className = "status visible error";
       }
     });
@@ -1042,7 +1386,7 @@ _INDEX_HTML = r"""<!doctype html>
 
     function investigationStatus(message, kind) {
       const box = $("investigation-status");
-      box.textContent = message;
+      setLocalizedText(box, message);
       box.className = "status visible " + kind;
     }
 
@@ -1642,6 +1986,10 @@ _INDEX_HTML = r"""<!doctype html>
     $("refresh").addEventListener("click", refreshAll);
     scenarioSelect.addEventListener("change", updateRunButton);
     targetInput.addEventListener("input", updateRunButton);
+    $("language-toggle").addEventListener("click", () => {
+      applyLanguage(activeLanguage === "en" ? "ru" : "en");
+    });
+    applyLanguage(activeLanguage);
     setDefaultInvestigationWindow();
     configureInvestigationSourceChecks();
     refreshAll();
