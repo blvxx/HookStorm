@@ -989,6 +989,7 @@ _INDEX_HTML = r"""<!doctype html>
       const source = String(value);
       if (activeLanguage !== "ru") return source;
       const trimmed = source.trim();
+      if (!trimmed) return source;
       let translated = RU_TRANSLATIONS[trimmed];
       let match;
       if (translated === undefined) {
