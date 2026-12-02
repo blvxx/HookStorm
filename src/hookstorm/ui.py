@@ -728,7 +728,7 @@ _INDEX_HTML = r"""<!doctype html>
         <details class="scenario-editor" id="scenario-editor">
           <summary>Edit selected YAML</summary>
           <div class="scenario-editor-body">
-            <p class="field-help">Edit the complete scenario file. HookStorm validates the YAML before saving; the selected file is updated atomically.</p>
+            <p class="field-help">Edit the complete scenario file. HookStorm validates the YAML before saving; the selected file is updated atomically. Do not put secrets, API keys, or real customer data in scenario files.</p>
             <textarea id="scenario-editor-content" rows="16" maxlength="1048576" spellcheck="false" placeholder="Select Edit YAML on a valid scenario to load its contents." disabled></textarea>
             <div class="scenario-editor-actions">
               <button class="primary" id="scenario-editor-save" type="button" disabled>Validate and save changes</button>
@@ -1077,7 +1077,7 @@ _INDEX_HTML = r"""<!doctype html>
       "Scenario saved and validated.":"Сценарий проверен и сохранён.","Scenario duplicated.":"Копия сценария создана.",
       "Duplicate":"Создать копию","Select":"Выбрать","Selected":"Выбрано","YAML validation required":"Требуется исправить YAML",
       "Validating and saving scenario…":"Проверка и сохранение сценария…",
-      "Reloaded scenario from disk.":"Сценарий повторно загружен с диска.","Save the selected scenario before editing.":"Перед редактированием выберите сценарий.",
+      "Reloaded scenario from disk.":"Сценарий повторно загружен с диска.","Choose a valid scenario before editing.":"Перед редактированием выберите корректный сценарий.",
       "Choose a valid scenario to duplicate.":"Выберите корректный сценарий для копирования.",
       "This scenario changed on disk since you opened it. Reload it before saving.":"Файл изменился на диске после открытия. Загрузите его заново перед сохранением.",
       "Valid":"Корректный","Invalid":"Ошибка",
@@ -1709,7 +1709,7 @@ _INDEX_HTML = r"""<!doctype html>
       const selected = file || scenarioSelect.value;
       const item = scenarioItems.find(entry => entry.file === selected && entry.valid);
       if (!item) {
-        showToast("Save the selected scenario before editing.", "info");
+        showToast("Choose a valid scenario before editing.", "info");
         return;
       }
       selectScenarioFile(selected);
@@ -1740,7 +1740,7 @@ _INDEX_HTML = r"""<!doctype html>
 
     async function saveScenarioEditor() {
       if (!activeScenarioEditorFile || !activeScenarioEditorSha256) {
-        setLocalizedText($("scenario-editor-status"), "Save the selected scenario before editing.");
+        setLocalizedText($("scenario-editor-status"), "Choose a valid scenario before editing.");
         $("scenario-editor-status").className = "status visible error";
         return;
       }
@@ -3183,7 +3183,8 @@ def create_server(
                 selected = unquote(path[len(scenario_prefix):])
                 try:
                     scenario_path = self._scenario_path(selected)
-                    serialized = scenario_path.read_bytes()
+                    with scenario_path.open("rb") as stream:
+                        serialized = stream.read(_MAX_SCENARIO_EDITOR_BYTES + 1)
                     if len(serialized) > _MAX_SCENARIO_EDITOR_BYTES:
                         self._json(413, {
                             "error": "This scenario is too large to edit in the browser. Edit the YAML file locally instead."
