@@ -48,12 +48,14 @@ jobs:
         run: |
           $exe = "dist/HookStorm/HookStorm.exe"
           if (!(Test-Path $exe)) { throw "Packaged executable not found: $exe" }
-          & $exe --version
-          if ($LASTEXITCODE -ne 0) {
-            throw "Packaged executable version check failed"
+          $versionProcess = Start-Process -FilePath $exe -ArgumentList "--version" -Wait -PassThru
+          if ($versionProcess.ExitCode -ne 0) {
+            throw "Packaged executable version check failed with exit code $($versionProcess.ExitCode)"
           }
-          & $exe --smoke-test
-          if ($LASTEXITCODE -ne 0) { throw "Packaged desktop UI smoke test failed" }
+          $smokeProcess = Start-Process -FilePath $exe -ArgumentList "--smoke-test" -Wait -PassThru
+          if ($smokeProcess.ExitCode -ne 0) {
+            throw "Packaged desktop UI smoke test failed with exit code $($smokeProcess.ExitCode)"
+          }
         shell: pwsh
 
       - name: Compile per-user Windows installer
