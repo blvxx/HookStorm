@@ -91,9 +91,9 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         assert 'id="setting-target"' in html
         assert "function navigateToPage(page)" in html
         assert "function copyText(value)" in html
-        assert 'function writePreference(key, value)' in html
-        assert 'writePreference("hookstorm-default-target", target)' in html
-        assert 'localStorage.setItem(key, String(value))' in html
+        assert 'function writePreference(key,value)' in html
+        assert 'writePreference("hookstorm-default-target",target)' in html
+        assert 'localStorage.setItem(key,String(value))' in html
         assert "Ctrl / Cmd + K" in html
         assert 'data-copy-value="hookstorm quickstart"' in html
         assert 'data-copy-value="python examples/receiver.py"' in html
