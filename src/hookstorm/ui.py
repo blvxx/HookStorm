@@ -231,11 +231,15 @@ _INDEX_HTML = r"""<!doctype html>
     .evidence-card h4 { margin: 0 0 8px; font-size: 12px; }
     .evidence-card p { margin: 5px 0 0; color: #a7b6cd; font-size: 11px; line-height: 1.55; overflow-wrap: anywhere; }
     .evidence-card ul { margin: 8px 0 0; padding-left: 17px; color: #a7b6cd; font-size: 11px; line-height: 1.65; }
-    .timeline-list { display: grid; gap: 7px; margin-top: 10px; }
-    .timeline-entry { display: grid; grid-template-columns: minmax(125px,.38fr) minmax(0,1fr); gap: 12px; border: 1px solid #27344b; border-radius: 9px; padding: 10px 11px; background: rgba(8,15,28,.45); }
-    .timeline-time { color: #8497b4; font-size: 10px; line-height: 1.55; overflow-wrap: anywhere; }
-    .timeline-title { color: #e2eaf7; font-size: 11px; font-weight: 700; overflow-wrap: anywhere; }
-    .timeline-meta { color: #90a1bb; font-size: 10px; line-height: 1.55; margin-top: 4px; overflow-wrap: anywhere; }
+    .timeline-list { display: grid; gap: 0; margin: 12px 0 0; padding: 0; list-style: none; }
+    .timeline-entry { position: relative; display: grid; grid-template-columns: minmax(150px,.34fr) minmax(0,1fr); gap: 16px; padding: 13px 12px 15px 20px; border: 0; border-left: 1px solid var(--app-line); border-radius: 0; background: transparent; }
+    .timeline-entry:before { content: ""; position: absolute; left: -4px; top: 17px; width: 7px; height: 7px; border: 1px solid var(--app-accent); border-radius: 50%; background: var(--app-surface); }
+    .timeline-time { color: var(--app-subtle); font-size: 10px; line-height: 1.55; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+    .timeline-title { color: var(--app-text); font-size: 12px; font-weight: 650; overflow-wrap: anywhere; text-transform: capitalize; }
+    .timeline-meta { color: var(--app-muted); font-size: 10px; line-height: 1.6; margin-top: 5px; overflow-wrap: anywhere; }
+    .timeline-next-step { margin-top: 8px; color: var(--app-accent); font-size: 11px; line-height: 1.55; overflow-wrap: anywhere; }
+    .timeline-undated-label { padding: 12px 0 7px 20px; color: var(--app-subtle); font-size: 10px; font-weight: 650; letter-spacing: .3px; border-left: 1px dashed var(--app-line); }
+    .timeline-content { min-width: 0; }
     .subsection-title { margin: 19px 0 8px; font-size: 12px; font-weight: 800; letter-spacing: .35px; color: #cbd7e8; }
     .read-only-note { color: #8293ac; font-size: 10px; line-height: 1.5; margin-top: 8px; }
     footer { margin-top: 22px; color: #6f809b; font-size: 11px; line-height: 1.6; }
@@ -247,7 +251,7 @@ _INDEX_HTML = r"""<!doctype html>
       .form-grid, .investigation-grid { grid-template-columns: 1fr; }
       .quickstart { grid-template-columns: 1fr; gap: 12px; }
       .quick-step { border-left: 0; border-top: 1px solid #34435d; padding: 10px 0 0; }
-      .timeline-entry { grid-template-columns: 1fr; gap: 4px; }
+      .timeline-entry { grid-template-columns: 1fr; gap: 4px; padding-left: 16px; }
     }
 
     /* Minimal, airy light interface */
@@ -2827,12 +2831,25 @@ _INDEX_HTML = r"""<!doctype html>
       if (!timeline.length) {
         investigationResult.appendChild(node("div", "empty", "No records matched the selected event and time window. The local run remains available above."));
       } else {
-        const timelineList = node("div", "timeline-list");
-        for (const item of timeline.slice(0, 100)) {
-          const entry = node("div", "timeline-entry");
-          entry.appendChild(node("div", "timeline-time", item.timestamp || "Timestamp unavailable"));
-          const detail = node("div");
-          const title = [item.kind, item.source].filter(Boolean).join(" · ") || "Evidence record";
+        const dated = [];
+        const undated = [];
+        timeline.forEach((item, index) => {
+          const parsed = item && item.timestamp ? Date.parse(item.timestamp) : NaN;
+          const record = {item, index, time: Number.isFinite(parsed) ? parsed : null};
+          (record.time === null ? undated : dated).push(record);
+        });
+        dated.sort((a, b) => a.time - b.time || a.index - b.index);
+        const timelineList = node("ol", "timeline-list");
+        timelineList.setAttribute("aria-label", "Chronological evidence timeline");
+        const renderTimelineEntry = ({item, time}) => {
+          const entry = node("li", "timeline-entry");
+          const timeLabel = time === null
+            ? "Timestamp unavailable"
+            : new Date(time).toLocaleString(undefined, {dateStyle: "medium", timeStyle: "medium"});
+          entry.appendChild(node("div", "timeline-time", timeLabel));
+          const detail = node("div", "timeline-content");
+          const kind = String(item.kind || "Evidence record").replaceAll("_", " ");
+          const title = [kind, item.source].filter(Boolean).join(" · ");
           detail.appendChild(node("div", "timeline-title", title));
           const identity = [
             item.provider || "",
@@ -2846,9 +2863,19 @@ _INDEX_HTML = r"""<!doctype html>
             item.passed === true ? "PASS" : item.passed === false ? "FAIL" : "",
           ].filter(Boolean).join(" · ");
           detail.appendChild(node("div", "timeline-meta", identity || "Observation recorded; no additional identity fields."));
-          if (item.diagnosis && item.diagnosis.next_step) detail.appendChild(node("div", "timeline-meta", item.diagnosis.next_step));
+          if (item.diagnosis && item.diagnosis.next_step) {
+            detail.appendChild(node("div", "timeline-next-step", "Next: " + item.diagnosis.next_step));
+          }
+          if (item.timestamp_basis) detail.appendChild(node("div", "timeline-meta", "Time source: " + item.timestamp_basis));
           entry.appendChild(detail);
-          timelineList.appendChild(entry);
+          return entry;
+        };
+        dated.forEach((record) => timelineList.appendChild(renderTimelineEntry(record)));
+        if (undated.length) {
+          const divider = node("li", "timeline-undated-label", "Additional evidence · timestamp unavailable");
+          divider.setAttribute("aria-label", "Evidence without timestamps");
+          timelineList.appendChild(divider);
+          undated.forEach((record) => timelineList.appendChild(renderTimelineEntry(record)));
         }
         investigationResult.appendChild(timelineList);
         if (timeline.length > 100 || data.timeline_truncated) {
