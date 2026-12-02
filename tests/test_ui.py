@@ -73,6 +73,14 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         assert "This checks whether a process is listening" in html
         assert "does not send a webhook" in html
         assert "TCP connection succeeded" in html
+        assert 'id="first-run-setup"' in html
+        assert 'id="setup-preflight"' in html
+        assert 'id="setup-run-first"' in html
+        assert 'id="setup-preflight-results"' in html
+        assert "function updateSetupChecklist()" in html
+        assert "function renderSetupPreflight(result)" in html
+        assert "build_preflight_document" in html
+        assert "run_preflight(" in html
         assert 'class="app-layout"' in html
         assert 'class="app-sidebar"' in html
         assert 'data-nav-page="start"' in html
@@ -422,6 +430,34 @@ def test_local_ui_preflight_confirms_a_listening_loopback_receiver(ui_server, re
         result = json.loads(response.read().decode("utf-8"))
     assert response.status == 200
     assert result["reachable"] is True
+
+
+
+def test_local_ui_preflight_returns_doctor_checks_for_selected_scenario(ui_server, receiver, tmp_path):
+    _write_scenario(tmp_path)
+    server, base_url = ui_server
+    target, _state = receiver
+    origin = f"http://127.0.0.1:{server.server_port}"
+    request = Request(
+        base_url + "/api/preflight",
+        data=json.dumps({"target": target + "/webhook", "scenario": "local.yaml"}).encode("utf-8"),
+        headers={
+            "Origin": origin,
+            "Content-Type": "application/json",
+            "X-HookStorm-Request": "1",
+        },
+    )
+    with urlopen(request, timeout=5) as response:
+        result = json.loads(response.read().decode("utf-8"))
+    assert response.status == 200
+    assert result["command"] == "doctor"
+    assert result["status"] == "READY"
+    assert result["ready"] is True
+    assert result["network"] == {"mode": "connect", "requested": True, "performed": True}
+    assert result["reachable"] is True
+    assert {check["label"] for check in result["checks"]} >= {
+        "Scenario", "Target", "Signing secret", "Verification target", "Verification auth", "Network"
+    }
 
 
 def test_local_ui_preflight_rejects_remote_hosts_and_reports_unavailable_receiver(ui_server):
