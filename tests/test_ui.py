@@ -1115,3 +1115,20 @@ def test_local_ui_runs_workspace_exposes_filters_progress_and_summary_actions(ui
     ):
         assert marker in html
 
+
+def test_debug_prefills_investigation_from_selected_run(ui_server) -> None:
+    _, base_url = ui_server
+    with urlopen(base_url + "/", timeout=5) as response:
+        html = response.read().decode("utf-8")
+
+    for marker in (
+        'id="investigation-event-options"',
+        'list="investigation-event-options"',
+        "function setInvestigationWindowAround(timestamp, durationMs)",
+        "function prefillInvestigationFromRun(run, preferredEventId)",
+        "investigation-run-id").addEventListener("change"',
+        "function openInvestigationForDelivery(run, delivery)",
+        "Run details loaded. Review the suggested event and evidence window before building the report."
+    ):
+        assert marker in html
+
