@@ -73,6 +73,26 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         assert "This checks whether a process is listening" in html
         assert "does not send a webhook" in html
         assert "TCP connection succeeded" in html
+        assert 'class="app-layout"' in html
+        assert 'class="app-sidebar"' in html
+        assert 'data-nav-page="start"' in html
+        assert 'data-nav-page="tests"' in html
+        assert 'data-nav-page="runs"' in html
+        assert 'data-nav-page="debug"' in html
+        assert 'data-nav-page="help"' in html
+        assert 'data-nav-page="settings"' in html
+        assert 'data-page-view="start"' in html
+        assert 'data-page-view="settings"' in html
+        assert '<dialog class="command-dialog" id="command-palette"' in html
+        assert 'id="shortcuts-dialog"' in html
+        assert 'id="toast-region"' in html
+        assert 'id="setting-theme"' in html
+        assert 'id="setting-time-unit"' in html
+        assert 'id="setting-target"' in html
+        assert "function navigateToPage(page)" in html
+        assert "function copyText(value)" in html
+        assert 'localStorage.setItem("hookstorm-default-target"' in html
+        assert "Ctrl / Cmd + K" in html
         assert "updateRunButton" in html
         assert "Create a scenario with a simple form" in html
         assert 'id="scenario-builder-events"' in html
@@ -105,6 +125,27 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         }
     ]
 
+
+
+
+def test_local_ui_exposes_app_sections_and_local_preferences(ui_server) -> None:
+    _, base_url = ui_server
+    with urlopen(base_url + "/", timeout=5) as response:
+        html = response.read().decode("utf-8")
+    assert response.status == 200
+    for page in ("start", "tests", "runs", "debug", "help", "settings"):
+        assert f'data-page-view="{page}"' in html
+        assert f'data-nav-page="{page}"' in html
+    assert 'aria-label="Main navigation"' in html
+    assert 'id="command-palette"' in html
+    assert 'id="shortcuts-dialog"' in html
+    assert 'id="toast-region"' in html
+    assert 'id="settings-reset"' in html
+    assert 'id="setting-advanced"' in html
+    assert 'id="setting-time-unit"' in html
+    assert 'data-appearance="dark"' in html
+    assert "navigator.clipboard.writeText" in html
+    assert "window.location.hash" in html
 
 
 def test_local_ui_shows_actionable_empty_scenario_state(ui_server) -> None:
