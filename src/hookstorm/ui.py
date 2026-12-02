@@ -1523,6 +1523,8 @@ _INDEX_HTML = r"""<!doctype html>
         if (match) translated = "ID события: " + match[1] + " · повтор: " + match[2];
         match = trimmed.match(/^Delivery failed: receiver returned HTTP (.+) on attempt (\d+)$/);
         if (match) translated = "Сбой доставки: приёмник вернул HTTP " + match[1] + " при попытке " + match[2];
+        match = trimmed.match(/^Attempt (\d+) · \+([\d.]+) ms · HTTP (.+) · ([\d.]+) ms$/);
+        if (match) translated = "Попытка " + match[1] + " · +" + match[2] + " мс · HTTP " + match[3] + " · " + match[4] + " мс";
         match = trimmed.match(/^Attempt (\d+) · HTTP (.+) · ([\d.]+) ms$/);
         if (match) translated = "Попытка " + match[1] + " · HTTP " + match[2] + " · " + match[3] + " мс";
         match = trimmed.match(/^Run ID: (.+)$/);
@@ -2222,7 +2224,6 @@ _INDEX_HTML = r"""<!doctype html>
         "- Result: " + (summary.success ? "PASS" : "FAIL"),
         "- Run ID: " + safe(run.run_id),
         "- Started: " + safe(run.started_at),
-        "- Target: " + safe(run.target),
         "- Deliveries: " + Number(summary.passed || 0) + "/" + Number(summary.total_deliveries || 0) + " passed",
         "- HTTP attempts: " + Number(summary.attempts || 0),
         "- Duration: " + Number(run.duration_ms || 0).toFixed(2) + " ms"
@@ -2321,6 +2322,9 @@ _INDEX_HTML = r"""<!doctype html>
       comparison.hidden = true;
       comparison.setAttribute("aria-live", "polite");
       detailBox.appendChild(comparison);
+      if (runItems.length && runItems[0].run_id === run.run_id) {
+        compareWithPreviousRun(run, comparePrevious);
+      }
 
       if (firstFailure) {
         const guidance = node("section", "run-guidance");
@@ -2356,7 +2360,8 @@ _INDEX_HTML = r"""<!doctype html>
         card.appendChild(top);
         const attempts = node("div", "attempts");
         for (const attempt of (delivery.attempts || [])) {
-          const label = "Attempt " + attempt.attempt + " · HTTP " + (attempt.status_code == null ? "ERR" : attempt.status_code) +
+          const label = "Attempt " + attempt.attempt + " · +" + Number(attempt.elapsed_ms || 0).toFixed(0) +
+            " ms · HTTP " + (attempt.status_code == null ? "ERR" : attempt.status_code) +
             " · " + Number(attempt.latency_ms || 0).toFixed(1) + " ms";
           attempts.appendChild(node("span", "attempt " + (attempt.passed ? "" : "bad"), label));
         }
