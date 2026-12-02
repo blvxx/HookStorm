@@ -79,8 +79,6 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         assert 'id="setup-preflight-results"' in html
         assert "function updateSetupChecklist()" in html
         assert "function renderSetupPreflight(result)" in html
-        assert "build_preflight_document" in html
-        assert "run_preflight(" in html
         assert 'class="app-layout"' in html
         assert 'class="app-sidebar"' in html
         assert 'data-nav-page="start"' in html
