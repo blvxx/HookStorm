@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - "src/hookstorm/desktop.py"
+      - "src/hookstorm/ui.py"
       - "tests/test_desktop.py"
       - "packaging/**"
       - ".github/workflows/windows-desktop.yml"
