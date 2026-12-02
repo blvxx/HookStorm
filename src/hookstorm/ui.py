@@ -19,6 +19,7 @@ import yaml
 
 from hookstorm import __version__
 from hookstorm.config import load_scenario, scenario_fingerprint, validate_scenario
+from hookstorm.doctor import build_preflight_document, run_preflight
 from hookstorm.history import (
     HistoryError,
     compare_investigations,
@@ -512,6 +513,38 @@ _INDEX_HTML = r"""<!doctype html>
     @media(max-width:900px){.sidebar-footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:0}.sidebar-footer .local-pill{font-size:9px;padding:6px 8px}.receiver-sidebar-status{font-size:10px;padding:0 3px}}
     @media(max-width:620px){.sidebar-footer{display:flex}.sidebar-footer .local-pill{width:auto}.command-copy-row{align-items:flex-start}}
 
+
+    .setup-panel{margin:0 0 24px;padding:24px 26px}
+    .setup-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin-bottom:18px}
+    .setup-heading h2{margin:5px 0 6px;font-size:17px}
+    .setup-heading p{margin:0;color:var(--app-muted);font-size:12px;line-height:1.6}
+    .setup-progress{display:grid;place-items:center;flex:0 0 46px;width:46px;height:46px;border:1px solid var(--app-line);border-radius:50%;color:var(--app-text);font-size:12px;font-weight:700}
+    .setup-steps{display:grid;gap:0}
+    .setup-step{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:13px;min-height:67px;padding:11px 0;border-top:1px solid var(--app-line)}
+    .setup-step-number{display:grid;place-items:center;width:27px;height:27px;border:1px solid var(--app-line);border-radius:50%;color:var(--app-muted);font-size:11px}
+    .setup-step[data-state="complete"] .setup-step-number{border-color:var(--app-success);background:var(--app-success);color:#fff}
+    .setup-step-copy{display:grid;gap:4px;min-width:0}
+    .setup-step-copy strong{color:var(--app-text);font-size:12px;font-weight:650}
+    .setup-step-copy span{color:var(--app-muted);font-size:11px;line-height:1.5;overflow-wrap:anywhere}
+    .setup-step[data-state="complete"] .setup-step-copy span{color:var(--app-success)}
+    .setup-step[data-state="failed"] .setup-step-number{border-color:var(--app-danger);color:var(--app-danger)}
+    .setup-step[data-state="failed"] .setup-step-copy span{color:var(--app-danger)}
+    .setup-step .secondary,.setup-run-button{width:auto;margin:0;white-space:nowrap}
+    .setup-run-button{padding:9px 13px;font-size:11px}
+    .setup-checks{margin-top:13px;color:var(--app-muted);font-size:11px;line-height:1.6}
+    .setup-checks[data-state="ready"]{color:var(--app-success)}
+    .setup-checks[data-state="attention"]{color:var(--app-warning)}
+    .preflight-results{display:grid;gap:7px;margin-top:12px}
+    .preflight-row{display:grid;gap:3px;padding:9px 11px;border:1px solid var(--app-line);border-radius:8px;background:var(--app-surface-soft)}
+    .preflight-row strong{font-size:10px;color:var(--app-text)}
+    .preflight-row span{font-size:10px;color:var(--app-muted);line-height:1.5;overflow-wrap:anywhere}
+    .preflight-row[data-state="fail"] strong{color:var(--app-danger)}
+    .preflight-row[data-state="warn"] strong{color:var(--app-warning)}
+    .preflight-row[data-state="pass"] strong{color:var(--app-success)}
+    .setup-note{margin:10px 0 0;color:var(--app-subtle);font-size:10px;line-height:1.55}
+    .setup-note code{color:var(--app-accent)}
+    @media(max-width:620px){.setup-panel{padding:19px}.setup-heading{gap:10px}.setup-step{grid-template-columns:27px minmax(0,1fr);gap:10px}.setup-step .secondary,.setup-run-button{grid-column:2;justify-self:start;margin-top:2px}.setup-progress{width:40px;height:40px;flex-basis:40px}}
+
   </style>
 </head>
 <body data-theme="minimal">
@@ -545,6 +578,38 @@ _INDEX_HTML = r"""<!doctype html>
       <main class="shell app-content">
         <section class="page-view" id="page-start" data-page-view="start">
     <p class="intro">Create a simple webhook scenario with the guided form or select an existing YAML file, then run it against a local receiver and inspect sanitized history. Every run uses HookStorm's existing Python core.</p>
+
+    <section class="panel setup-panel" id="first-run-setup" aria-labelledby="first-run-title">
+      <div class="setup-heading">
+        <div>
+          <div class="eyebrow">YOUR FIRST TEST</div>
+          <h2 id="first-run-title">Run a webhook test on this computer</h2>
+          <p>Choose a scenario, check your local receiver, then send one test event.</p>
+        </div>
+        <div class="setup-progress" id="setup-progress" aria-label="Setup progress">0/3</div>
+      </div>
+      <div class="setup-steps">
+        <div class="setup-step" id="setup-step-scenario" data-state="pending">
+          <span class="setup-step-number">1</span>
+          <div class="setup-step-copy"><strong>Choose a scenario</strong><span id="setup-scenario-state">No scenario selected yet</span></div>
+          <button class="secondary" id="setup-choose-scenario" type="button">Choose</button>
+        </div>
+        <div class="setup-step" id="setup-step-receiver" data-state="pending">
+          <span class="setup-step-number">2</span>
+          <div class="setup-step-copy"><strong>Start your local receiver</strong><span id="setup-receiver-state">Not checked yet</span></div>
+          <button class="secondary" id="setup-preflight" type="button">Check setup</button>
+        </div>
+        <div class="setup-step" id="setup-step-run" data-state="pending">
+          <span class="setup-step-number">3</span>
+          <div class="setup-step-copy"><strong>Run your first test</strong><span id="setup-run-state">No successful run yet</span></div>
+          <button class="primary setup-run-button" id="setup-run-first" type="button">Run first test</button>
+        </div>
+      </div>
+      <div class="setup-checks" id="setup-preflight-state" role="status" aria-live="polite">Setup checks have not been run yet.</div>
+      <div class="preflight-results" id="setup-preflight-results" hidden aria-live="polite"></div>
+      <p class="setup-note">The setup check only validates configuration and opens a local TCP connection. It does not send a webhook.</p>
+      <p class="setup-note">Need a receiver? From the project folder run <code>python examples/receiver.py</code>.</p>
+    </section>
     <details class="quickstart" aria-label="First run guide">
       <summary>First time here? <span>Open the 3-step quickstart</span></summary>
       <div class="quickstart-content">
@@ -878,6 +943,19 @@ _INDEX_HTML = r"""<!doctype html>
       "Time display updated. YAML values remain in milliseconds.":"Отображение времени обновлено. В YAML значения остаются в миллисекундах.",
       "Start":"Начало","Tests":"Тесты","Runs":"Запуски","Debug":"Диагностика","Help":"Помощь","Settings":"Настройки",
       "LOCAL ONLY · THIS COMPUTER":"ТОЛЬКО ЛОКАЛЬНО · ЭТО УСТРОЙСТВО","Receiver not checked":"Приёмник не проверен",
+      "YOUR FIRST TEST":"ВАШ ПЕРВЫЙ ТЕСТ","Run a webhook test on this computer":"Запустите тест вебхука на этом компьютере",
+      "Choose a scenario, check your local receiver, then send one test event.":"Выберите сценарий, проверьте локальный приёмник и отправьте тестовое событие.",
+      "Choose a scenario":"Выберите сценарий","No scenario selected yet":"Сценарий ещё не выбран","Choose":"Выбрать",
+      "Start your local receiver":"Запустите локальный приёмник","Not checked yet":"Ещё не проверено","Check setup":"Проверить настройки",
+      "Run your first test":"Запустите первый тест","No successful run yet":"Успешных запусков пока нет","Run first test":"Запустить первый тест",
+      "Setup checks have not been run yet.":"Проверка настроек ещё не выполнялась.",
+      "The setup check only validates configuration and opens a local TCP connection. It does not send a webhook.":"Проверка настроек только проверяет конфигурацию и открывает локальное TCP-соединение. Вебхук не отправляется.",
+      "Need a receiver? From the project folder run":"Нужен приёмник? В папке проекта выполните",
+      "Receiver is reachable":"Приёмник доступен","Receiver is unavailable":"Приёмник недоступен",
+      "Setup checks passed":"Проверки настроек пройдены","Setup needs attention":"Нужно проверить настройки",
+      "First test completed successfully":"Первый тест успешно завершён","First test failed":"Первый тест завершился с ошибкой",
+      "Configuration ready":"Конфигурация готова","No receiver check has been run yet.":"Проверка приёмника ещё не выполнялась.",
+      "Choose a scenario first":"Сначала выберите сценарий","Run a setup check first":"Сначала проверьте настройки",
       "HOOKSTORM WORKSPACE":"РАБОЧЕЕ ПРОСТРАНСТВО HOOKSTORM","Your local webhook testing workspace":"Локальное пространство для проверки вебхуков",
       "Create a test and choose how delivery should behave":"Создайте тест и выберите поведение доставки","Review outcomes, attempts and regressions":"Изучайте результаты, попытки и регрессии",
       "Trace a failed delivery using local and provider evidence":"Находите причины сбоев по локальным данным и данным провайдера","Plain-language concepts and keyboard shortcuts":"Понятные объяснения и горячие клавиши",
@@ -1350,13 +1428,13 @@ _INDEX_HTML = r"""<!doctype html>
       let localTarget=false;
       try{const parsed=new URL(target),host=parsed.hostname.toLowerCase();localTarget=parsed.protocol==="http:"&&!parsed.username&&!parsed.password&&!parsed.search&&!parsed.hash&&(host==="localhost"||host==="127.0.0.1"||host.startsWith("127.")||host==="[::1]"||host==="::1");}catch(_error){}
       if(!localTarget){setLocalizedText($("settings-status"),"Use a local http:// URL for the default receiver.");$("settings-status").className="status visible error";showToast("Use a local http:// URL for the default receiver.","error");return;}
-      targetInput.value=target;writePreference("hookstorm-default-target",target);writePreference("hookstorm-theme",$("setting-theme").value);writePreference("hookstorm-advanced-default",$("setting-advanced").checked);writePreference("hookstorm-time-unit",$("setting-time-unit").value);
+      const targetChanged=targetInput.value.trim()!==target;targetInput.value=target;if(targetChanged&&typeof invalidateSetupForTargetChange==="function")invalidateSetupForTargetChange();writePreference("hookstorm-default-target",target);writePreference("hookstorm-theme",$("setting-theme").value);writePreference("hookstorm-advanced-default",$("setting-advanced").checked);writePreference("hookstorm-time-unit",$("setting-time-unit").value);
       applyTheme($("setting-theme").value,false);if($("scenario-builder"))$("scenario-builder").open=$("setting-advanced").checked||!scenarioItems.some(x=>x.valid);
       setLocalizedText($("settings-status"),"Saved preferences on this computer.");$("settings-status").className="status visible success";showToast("Saved preferences on this computer.","success");updateRunButton();
     }
     function resetSettings(){
       ["hookstorm-default-target","hookstorm-theme","hookstorm-advanced-default","hookstorm-time-unit"].forEach(key=>{try{localStorage.removeItem(key);}catch(_error){}});
-      $("setting-target").value="http://127.0.0.1:8000/webhook";targetInput.value=$("setting-target").value;$("setting-theme").value="dark";$("setting-advanced").checked=false;$("setting-time-unit").value="seconds";
+      const targetChanged=targetInput.value.trim()!=="http://127.0.0.1:8000/webhook";$("setting-target").value="http://127.0.0.1:8000/webhook";targetInput.value=$("setting-target").value;if(targetChanged&&typeof invalidateSetupForTargetChange==="function")invalidateSetupForTargetChange();$("setting-theme").value="dark";$("setting-advanced").checked=false;$("setting-time-unit").value="seconds";
       convertTimeInputs("seconds");applyTheme("dark",false);if($("scenario-builder"))$("scenario-builder").open=!scenarioItems.some(x=>x.valid);$("settings-status").className="status";showToast("Saved preferences were reset.","success");updateRunButton();
     }
     function applyActivePage(page){
@@ -2116,6 +2194,7 @@ _INDEX_HTML = r"""<!doctype html>
         $("version").textContent = results[0].version;
         renderScenarios(results[1].scenarios);
         renderHistory(results[2].runs);
+        updateSetupChecklist();
         await loadInvestigationHistory();
       } catch (error) {
         showStatus(error.message, "error");
@@ -2125,6 +2204,8 @@ _INDEX_HTML = r"""<!doctype html>
     runButton.addEventListener("click", async () => {
       if (!scenarioSelect.value || !targetInput.value.trim()) return;
       runButton.disabled = true;
+      lastSetupRunSuccess = null;
+      updateSetupChecklist();
       showStatus("Running the selected scenario through HookStorm core…", "info");
       try {
         const data = await api("/api/runs", {
@@ -2134,35 +2215,177 @@ _INDEX_HTML = r"""<!doctype html>
         });
         await loadRuns();
         renderRun(data.run);
+        lastSetupRunSuccess = !!data.run.summary.success;
+        updateSetupChecklist();
         showStatus(data.run.summary.success ? "Run completed successfully." : "Run completed with failed assertions. Inspect the result below.", data.run.summary.success ? "success" : "error");
       } catch (error) {
+        lastSetupRunSuccess = false;
+        updateSetupChecklist();
         showStatus(error.message, "error");
       } finally {
         updateRunButton();
       }
     });
 
-    $("check-receiver").addEventListener("click", async () => {
-      const button = $("check-receiver");
+    let lastSetupPreflight = null;
+    let lastSetupRunSuccess = null;
+    let lastReceiverReachable = null;
+
+    function setReceiverStatus(state, label) {
+      const status = $("receiver-sidebar-status");
+      if (status) status.dataset.state = state || "unknown";
+      setLocalizedText($("receiver-sidebar-label"), label);
+      setLocalizedText($("setup-receiver-state"), label);
+    }
+
+    function invalidateSetupForTargetChange() {
+      lastSetupPreflight = null;
+      lastSetupRunSuccess = null;
+      lastReceiverReachable = null;
+      renderSetupPreflight(null);
+      setReceiverStatus("unknown", "Receiver not checked");
+      updateSetupChecklist();
+    }
+
+    function updateSetupChecklist() {
+      const selected = scenarioItems.find(item => item.file === scenarioSelect.value && item.valid);
+      const network = lastSetupPreflight && Array.isArray(lastSetupPreflight.checks)
+        ? lastSetupPreflight.checks.find(check => check.label === "Network")
+        : null;
+      const receiverReady = lastReceiverReachable === true || (!!network && ["PASS", "WARN"].includes(network.status));
+      const scenarioStep = $("setup-step-scenario");
+      const receiverStep = $("setup-step-receiver");
+      const runStep = $("setup-step-run");
+      if (scenarioStep) scenarioStep.dataset.state = selected ? "complete" : "pending";
+      if (receiverStep) receiverStep.dataset.state = receiverReady ? "complete" : "pending";
+      if (runStep) runStep.dataset.state = lastSetupRunSuccess === true ? "complete" : (lastSetupRunSuccess === false ? "failed" : "pending");
+      setLocalizedText($("setup-scenario-state"), selected ? "Selected: " + selected.name : "No scenario selected yet");
+      if (lastSetupRunSuccess === true) setLocalizedText($("setup-run-state"), "First test completed successfully");
+      else if (lastSetupRunSuccess === false) setLocalizedText($("setup-run-state"), "First test failed");
+      else setLocalizedText($("setup-run-state"), "No successful run yet");
+      const completed = [!!selected, receiverReady, lastSetupRunSuccess === true].filter(Boolean).length;
+      $("setup-progress").textContent = completed + "/3";
+      const summary = $("setup-preflight-state");
+      if (lastSetupPreflight && Array.isArray(lastSetupPreflight.checks)) {
+        const ready = !!lastSetupPreflight.ready;
+        summary.dataset.state = ready ? "ready" : "attention";
+        setLocalizedText(summary, ready ? "Setup checks passed" : "Setup needs attention");
+      } else {
+        summary.dataset.state = "";
+        setLocalizedText(summary, "Setup checks have not been run yet.");
+      }
+    }
+
+    function renderSetupPreflight(result) {
+      const container = $("setup-preflight-results");
+      container.replaceChildren();
+      if (!result || !Array.isArray(result.checks)) {
+        container.hidden = true;
+        return;
+      }
+      for (const check of result.checks) {
+        const row = node("div", "preflight-row");
+        row.dataset.state = String(check.status || "info").toLowerCase();
+        const heading = node("strong", "", (check.label || "Check") + " · " + (check.status || "INFO"));
+        const message = node("span", "", check.message || "");
+        row.append(heading, message);
+        for (const detail of Array.isArray(check.details) ? check.details : []) {
+          row.append(node("span", "", detail));
+        }
+        container.append(row);
+      }
+      container.hidden = false;
+    }
+
+    async function checkLocalReceiver(includeScenario) {
       const target = targetInput.value.trim();
+      const scenario = scenarioSelect.value;
+      const button = includeScenario ? $("setup-preflight") : $("check-receiver");
       if (!target) {
+        lastReceiverReachable = false;
         showStatus("Enter the local receiver URL first.", "error");
+        setReceiverStatus("offline", "Receiver is unavailable");
+        updateSetupChecklist();
+        return;
+      }
+      if (includeScenario && !scenario) {
+        showStatus("Choose a scenario first", "info");
+        navigateToPage("tests");
+        scenarioSelect.focus();
         return;
       }
       button.disabled = true;
-      showStatus("Checking the local receiver TCP connection…", "info");
+      lastReceiverReachable = null;
+      setReceiverStatus("checking", "Not checked yet");
+      updateSetupChecklist();
+      showStatus("Checking the local receiver and scenario configuration…", "info");
       try {
+        const body = {target};
+        if (includeScenario && scenario) body.scenario = scenario;
         const result = await api("/api/preflight", {
           method: "POST",
           headers: {"Content-Type": "application/json", "X-HookStorm-Request": "1"},
-          body: JSON.stringify({target})
+          body: JSON.stringify(body)
         });
-        showStatus("TCP connection succeeded at " + result.host + ":" + result.port + ". This confirms that a process is listening; the scenario run will test the route and expected response.", "success");
+        lastSetupPreflight = Array.isArray(result.checks) ? result : null;
+        lastReceiverReachable = !!result.reachable;
+        const reachable = lastReceiverReachable;
+        setReceiverStatus(reachable ? "online" : "offline", reachable ? "Receiver is reachable" : "Receiver is unavailable");
+        renderSetupPreflight(result);
+        if (lastSetupPreflight) {
+          showStatus(result.ready ? "Setup checks passed" : "Setup needs attention", result.ready ? "success" : "error");
+        } else {
+          showStatus(reachable ? "Receiver is reachable" : "Receiver is unavailable", reachable ? "success" : "error");
+        }
+        updateSetupChecklist();
       } catch (error) {
+        lastSetupPreflight = null;
+        lastReceiverReachable = null;
+        renderSetupPreflight(null);
+        setReceiverStatus("unknown", "Receiver not checked");
+        updateSetupChecklist();
         showStatus(error.message, "error");
       } finally {
         button.disabled = false;
       }
+    }
+
+    $("check-receiver").addEventListener("click", () => checkLocalReceiver(false));
+    $("setup-preflight").addEventListener("click", () => checkLocalReceiver(true));
+    $("setup-choose-scenario").addEventListener("click", () => {
+      navigateToPage("tests");
+      scenarioSelect.focus();
+    });
+    $("setup-run-first").addEventListener("click", () => {
+      if (!scenarioSelect.value) {
+        showToast("Choose a scenario first", "info");
+        navigateToPage("tests");
+        scenarioSelect.focus();
+        return;
+      }
+      if (!targetInput.value.trim()) {
+        showToast("Enter the local receiver URL first.", "error");
+        navigateToPage("tests");
+        targetInput.focus();
+        return;
+      }
+      navigateToPage("tests");
+      runButton.click();
+    });
+    scenarioSelect.addEventListener("change", () => {
+      lastSetupPreflight = null;
+      lastSetupRunSuccess = null;
+      renderSetupPreflight(null);
+      setReceiverStatus(lastReceiverReachable === true ? "online" : "unknown", lastReceiverReachable === true ? "Receiver is reachable" : "Receiver not checked");
+      updateSetupChecklist();
+    });
+    targetInput.addEventListener("change", () => {
+      lastSetupPreflight = null;
+      lastSetupRunSuccess = null;
+      lastReceiverReachable = null;
+      renderSetupPreflight(null);
+      setReceiverStatus("unknown", "Receiver not checked");
+      updateSetupChecklist();
     });
 
     let nextScenarioEventNumber = 2;
@@ -3029,6 +3252,33 @@ def create_server(
                 if not 1 <= port <= 65535:
                     self._json(400, {"error": "Receiver port must be between 1 and 65535."})
                     return
+                scenario_name = payload.get("scenario")
+                if scenario_name is not None:
+                    try:
+                        scenario_path = self._scenario_path(scenario_name)
+                    except ValueError as exc:
+                        self._json(400, {"error": str(exc)[:400]})
+                        return
+                    checks = run_preflight(
+                        scenario_path,
+                        target=target,
+                        environment=os.environ,
+                        connect=True,
+                        timeout=1.5,
+                        allow_insecure_http=True,
+                    )
+                    document = build_preflight_document(
+                        checks, scenario_path, network_mode="connect"
+                    )
+                    network_check = next(
+                        (check for check in checks if check.label == "Network"), None
+                    )
+                    document["reachable"] = bool(
+                        network_check and network_check.status in {"PASS", "WARN"}
+                    )
+                    self._json(200, document)
+                    return
+
                 connect_host = "127.0.0.1" if hostname.lower() == "localhost" else hostname
                 try:
                     with socket.create_connection((connect_host, port), timeout=1.5):
