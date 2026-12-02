@@ -1454,7 +1454,8 @@ _INDEX_HTML = r"""<!doctype html>
       "The original scenario version is not available. Choose a matching version in Tests before running again.": "Исходная версия сценария недоступна. Перед повторным запуском выберите соответствующую версию в разделе Tests.",
       "Run this exact saved scenario version against the recorded local target.": "Запустить именно эту сохранённую версию сценария на указанном локальном адресе.",
       "Choose a local receiver URL before running again.": "Перед повторным запуском укажите локальный адрес приёмника.",
-      "Pin a run as the baseline first.": "Сначала закрепите один из запусков как базовый."
+      "Pin a run as the baseline first.": "Сначала закрепите один из запусков как базовый.",
+      "This run is already the pinned baseline, so it cannot be compared against itself.": "Этот запуск уже закреплён как базовый, поэтому его нельзя сравнивать с самим собой."
     };
 
     let activeLanguage = (() => {
@@ -2287,6 +2288,9 @@ _INDEX_HTML = r"""<!doctype html>
         runButton.click();
       });
       actions.appendChild(rerun);
+      if (rerun.disabled) {
+        actions.appendChild(node("div", "field-help", "The original scenario version is not available. Choose a matching version in Tests before running again."));
+      }
 
       const comparePrevious = node("button", "secondary", "Compare with previous");
       comparePrevious.type = "button";
@@ -2310,6 +2314,11 @@ _INDEX_HTML = r"""<!doctype html>
       comparePinned.title = !pinnedBaselineRunId ? "Pin a run as the baseline first." : "";
       comparePinned.addEventListener("click", () => compareWithPinnedBaseline(run, comparePinned));
       actions.appendChild(comparePinned);
+      if (!pinnedBaselineRunId) {
+        actions.appendChild(node("div", "field-help", "Pin a run as the baseline first."));
+      } else if (pinnedBaselineRunId === run.run_id) {
+        actions.appendChild(node("div", "field-help", "This run is already the pinned baseline, so it cannot be compared against itself."));
+      }
 
       const copySummary = node("button", "secondary", "Copy Markdown summary");
       copySummary.type = "button";
