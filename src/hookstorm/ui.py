@@ -1075,6 +1075,8 @@ _INDEX_HTML = r"""<!doctype html>
       "Copy of payment retry":"Копия сценария повторной оплаты","Create duplicate":"Создать копию",
       "The original file remains unchanged. The duplicate keeps the same event IDs and delivery behavior; review them before running against a receiver that keeps global deduplication state.":"Исходный файл не изменяется. Копия сохраняет ID событий и параметры доставки; проверьте их перед запуском на приёмнике с общей историей дедупликации.",
       "Scenario saved and validated.":"Сценарий проверен и сохранён.","Scenario duplicated.":"Копия сценария создана.",
+      "Duplicate":"Создать копию","Select":"Выбрать","Selected":"Выбрано","YAML validation required":"Требуется исправить YAML",
+      "Validating and saving scenario…":"Проверка и сохранение сценария…",
       "Reloaded scenario from disk.":"Сценарий повторно загружен с диска.","Save the selected scenario before editing.":"Перед редактированием выберите сценарий.",
       "Choose a valid scenario to duplicate.":"Выберите корректный сценарий для копирования.",
       "This scenario changed on disk since you opened it. Reload it before saving.":"Файл изменился на диске после открытия. Загрузите его заново перед сохранением.",
@@ -2855,8 +2857,7 @@ _INDEX_HTML = r"""<!doctype html>
         });
         scenarioCreateStatus("Saved " + created.scenario.events + " event(s) to " + created.scenario.file + ". The scenario is ready to run against your local receiver.", "success");
         await refreshAll();
-        scenarioSelect.value = created.scenario.file;
-        updateRunButton();
+        selectScenarioFile(created.scenario.file);
       } catch (error) {
         scenarioCreateStatus(error.message, "error");
       } finally {
