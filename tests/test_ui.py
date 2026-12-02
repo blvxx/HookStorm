@@ -370,7 +370,7 @@ def test_local_ui_updates_scenario_only_after_validation_and_version_check(ui_se
 
 
 def test_local_ui_scenario_editor_rejects_path_traversal(ui_server, tmp_path) -> None:
-    server, base_url = ui_server
+    _, base_url = ui_server
     outside = tmp_path.parent / "outside.yaml"
     _write_scenario(tmp_path.parent, "outside.yaml")
     request = base_url + "/api/scenarios/%2E%2E%2Foutside.yaml"
