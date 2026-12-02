@@ -584,6 +584,37 @@ _INDEX_HTML = r"""<!doctype html>
     .setup-note code{color:var(--app-accent)}
     @media(max-width:620px){.setup-panel{padding:19px}.setup-heading{gap:10px}.setup-step{grid-template-columns:27px minmax(0,1fr);gap:10px}.setup-step .secondary,.setup-run-button{grid-column:2;justify-self:start;margin-top:2px}.setup-progress{width:40px;height:40px;flex-basis:40px}}
 
+
+    .scenario-library{display:grid;gap:12px;margin:17px 0 18px}
+    .scenario-library-toolbar{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:9px;align-items:center}
+    .scenario-library-toolbar input,.scenario-library-toolbar select{min-height:38px;padding:8px 11px;font-size:11px}
+    .scenario-library-count{color:var(--app-subtle);font-size:10px}
+    .scenario-library-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+    .scenario-card{display:grid;gap:9px;min-width:0;padding:13px;border:1px solid var(--app-line);border-radius:11px;background:var(--app-surface-soft)}
+    .scenario-card[data-selected="true"]{border-color:var(--app-accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--app-accent) 15%,transparent)}
+    .scenario-card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:9px}
+    .scenario-card-title{min-width:0;padding:0;border:0;background:transparent;color:var(--app-text);font-size:12px;font-weight:700;text-align:left;overflow-wrap:anywhere;cursor:pointer}
+    .scenario-card-file{margin-top:4px;color:var(--app-subtle);font-size:9px;overflow-wrap:anywhere}
+    .scenario-card-description{margin:0;color:var(--app-muted);font-size:10px;line-height:1.55;overflow-wrap:anywhere}
+    .scenario-card-meta{color:var(--app-subtle);font-size:9px}
+    .scenario-card-status{flex:0 0 auto;padding:4px 7px;border-radius:6px;background:var(--app-line);color:var(--app-muted);font-size:9px;font-weight:750}
+    .scenario-card-status.valid{color:var(--app-success);background:color-mix(in srgb,var(--app-success) 12%,transparent)}
+    .scenario-card-status.invalid{color:var(--app-danger);background:color-mix(in srgb,var(--app-danger) 12%,transparent)}
+    .scenario-card-actions{display:flex;flex-wrap:wrap;gap:6px}
+    .scenario-card-actions .secondary{padding:6px 8px;font-size:10px}
+    .scenario-library-empty{grid-column:1/-1;padding:16px;border:1px dashed var(--app-line);border-radius:9px;color:var(--app-muted);font-size:11px;line-height:1.6}
+    .scenario-editor,.scenario-duplicate{margin-top:12px;border:1px solid var(--app-line);border-radius:10px;background:var(--app-surface-soft)}
+    .scenario-editor>summary,.scenario-duplicate>summary{padding:12px 13px;color:var(--app-text);font-size:11px;font-weight:700;cursor:pointer}
+    .scenario-editor-body,.scenario-duplicate-body{padding:0 13px 13px}
+    .scenario-editor-body textarea{min-height:280px;font:11px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace}
+    .scenario-editor-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}
+    .scenario-editor-actions .primary,.scenario-editor-actions .secondary{width:auto;margin:0}
+    .scenario-editor-status{margin-top:8px}
+    .scenario-duplicate-row{display:flex;align-items:end;gap:8px}
+    .scenario-duplicate-row>div{flex:1;min-width:0}
+    .scenario-duplicate-row label{margin-top:0}
+    .scenario-duplicate-row .primary{width:auto;margin:0;white-space:nowrap}
+    @media(max-width:620px){.scenario-library-toolbar{grid-template-columns:1fr}.scenario-library-list{grid-template-columns:1fr}.scenario-duplicate-row{align-items:stretch;flex-direction:column}.scenario-duplicate-row .primary{width:100%}}
   </style>
 </head>
 <body data-theme="minimal">
@@ -680,6 +711,41 @@ _INDEX_HTML = r"""<!doctype html>
         <select id="scenario"><option value="">Loading scenarios…</option></select>
         <div class="help" id="scenario-help">Choose a scenario from the configured directory.</div>
         <div class="scenario-empty" id="scenario-empty" role="status" hidden></div>
+        <section class="scenario-library" aria-label="Scenario library">
+          <div class="scenario-library-toolbar">
+            <input id="scenario-search" type="search" placeholder="Search scenarios by name or file…" autocomplete="off">
+            <select id="scenario-filter" aria-label="Filter scenarios">
+              <option value="all">All scenarios</option>
+              <option value="valid">Valid only</option>
+              <option value="invalid">Invalid only</option>
+            </select>
+          </div>
+          <div class="scenario-library-count" id="scenario-library-count" aria-live="polite"></div>
+          <div class="scenario-library-list" id="scenario-library-list"></div>
+        </section>
+        <details class="scenario-editor" id="scenario-editor">
+          <summary>Edit selected YAML</summary>
+          <div class="scenario-editor-body">
+            <p class="field-help">Edit the complete scenario file. HookStorm validates the YAML before saving; the selected file is updated atomically.</p>
+            <textarea id="scenario-editor-content" rows="16" maxlength="1048576" spellcheck="false" placeholder="Select Edit YAML on a valid scenario to load its contents." disabled></textarea>
+            <div class="scenario-editor-actions">
+              <button class="primary" id="scenario-editor-save" type="button" disabled>Validate and save changes</button>
+              <button class="secondary" id="scenario-editor-reload" type="button" disabled>Reload from disk</button>
+            </div>
+            <div class="status scenario-editor-status" id="scenario-editor-status" role="status" aria-live="polite"></div>
+          </div>
+        </details>
+        <details class="scenario-duplicate" id="scenario-duplicate">
+          <summary>Duplicate selected scenario</summary>
+          <div class="scenario-duplicate-body">
+            <div class="scenario-duplicate-row">
+              <div><label for="scenario-duplicate-name">New scenario name</label><input id="scenario-duplicate-name" type="text" maxlength="120" placeholder="Copy of payment retry"></div>
+              <button class="primary" id="scenario-duplicate-submit" type="button">Create duplicate</button>
+            </div>
+            <div class="status" id="scenario-duplicate-status" role="status" aria-live="polite"></div>
+            <p class="field-help">The original file remains unchanged. The duplicate keeps the same event IDs and delivery behavior; review them before running against a receiver that keeps global deduplication state.</p>
+          </div>
+        </details>
         <details class="scenario-builder" id="scenario-builder">
           <summary>Create a scenario with a simple form</summary>
           <form id="scenario-create-form">
@@ -995,6 +1061,22 @@ _INDEX_HTML = r"""<!doctype html>
       "First test completed successfully":"Первый тест успешно завершён","First test failed":"Первый тест завершился с ошибкой",
       "Configuration ready":"Конфигурация готова","No receiver check has been run yet.":"Проверка приёмника ещё не выполнялась.",
       "Choose a scenario first":"Сначала выберите сценарий","Run a setup check first":"Сначала проверьте настройки",
+      "Scenario library":"Библиотека сценариев","Search scenarios by name or file…":"Поиск сценариев по названию или файлу…",
+      "All scenarios":"Все сценарии","Valid only":"Только корректные","Invalid only":"Только с ошибками",
+      "No scenarios match this filter.":"Нет сценариев, соответствующих фильтру.",
+      "No scenarios are available in this folder.":"В этой папке нет сценариев.",
+      "Edit selected YAML":"Редактировать выбранный YAML","Edit YAML":"Редактировать YAML",
+      "Edit the complete scenario file. HookStorm validates the YAML before saving; the selected file is updated atomically.":"Редактируйте весь файл сценария. HookStorm проверит YAML перед сохранением; выбранный файл обновляется атомарно.",
+      "Select Edit YAML on a valid scenario to load its contents.":"Нажмите «Редактировать YAML» у корректного сценария, чтобы загрузить его содержимое.",
+      "Validate and save changes":"Проверить и сохранить","Reload from disk":"Загрузить с диска",
+      "Duplicate selected scenario":"Создать копию сценария","New scenario name":"Название нового сценария",
+      "Copy of payment retry":"Копия сценария повторной оплаты","Create duplicate":"Создать копию",
+      "The original file remains unchanged. The duplicate keeps the same event IDs and delivery behavior; review them before running against a receiver that keeps global deduplication state.":"Исходный файл не изменяется. Копия сохраняет ID событий и параметры доставки; проверьте их перед запуском на приёмнике с общей историей дедупликации.",
+      "Scenario saved and validated.":"Сценарий проверен и сохранён.","Scenario duplicated.":"Копия сценария создана.",
+      "Reloaded scenario from disk.":"Сценарий повторно загружен с диска.","Save the selected scenario before editing.":"Перед редактированием выберите сценарий.",
+      "Choose a valid scenario to duplicate.":"Выберите корректный сценарий для копирования.",
+      "This scenario changed on disk since you opened it. Reload it before saving.":"Файл изменился на диске после открытия. Загрузите его заново перед сохранением.",
+      "Valid":"Корректный","Invalid":"Ошибка",
       "HOOKSTORM WORKSPACE":"РАБОЧЕЕ ПРОСТРАНСТВО HOOKSTORM","Your local webhook testing workspace":"Локальное пространство для проверки вебхуков",
       "Create a test and choose how delivery should behave":"Создайте тест и выберите поведение доставки","Review outcomes, attempts and regressions":"Изучайте результаты, попытки и регрессии",
       "Trace a failed delivery using local and provider evidence":"Находите причины сбоев по локальным данным и данным провайдера","Plain-language concepts and keyboard shortcuts":"Понятные объяснения и горячие клавиши",
