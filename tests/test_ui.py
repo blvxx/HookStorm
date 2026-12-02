@@ -93,6 +93,10 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         assert "function copyText(value)" in html
         assert 'localStorage.setItem("hookstorm-default-target"' in html
         assert "Ctrl / Cmd + K" in html
+        assert 'data-copy-value="hookstorm quickstart"' in html
+        assert 'data-copy-value="python examples/receiver.py"' in html
+        assert "Useful local commands" in html
+        assert "Use a local http:// URL for the default receiver." in html
         assert "updateRunButton" in html
         assert "Create a scenario with a simple form" in html
         assert 'id="scenario-builder-events"' in html
@@ -146,6 +150,7 @@ def test_local_ui_exposes_app_sections_and_local_preferences(ui_server) -> None:
     assert 'data-appearance="dark"' in html
     assert "navigator.clipboard.writeText" in html
     assert "window.location.hash" in html
+    assert 'data-copy-value="hookstorm ui --scenarios-dir examples"' in html
 
 
 def test_local_ui_shows_actionable_empty_scenario_state(ui_server) -> None:
