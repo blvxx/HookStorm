@@ -2202,6 +2202,8 @@ _INDEX_HTML = r"""<!doctype html>
     runButton.addEventListener("click", async () => {
       if (!scenarioSelect.value || !targetInput.value.trim()) return;
       runButton.disabled = true;
+      lastSetupRunSuccess = null;
+      updateSetupChecklist();
       showStatus("Running the selected scenario through HookStorm core…", "info");
       try {
         const data = await api("/api/runs", {
@@ -2215,6 +2217,8 @@ _INDEX_HTML = r"""<!doctype html>
         updateSetupChecklist();
         showStatus(data.run.summary.success ? "Run completed successfully." : "Run completed with failed assertions. Inspect the result below.", data.run.summary.success ? "success" : "error");
       } catch (error) {
+        lastSetupRunSuccess = false;
+        updateSetupChecklist();
         showStatus(error.message, "error");
       } finally {
         updateRunButton();
@@ -2223,6 +2227,7 @@ _INDEX_HTML = r"""<!doctype html>
 
     let lastSetupPreflight = null;
     let lastSetupRunSuccess = null;
+    let lastReceiverReachable = null;
 
     function setReceiverStatus(state, label) {
       const status = $("receiver-sidebar-status");
@@ -2236,7 +2241,7 @@ _INDEX_HTML = r"""<!doctype html>
       const network = lastSetupPreflight && Array.isArray(lastSetupPreflight.checks)
         ? lastSetupPreflight.checks.find(check => check.label === "Network")
         : null;
-      const receiverReady = !!network && ["PASS", "WARN"].includes(network.status);
+      const receiverReady = lastReceiverReachable === true || (!!network && ["PASS", "WARN"].includes(network.status));
       const scenarioStep = $("setup-step-scenario");
       const receiverStep = $("setup-step-receiver");
       const runStep = $("setup-step-run");
@@ -2297,7 +2302,9 @@ _INDEX_HTML = r"""<!doctype html>
         return;
       }
       button.disabled = true;
+      lastReceiverReachable = null;
       setReceiverStatus("checking", "Not checked yet");
+      updateSetupChecklist();
       showStatus("Checking the local receiver and scenario configuration…", "info");
       try {
         const body = {target};
@@ -2308,9 +2315,8 @@ _INDEX_HTML = r"""<!doctype html>
           body: JSON.stringify(body)
         });
         lastSetupPreflight = Array.isArray(result.checks) ? result : null;
-        const reachable = Array.isArray(result.checks)
-          ? !!result.reachable
-          : !!result.reachable;
+        lastReceiverReachable = !!result.reachable;
+        const reachable = lastReceiverReachable;
         setReceiverStatus(reachable ? "online" : "offline", reachable ? "Receiver is reachable" : "Receiver is unavailable");
         renderSetupPreflight(result);
         if (lastSetupPreflight) {
@@ -2321,8 +2327,9 @@ _INDEX_HTML = r"""<!doctype html>
         updateSetupChecklist();
       } catch (error) {
         lastSetupPreflight = null;
+        lastReceiverReachable = null;
         renderSetupPreflight(null);
-        setReceiverStatus("offline", "Receiver is unavailable");
+        setReceiverStatus("unknown", "Receiver not checked");
         updateSetupChecklist();
         showStatus(error.message, "error");
       } finally {
@@ -2343,6 +2350,12 @@ _INDEX_HTML = r"""<!doctype html>
         scenarioSelect.focus();
         return;
       }
+      if (!targetInput.value.trim()) {
+        showToast("Enter the local receiver URL first.", "error");
+        navigateToPage("tests");
+        targetInput.focus();
+        return;
+      }
       navigateToPage("tests");
       runButton.click();
     });
@@ -2356,6 +2369,7 @@ _INDEX_HTML = r"""<!doctype html>
     targetInput.addEventListener("change", () => {
       lastSetupPreflight = null;
       lastSetupRunSuccess = null;
+      lastReceiverReachable = null;
       renderSetupPreflight(null);
       setReceiverStatus("unknown", "Receiver not checked");
       updateSetupChecklist();
@@ -3221,6 +3235,10 @@ def create_server(
                 if not is_loopback:
                     self._json(400, {"error": "Receiver checks are restricted to localhost, 127.0.0.1, or ::1."})
                     return
+                port = 80 if parsed_port is None else parsed_port
+                if not 1 <= port <= 65535:
+                    self._json(400, {"error": "Receiver port must be between 1 and 65535."})
+                    return
                 scenario_name = payload.get("scenario")
                 if scenario_name is not None:
                     try:
@@ -3248,10 +3266,6 @@ def create_server(
                     self._json(200, document)
                     return
 
-                port = 80 if parsed_port is None else parsed_port
-                if not 1 <= port <= 65535:
-                    self._json(400, {"error": "Receiver port must be between 1 and 65535."})
-                    return
                 connect_host = "127.0.0.1" if hostname.lower() == "localhost" else hostname
                 try:
                     with socket.create_connection((connect_host, port), timeout=1.5):
