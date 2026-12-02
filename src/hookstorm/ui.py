@@ -2919,7 +2919,14 @@ _INDEX_HTML = r"""<!doctype html>
     });
 
     function setDefaultInvestigationWindow() {
-      setInvestigationWindowAround(new Date().toISOString(), 24 * 60 * 60 * 1000);
+      const end = new Date();
+      const start = new Date(end.getTime() - 24 * 60 * 60 * 1000);
+      const localValue = (date) => {
+        const shifted = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+        return shifted.toISOString().slice(0, 16);
+      };
+      $("investigation-start").value = localValue(start);
+      $("investigation-end").value = localValue(end);
     }
 
     $("investigation-form").addEventListener("submit", async (event) => {
