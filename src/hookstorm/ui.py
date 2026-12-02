@@ -618,6 +618,38 @@ _INDEX_HTML = r"""<!doctype html>
     .scenario-duplicate-row label{margin-top:0}
     .scenario-duplicate-row .primary{width:auto;margin:0;white-space:nowrap}
     @media(max-width:620px){.scenario-library-toolbar{grid-template-columns:1fr}.scenario-library-list{grid-template-columns:1fr}.scenario-duplicate-row{align-items:stretch;flex-direction:column}.scenario-duplicate-row .primary{width:100%}}
+      .runs-toolbar{display:grid;grid-template-columns:minmax(220px,2fr) repeat(3,minmax(125px,1fr)) auto;gap:8px;align-items:center;margin:15px 0 8px}
+    .runs-toolbar input,.runs-toolbar select{width:100%;min-width:0;margin:0}
+    .runs-toolbar .secondary{white-space:nowrap}
+    .runs-filter-summary{color:var(--app-muted,#91a0b8);font-size:12px;margin:7px 0 11px}
+    .run-progress{display:flex;align-items:center;gap:12px;border:1px solid var(--app-line,#28374e);border-radius:12px;padding:13px 15px;margin:14px 0;background:var(--app-surface-soft,#0f1727)}
+    .run-progress[hidden]{display:none}
+    .run-progress strong,.run-progress small{display:block}
+    .run-progress strong{font-size:13px;color:var(--app-text,#eaf0f8)}
+    .run-progress small{font-size:12px;color:var(--app-muted,#9aa8bd);margin-top:3px;line-height:1.5}
+    .run-progress-spinner{width:18px;height:18px;flex:0 0 18px;border:2px solid var(--app-line,#28374e);border-top-color:var(--app-accent,#8eb7ff);border-radius:50%;animation:hookstorm-spin .8s linear infinite}
+    @keyframes hookstorm-spin{to{transform:rotate(360deg)}}
+    .run-actions{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+    .run-actions .secondary,.run-guidance .secondary{width:auto;margin:0}
+    .run-verdict{font-size:16px;font-weight:750;line-height:1.5;margin:10px 0 4px;color:var(--app-text,#eaf0f8)}
+    .run-comparison,.run-guidance{border:1px solid var(--app-line,#28374e);border-radius:12px;padding:14px;margin:13px 0;background:var(--app-surface-soft,#0f1727)}
+    .run-comparison[hidden]{display:none}
+    .run-comparison[data-state="better"]{border-color:color-mix(in srgb,var(--app-success,#46c99e) 40%,var(--app-line,#28374e))}
+    .run-comparison[data-state="worse"]{border-color:color-mix(in srgb,var(--app-danger,#f07d86) 40%,var(--app-line,#28374e))}
+    .comparison-heading{font-size:13px;font-weight:800;color:var(--app-text,#eaf0f8)}
+    .comparison-note{font-size:12px;line-height:1.5;color:var(--app-muted,#9aa8bd);margin:7px 0}
+    .run-comparison-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+    .run-comparison-metric{border:1px solid var(--app-line,#28374e);border-radius:9px;padding:10px;min-width:0}
+    .run-comparison-metric span,.run-comparison-metric strong,.run-comparison-metric small{display:block}
+    .run-comparison-metric span{font-size:11px;color:var(--app-muted,#9aa8bd)}
+    .run-comparison-metric strong{font-size:17px;margin:5px 0;color:var(--app-text,#eaf0f8)}
+    .run-comparison-metric small{font-size:10px;color:var(--app-subtle,#71819a);overflow-wrap:anywhere}
+    .run-guidance>strong{display:block;font-size:12px;margin:4px 0}
+    .run-guidance p{font-size:12px;color:var(--app-muted,#9aa8bd);line-height:1.55;margin:5px 0 10px}
+    .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+    @media(max-width:850px){.runs-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}.runs-toolbar input{grid-column:1/-1}}
+    @media(max-width:560px){.runs-toolbar{grid-template-columns:1fr}.runs-toolbar input{grid-column:auto}.run-comparison-grid{grid-template-columns:1fr}.run-actions .secondary{flex:1 1 100%}}
+    @media(prefers-reduced-motion:reduce){.run-progress-spinner{animation:none}}
   </style>
 </head>
 <body data-theme="minimal">
@@ -824,15 +856,31 @@ _INDEX_HTML = r"""<!doctype html>
       <div class="stat"><div class="stat-label">Successful runs</div><div class="stat-value" id="stat-pass">—</div><div class="stat-note">Within this view</div></div>
       <div class="stat"><div class="stat-label">HTTP attempts</div><div class="stat-value" id="stat-attempts">—</div><div class="stat-note">Across recent runs</div></div>
     </section>
-<div class="panel">
-          <div class="panel-head">
-            <div><div class="eyebrow">02 / Local database</div><h2 style="margin-top:5px">Recent runs</h2></div>
-            <button class="secondary" id="refresh" type="button">Refresh</button>
-          </div>
-          <div id="history" class="history-list"><div class="empty">Loading run history…</div></div>
-          <div id="detail" class="detail" hidden></div>
-        </div>
-        </section>
+    <div class="panel">
+      <div class="panel-head">
+        <div><div class="eyebrow">02 / Local database</div><h2 style="margin-top:5px">Recent runs</h2><p class="subhead">Search, filter and inspect each local test run.</p></div>
+        <button class="secondary" id="refresh" type="button">Refresh</button>
+      </div>
+      <div id="run-progress" class="run-progress" role="status" aria-live="polite" hidden>
+        <span class="run-progress-spinner" aria-hidden="true"></span>
+        <span><strong>Run in progress</strong><small>HookStorm is delivering this test. Results will appear here when the run finishes.</small></span>
+      </div>
+      <div class="runs-toolbar" aria-label="Run history filters">
+        <label class="sr-only" for="runs-search">Search runs</label>
+        <input id="runs-search" type="search" placeholder="Search runs by scenario or ID" autocomplete="off">
+        <label class="sr-only" for="runs-status">Filter by result</label>
+        <select id="runs-status"><option value="all">All results</option><option value="success">Successful</option><option value="failed">Failed</option></select>
+        <label class="sr-only" for="runs-period">Filter by date</label>
+        <select id="runs-period"><option value="all">Any time</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select>
+        <label class="sr-only" for="runs-sort">Sort runs</label>
+        <select id="runs-sort"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="slowest">Longest first</option></select>
+        <button class="secondary" id="runs-clear-filters" type="button">Clear filters</button>
+      </div>
+      <div id="runs-filter-summary" class="runs-filter-summary" role="status" aria-live="polite">Showing 0 of 0 runs</div>
+      <div id="history" class="history-list"><div class="empty">Loading run history…</div></div>
+      <div id="detail" class="detail" hidden></div>
+    </div>
+    </section>
         <section class="page-view" id="page-debug" data-page-view="debug" hidden>
 <details class="advanced-section">
       <summary><span>Saved analysis</span><small>Compare reports and recurring issues</small></summary>
@@ -1360,7 +1408,49 @@ _INDEX_HTML = r"""<!doctype html>
       "failed": "с ошибкой",
       "not queried": "не запрашивался",
       "not selected": "не выбран",
-      "run": "запуск"
+      "run": "запуск",
+      "Search runs": "Поиск запусков",
+      "Search runs by scenario or ID": "Поиск запусков по сценарию или ID",
+      "Filter by result": "Фильтр по результату",
+      "Filter by date": "Фильтр по дате",
+      "Sort runs": "Сортировка запусков",
+      "All results": "Все результаты",
+      "Successful": "Успешные",
+      "Failed": "С ошибками",
+      "Any time": "За всё время",
+      "Last 7 days": "Последние 7 дней",
+      "Last 30 days": "Последние 30 дней",
+      "Newest first": "Сначала новые",
+      "Oldest first": "Сначала старые",
+      "Longest first": "Сначала долгие",
+      "Clear filters": "Сбросить фильтры",
+      "No runs match these filters.": "Нет запусков, соответствующих фильтрам.",
+      "No runs in local history yet. Run a test from Tests to see the result here.": "В локальной истории пока нет запусков. Запустите тест в разделе Tests, и результат появится здесь.",
+      "Create a test": "Создать тест",
+      "Run in progress": "Тест выполняется",
+      "HookStorm is delivering this test. Results will appear here when the run finishes.": "HookStorm отправляет тестовое событие. Результат появится здесь после завершения запуска.",
+      "Run again": "Запустить снова",
+      "Compare with previous": "Сравнить с предыдущим",
+      "Set as baseline": "Закрепить как базовый",
+      "Baseline set · this session": "Базовый запуск закреплён · текущий сеанс",
+      "Compare with baseline": "Сравнить с базовым",
+      "Copy Markdown summary": "Копировать сводку Markdown",
+      "No previous run with the same scenario version was found.": "Не найден предыдущий запуск с той же версией сценария.",
+      "These runs use different scenario versions and cannot be compared here.": "В этих запусках разные версии сценария; здесь их сравнить нельзя.",
+      "Quick summary comparison": "Краткое сравнение",
+      "Failed deliveries": "Ошибочные доставки",
+      "Pass rate": "Доля успешных",
+      "p95 delivery time": "Время доставки p95",
+      "BETTER": "ЛУЧШЕ",
+      "SAME": "БЕЗ ИЗМЕНЕНИЙ",
+      "WORSE": "ХУЖЕ",
+      "What happened": "Что произошло",
+      "What to try next": "Что попробовать дальше",
+      "The delivery did not pass its expected checks. Last response: HTTP ": "Доставка не прошла ожидаемые проверки. Последний ответ: HTTP ",
+      " on attempt ": " · попытка ",
+      "Review the receiver logs around the run time, then open an investigation for the failed event.": "Проверьте логи приёмника за время запуска и откройте расследование для этого события.",
+      "Investigate failure": "Исследовать сбой",
+      "Run in progress. This may take a little while.": "Запуск выполняется. Это может занять некоторое время."
     };
 
     let activeLanguage = (() => {
@@ -1380,7 +1470,12 @@ _INDEX_HTML = r"""<!doctype html>
       const trimmed = source.trim();
       if (!trimmed) return source;
       let translated = RU_TRANSLATIONS[trimmed];
-       if (activeLanguage === "ru" && trimmed.startsWith("Showing ")) translated = "Показано: " + trimmed.slice(8);
+       if (activeLanguage === "ru" && trimmed.startsWith("Showing ")) {
+        const showing = trimmed.match(/^Showing (\d+) of (\d+) runs$/);
+        translated = showing
+          ? "Показано " + showing[1] + " из " + showing[2] + " запусков"
+          : "Показано: " + trimmed.slice(8);
+      }
       let match;
       if (translated === undefined) {
         match = trimmed.match(/^Found (\d+) valid scenario\(s\) in the configured directory\.$/);
@@ -1403,6 +1498,8 @@ _INDEX_HTML = r"""<!doctype html>
         if (match) translated = "TCP-соединение установлено: " + match[1] + ":" + match[2] + ". Это подтверждает, что процесс принимает соединения; маршрут и ответ проверит запуск сценария.";
         match = trimmed.match(/^Event ID: (.+) · duplicate (\d+)$/);
         if (match) translated = "ID события: " + match[1] + " · повтор: " + match[2];
+        match = trimmed.match(/^Delivery failed: receiver returned HTTP (.+) on attempt (\d+)$/);
+        if (match) translated = "Сбой доставки: приёмник вернул HTTP " + match[1] + " при попытке " + match[2];
         match = trimmed.match(/^Attempt (\d+) · HTTP (.+) · ([\d.]+) ms$/);
         if (match) translated = "Попытка " + match[1] + " · HTTP " + match[2] + " · " + match[3] + " мс";
         match = trimmed.match(/^Run ID: (.+)$/);
@@ -1903,30 +2000,79 @@ _INDEX_HTML = r"""<!doctype html>
       renderScenarioLibrary();
     }
 
+    let pinnedBaselineRunId = null;
+
     function renderHistory(items) {
       runItems = Array.isArray(items) ? items.slice() : [];
-      $("stats").hidden = !items.length;
-      $("stat-runs").textContent = String(items.length);
-      $("stat-pass").textContent = String(items.filter((item) => item.success).length);
-      $("stat-attempts").textContent = String(items.reduce((sum, item) => sum + Number(item.attempts || 0), 0));
+      $("stats").hidden = !runItems.length;
+      $("stat-runs").textContent = String(runItems.length);
+      $("stat-pass").textContent = String(runItems.filter((item) => item.success).length);
+      $("stat-attempts").textContent = String(runItems.reduce((sum, item) => sum + Number(item.attempts || 0), 0));
       const runSelect = $("investigation-run-id");
       const selectedRun = runSelect.value;
       runSelect.replaceChildren();
-      const runPlaceholder = node("option", "", items.length ? "Select a local run…" : "No local runs yet");
+      const runPlaceholder = node("option", "", runItems.length ? "Select a local run…" : "No local runs yet");
       runPlaceholder.value = "";
       runSelect.appendChild(runPlaceholder);
-      for (const item of items) {
+      for (const item of runItems) {
         const option = node("option", "", (item.scenario || "Run") + " · " + item.run_id + " · " + (item.passed || 0) + "/" + (item.total_deliveries || 0));
         option.value = item.run_id;
         runSelect.appendChild(option);
       }
       if (selectedRun) runSelect.value = selectedRun;
+      renderFilteredHistory();
+    }
+
+    function renderFilteredHistory() {
+      const query = ($("runs-search").value || "").trim().toLowerCase();
+      const status = $("runs-status").value;
+      const period = $("runs-period").value;
+      const sort = $("runs-sort").value;
+      const cutoff = period === "all" ? null : Date.now() - Number(period) * 24 * 60 * 60 * 1000;
+      const filtered = runItems.filter((item) => {
+        if (status === "success" && !item.success) return false;
+        if (status === "failed" && item.success) return false;
+        if (cutoff !== null) {
+          const timestamp = Date.parse(item.started_at || "");
+          if (Number.isFinite(timestamp) && timestamp < cutoff) return false;
+        }
+        if (query) {
+          const haystack = [item.scenario, item.run_id, item.started_at, item.target]
+            .filter(Boolean).join(" ").toLowerCase();
+          if (!haystack.includes(query)) return false;
+        }
+        return true;
+      });
+      filtered.sort((a, b) => {
+        if (sort === "oldest") return Date.parse(a.started_at || "") - Date.parse(b.started_at || "");
+        if (sort === "slowest") return Number(b.duration_ms || 0) - Number(a.duration_ms || 0);
+        return Date.parse(b.started_at || "") - Date.parse(a.started_at || "");
+      });
+      setLocalizedText($("runs-filter-summary"), "Showing " + filtered.length + " of " + runItems.length + " runs");
       historyBox.replaceChildren();
-      if (!items.length) {
-        historyBox.appendChild(node("div", "empty", "No runs in local history yet. Select a scenario and run it against your local receiver."));
+      if (!filtered.length) {
+        historyBox.appendChild(node("div", "empty", runItems.length
+          ? "No runs match these filters."
+          : "No runs in local history yet. Run a test from Tests to see the result here."));
+        const action = node("button", "secondary", runItems.length ? "Clear filters" : "Create a test");
+        action.type = "button";
+        action.addEventListener("click", () => {
+          if (runItems.length) {
+            $("runs-search").value = "";
+            $("runs-status").value = "all";
+            $("runs-period").value = "all";
+            $("runs-sort").value = "newest";
+            renderFilteredHistory();
+          } else {
+            navigateToPage("tests");
+            $("scenario-builder").open = true;
+            $("scenario-builder-name").focus();
+          }
+        });
+        historyBox.appendChild(action);
         return;
       }
-      for (const item of items) {
+      for (const item of filtered) {
         const button = node("button", "history-item");
         button.type = "button";
         const info = node("div");
@@ -1939,16 +2085,235 @@ _INDEX_HTML = r"""<!doctype html>
       }
     }
 
+    function openInvestigationForDelivery(run, delivery) {
+      $("investigation-event-id").value = delivery.event_id || "";
+      $("investigation-run-id").value = run.run_id || "";
+      const scenarioOptions = Array.from($("investigation-scenario").options);
+      const matchingScenario = typeof run.scenario_fingerprint === "string"
+        ? scenarioOptions.find((option) => option.dataset.fingerprint === run.scenario_fingerprint)
+        : scenarioOptions.find((option) => option.dataset.name === run.scenario);
+      if (matchingScenario) $("investigation-scenario").value = matchingScenario.value;
+      revealInvestigationPanel();
+      $("investigation-event-id").focus();
+    }
+
+    function runMetrics(run) {
+      const summary = run.summary || {};
+      const deliveries = Array.isArray(run.deliveries) ? run.deliveries : [];
+      const samples = deliveries.map((delivery) =>
+        (delivery.attempts || []).reduce((total, attempt) => total + Number(attempt.latency_ms || 0), 0)
+      ).sort((a, b) => a - b);
+      const index = Math.max(0, Math.min(samples.length - 1, Math.ceil(samples.length * 0.95) - 1));
+      const total = Number(summary.total_deliveries ?? deliveries.length);
+      const passed = Number(summary.passed || 0);
+      return {
+        total,
+        passed,
+        failed: Number(summary.failed ?? Math.max(0, total - passed)),
+        passRate: total ? Math.round((passed / total) * 10000) / 100 : 0,
+        p95: samples.length ? Math.round(samples[index] * 100) / 100 : 0
+      };
+    }
+
+    function renderQuickComparison(current, baseline, description) {
+      const panel = $("run-comparison");
+      panel.replaceChildren();
+      panel.hidden = false;
+      if (!baseline) {
+        panel.appendChild(node("strong", "", "No previous run with the same scenario version was found."));
+        return;
+      }
+      if (!current.scenario_fingerprint || !baseline.scenario_fingerprint ||
+          current.scenario_fingerprint !== baseline.scenario_fingerprint) {
+        panel.appendChild(node("strong", "", "These runs use different scenario versions and cannot be compared here."));
+        return;
+      }
+      const now = runMetrics(current);
+      const before = runMetrics(baseline);
+      const p95Change = before.p95 > 0 ? ((now.p95 - before.p95) / before.p95) * 100 : 0;
+      const worse = now.failed > before.failed || (now.failed === before.failed && p95Change > 20);
+      const better = now.failed < before.failed || (now.failed === before.failed && p95Change < -20);
+      const state = worse ? "WORSE" : better ? "BETTER" : "SAME";
+      panel.dataset.state = state.toLowerCase();
+      panel.appendChild(node("div", "comparison-heading", "Quick summary comparison · " + state));
+      panel.appendChild(node("p", "comparison-note", "Compared with " + description + ". Same scenario version; based on failed deliveries and p95 delivery time only."));
+      const grid = node("div", "run-comparison-grid");
+      for (const [label, oldValue, newValue] of [
+        ["Failed deliveries", before.failed, now.failed],
+        ["Pass rate", before.passRate + "%", now.passRate + "%"],
+        ["p95 delivery time", before.p95.toFixed(2) + " ms", now.p95.toFixed(2) + " ms"]
+      ]) {
+        const metric = node("div", "run-comparison-metric");
+        metric.append(node("span", "", label), node("strong", "", String(newValue)), node("small", "", "Previous: " + oldValue));
+        grid.appendChild(metric);
+      }
+      panel.appendChild(grid);
+      panel.appendChild(node("p", "comparison-note", "This is a quick summary check, not the full event-level history comparison."));
+    }
+
+    async function compareWithPreviousRun(run, button) {
+      button.disabled = true;
+      try {
+        if (!run.scenario_fingerprint) {
+          renderQuickComparison(run, null, "previous run");
+          return;
+        }
+        const currentIndex = runItems.findIndex((item) => item.run_id === run.run_id);
+        const candidates = (currentIndex >= 0 ? runItems.slice(currentIndex + 1) : runItems)
+          .filter((item) => item.scenario === run.scenario && item.run_id !== run.run_id);
+        for (const candidate of candidates) {
+          const data = await api("/api/runs/" + encodeURIComponent(candidate.run_id));
+          if (data.run && data.run.scenario_fingerprint === run.scenario_fingerprint) {
+            renderQuickComparison(run, data.run, "the previous run " + candidate.run_id);
+            return;
+          }
+        }
+        renderQuickComparison(run, null, "previous run");
+      } catch (error) {
+        showToast(error.message, "error");
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    async function compareWithPinnedBaseline(run, button) {
+      if (!pinnedBaselineRunId) return;
+      button.disabled = true;
+      try {
+        const data = await api("/api/runs/" + encodeURIComponent(pinnedBaselineRunId));
+        renderQuickComparison(run, data.run, "the pinned baseline " + pinnedBaselineRunId);
+      } catch (error) {
+        showToast(error.message, "error");
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    function buildRunMarkdown(run) {
+      const summary = run.summary || {};
+      const safe = (value) => String(value == null ? "" : value).replace(/[\r\n]+/g, " ").trim();
+      const lines = [
+        "# HookStorm run",
+        "",
+        "- Scenario: " + safe(run.scenario),
+        "- Result: " + (summary.success ? "PASS" : "FAIL"),
+        "- Run ID: " + safe(run.run_id),
+        "- Started: " + safe(run.started_at),
+        "- Target: " + safe(run.target),
+        "- Deliveries: " + Number(summary.passed || 0) + "/" + Number(summary.total_deliveries || 0) + " passed",
+        "- HTTP attempts: " + Number(summary.attempts || 0),
+        "- Duration: " + Number(run.duration_ms || 0).toFixed(2) + " ms"
+      ];
+      const failed = (run.deliveries || []).filter((delivery) => !delivery.passed);
+      if (failed.length) {
+        lines.push("", "## Failed deliveries");
+        for (const delivery of failed) {
+          const latest = (delivery.attempts || []).slice(-1)[0] || {};
+          lines.push("- " + safe(delivery.event_type) + " · event " + safe(delivery.event_id) +
+            " · HTTP " + (latest.status_code == null ? "ERR" : latest.status_code) +
+            " · attempt " + Number(latest.attempt || 0));
+        }
+      }
+      lines.push("", "_Generated from HookStorm's sanitized local run history._");
+      return lines.join("\n");
+    }
+
     function renderRun(run) {
       detailBox.hidden = false;
       detailBox.replaceChildren();
       const summary = run.summary || {};
+      const deliveries = Array.isArray(run.deliveries) ? run.deliveries : [];
+      const passed = Number(summary.passed || 0);
+      const total = Number(summary.total_deliveries ?? deliveries.length);
+      const firstFailure = deliveries.find((delivery) => !delivery.passed);
+      const lastFailureAttempt = firstFailure ? (firstFailure.attempts || []).slice(-1)[0] : null;
+      const verdict = summary.success
+        ? "✓ " + passed + " of " + total + " events delivered"
+        : lastFailureAttempt && lastFailureAttempt.status_code != null
+          ? "✕ Delivery failed: receiver returned HTTP " + lastFailureAttempt.status_code + " on attempt " + lastFailureAttempt.attempt
+          : "✕ Delivery test failed · " + passed + "/" + total + " passed";
       const heading = node("div", "detail-title");
       heading.appendChild(node("strong", "", (run.scenario || "Run") + " · " + (summary.success ? "PASS" : "FAIL")));
       heading.appendChild(node("span", "result-tag " + (summary.success ? "pass" : "fail"), summary.success ? "PASS" : "FAIL"));
       detailBox.appendChild(heading);
+      detailBox.appendChild(node("div", "run-verdict", verdict));
       detailBox.appendChild(node("div", "detail-meta", "Run ID: " + run.run_id + " · " + run.started_at));
-      detailBox.appendChild(node("div", "detail-meta", "Deliveries: " + summary.passed + "/" + summary.total_deliveries + " · HTTP attempts: " + summary.attempts + " · Duration: " + Number(run.duration_ms || 0).toFixed(0) + " ms"));
+      detailBox.appendChild(node("div", "detail-meta", "Deliveries: " + passed + "/" + total + " · HTTP attempts: " + summary.attempts + " · Duration: " + Number(run.duration_ms || 0).toFixed(0) + " ms"));
+
+      const actions = node("div", "run-actions");
+      const matchingScenario = scenarioItems.find((item) => item.valid &&
+        typeof run.scenario_fingerprint === "string" && item.fingerprint === run.scenario_fingerprint);
+      const rerun = node("button", "secondary", "Run again");
+      rerun.type = "button";
+      rerun.disabled = !matchingScenario || !run.target;
+      rerun.title = rerun.disabled
+        ? "The original scenario version is not available. Choose a matching version in Tests before running again."
+        : "Run this exact saved scenario version against the recorded local target.";
+      rerun.addEventListener("click", () => {
+        if (!matchingScenario || !run.target) return;
+        selectScenarioFile(matchingScenario.file);
+        targetInput.value = run.target;
+        updateRunButton();
+        navigateToPage("tests");
+        if (runButton.disabled) {
+          showToast("Choose a local receiver URL before running again.", "error");
+          targetInput.focus();
+          return;
+        }
+        runButton.click();
+      });
+      actions.appendChild(rerun);
+
+      const comparePrevious = node("button", "secondary", "Compare with previous");
+      comparePrevious.type = "button";
+      comparePrevious.addEventListener("click", () => compareWithPreviousRun(run, comparePrevious));
+      actions.appendChild(comparePrevious);
+
+      const setBaseline = node("button", "secondary", pinnedBaselineRunId === run.run_id ? "Baseline set · this session" : "Set as baseline");
+      setBaseline.type = "button";
+      setBaseline.disabled = pinnedBaselineRunId === run.run_id;
+      setBaseline.addEventListener("click", () => {
+        pinnedBaselineRunId = run.run_id;
+        setBaseline.textContent = "Baseline set · this session";
+        setBaseline.disabled = true;
+        showToast("Pinned this run as the comparison baseline for this session.", "success");
+      });
+      actions.appendChild(setBaseline);
+
+      const comparePinned = node("button", "secondary", "Compare with baseline");
+      comparePinned.type = "button";
+      comparePinned.disabled = !pinnedBaselineRunId || pinnedBaselineRunId === run.run_id;
+      comparePinned.title = !pinnedBaselineRunId ? "Pin a run as the baseline first." : "";
+      comparePinned.addEventListener("click", () => compareWithPinnedBaseline(run, comparePinned));
+      actions.appendChild(comparePinned);
+
+      const copySummary = node("button", "secondary", "Copy Markdown summary");
+      copySummary.type = "button";
+      copySummary.addEventListener("click", () => copyText(buildRunMarkdown(run)));
+      actions.appendChild(copySummary);
+      detailBox.appendChild(actions);
+
+      const comparison = node("section", "run-comparison");
+      comparison.id = "run-comparison";
+      comparison.hidden = true;
+      comparison.setAttribute("aria-live", "polite");
+      detailBox.appendChild(comparison);
+
+      if (firstFailure) {
+        const guidance = node("section", "run-guidance");
+        guidance.appendChild(node("strong", "", "What happened"));
+        guidance.appendChild(node("p", "", "The delivery did not pass its expected checks. Last response: HTTP " +
+          (lastFailureAttempt.status_code == null ? "ERR" : lastFailureAttempt.status_code) +
+          " on attempt " + Number(lastFailureAttempt.attempt || 0) + "."));
+        guidance.appendChild(node("strong", "", "What to try next"));
+        guidance.appendChild(node("p", "", "Review the receiver logs around the run time, then open an investigation for the failed event."));
+        const investigateFailure = node("button", "secondary", "Investigate failure");
+        investigateFailure.type = "button";
+        investigateFailure.addEventListener("click", () => openInvestigationForDelivery(run, firstFailure));
+        guidance.appendChild(investigateFailure);
+        detailBox.appendChild(guidance);
+      }
+
       const downloads = node("div", "download-links");
       for (const [format, label, extension] of [["html", "Download HTML report", "html"], ["json", "Download JSON", "json"], ["junit", "Download JUnit XML", "xml"]]) {
         const link = node("a", "download-link", label);
@@ -1957,7 +2322,8 @@ _INDEX_HTML = r"""<!doctype html>
         downloads.appendChild(link);
       }
       detailBox.appendChild(downloads);
-      for (const delivery of (run.deliveries || [])) {
+
+      for (const delivery of deliveries) {
         const card = node("div", "delivery");
         const top = node("div", "delivery-top");
         const title = node("div");
@@ -1967,26 +2333,17 @@ _INDEX_HTML = r"""<!doctype html>
         card.appendChild(top);
         const attempts = node("div", "attempts");
         for (const attempt of (delivery.attempts || [])) {
-          const label = "Attempt " + attempt.attempt + " · HTTP " + (attempt.status_code == null ? "ERR" : attempt.status_code) + " · " + Number(attempt.latency_ms || 0).toFixed(1) + " ms";
+          const label = "Attempt " + attempt.attempt + " · HTTP " + (attempt.status_code == null ? "ERR" : attempt.status_code) +
+            " · " + Number(attempt.latency_ms || 0).toFixed(1) + " ms";
           attempts.appendChild(node("span", "attempt " + (attempt.passed ? "" : "bad"), label));
         }
         card.appendChild(attempts);
         const latest = (delivery.attempts || []).slice(-1)[0];
         if (latest && latest.error) card.appendChild(node("div", "help", latest.error));
-        const investigateButton = node("button", "secondary", "Investigate this event");
+        const investigateButton = node("button", "secondary", delivery.passed ? "Investigate this event" : "Investigate this failure");
         investigateButton.type = "button";
         investigateButton.style.marginTop = "10px";
-        investigateButton.addEventListener("click", () => {
-          $("investigation-event-id").value = delivery.event_id || "";
-          $("investigation-run-id").value = run.run_id || "";
-          const scenarioOptions = Array.from($("investigation-scenario").options);
-          const matchingScenario = typeof run.scenario_fingerprint === "string"
-            ? scenarioOptions.find((option) => option.dataset.fingerprint === run.scenario_fingerprint)
-            : scenarioOptions.find((option) => option.dataset.name === run.scenario);
-          if (matchingScenario) $("investigation-scenario").value = matchingScenario.value;
-          revealInvestigationPanel();
-          $("investigation-event-id").focus();
-        });
+        investigateButton.addEventListener("click", () => openInvestigationForDelivery(run, delivery));
         card.appendChild(investigateButton);
         detailBox.appendChild(card);
       }
@@ -2544,7 +2901,12 @@ _INDEX_HTML = r"""<!doctype html>
       runButton.disabled = true;
       lastSetupRunSuccess = null;
       updateSetupChecklist();
-      showStatus("Running the selected scenario through HookStorm core…", "info");
+      const progress = $("run-progress");
+      progress.hidden = false;
+      progress.dataset.state = "running";
+      navigateToPage("runs");
+      document.title = (activeLanguage === "ru" ? "Выполняется тест · " : "Running test · ") + "HookStorm";
+      showToast("Run in progress. This may take a little while.", "info");
       try {
         const data = await api("/api/runs", {
           method: "POST",
@@ -2555,12 +2917,20 @@ _INDEX_HTML = r"""<!doctype html>
         renderRun(data.run);
         lastSetupRunSuccess = !!data.run.summary.success;
         updateSetupChecklist();
-        showStatus(data.run.summary.success ? "Run completed successfully." : "Run completed with failed assertions. Inspect the result below.", data.run.summary.success ? "success" : "error");
+        const completedMessage = data.run.summary.success
+          ? "Run completed successfully."
+          : "Run completed with failed assertions. Inspect the result below.";
+        showStatus(completedMessage, data.run.summary.success ? "success" : "error");
+        showToast(completedMessage, data.run.summary.success ? "success" : "error");
       } catch (error) {
         lastSetupRunSuccess = false;
         updateSetupChecklist();
         showStatus(error.message, "error");
+        showToast(error.message, "error");
       } finally {
+        progress.hidden = true;
+        progress.dataset.state = "";
+        document.title = activeLanguage === "ru" ? "HookStorm · Локальная консоль" : "HookStorm · Local Console";
         updateRunButton();
       }
     });
@@ -2889,6 +3259,17 @@ _INDEX_HTML = r"""<!doctype html>
     });
 
     $("refresh").addEventListener("click", refreshAll);
+    $("runs-search").addEventListener("input", renderFilteredHistory);
+    for (const id of ["runs-status", "runs-period", "runs-sort"]) {
+      $(id).addEventListener("change", renderFilteredHistory);
+    }
+    $("runs-clear-filters").addEventListener("click", () => {
+      $("runs-search").value = "";
+      $("runs-status").value = "all";
+      $("runs-period").value = "all";
+      $("runs-sort").value = "newest";
+      renderFilteredHistory();
+    });
     scenarioSelect.addEventListener("change", updateRunButton);
     targetInput.addEventListener("input", updateRunButton);
     $("language-toggle").addEventListener("click", () => applyLanguage(activeLanguage === "en" ? "ru" : "en"));
