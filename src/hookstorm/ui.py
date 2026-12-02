@@ -231,6 +231,7 @@ _INDEX_HTML = r"""<!doctype html>
       color: #ffffff; background: #202a38; box-shadow: none; font-size: 17px;
     }
     h1 { color: #202a38; font-size: 23px; letter-spacing: -.55px; }
+    .brand h1 span { color: #8b95a4 !important; font-weight: 500; }
     .subhead { color: #7b8493; }
     .local-pill {
       border: 1px solid #e4e8ee; background: #ffffff; color: #697586;
@@ -366,7 +367,7 @@ _INDEX_HTML = r"""<!doctype html>
       border-radius: 13px; background: #ffffff; overflow: hidden;
     }
     .advanced-section > summary {
-      display: flex; align-items: center; gap: 12px; padding: 18px 22px;
+      position: relative; display: flex; align-items: center; gap: 12px; padding: 18px 22px;
       color: #3c4758; cursor: pointer; list-style: none;
       font-size: 12px; font-weight: 650;
     }
@@ -442,6 +443,7 @@ _INDEX_HTML = r"""<!doctype html>
     <details class="quickstart" aria-label="First run guide">
       <summary>First time here? <span>Open the 3-step quickstart</span></summary>
       <div class="quickstart-content">
+      <div class="quickstart-intro">
         <div class="eyebrow">New here?</div>
         <h2>Start with three small steps</h2>
         <p>No provider account or production endpoint is needed. Keep the receiver on this machine.</p>
