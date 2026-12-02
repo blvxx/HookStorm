@@ -1126,7 +1126,7 @@ def test_debug_prefills_investigation_from_selected_run(ui_server) -> None:
         'list="investigation-event-options"',
         "function setInvestigationWindowAround(timestamp, durationMs)",
         "function prefillInvestigationFromRun(run, preferredEventId)",
-        "investigation-run-id").addEventListener("change"',
+        'investigation-run-id").addEventListener("change",',
         "function openInvestigationForDelivery(run, delivery)",
         "Run details loaded. Review the suggested event and evidence window before building the report."
     ):
