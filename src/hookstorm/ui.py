@@ -948,7 +948,23 @@ _INDEX_HTML = r"""<!doctype html>
       "Complete": "Полнота",
       "Confirmed": "Подтверждено",
       "Not confirmed": "Не подтверждено",
-      "Truncated": "Обрезано"
+      "Truncated": "Обрезано",
+      "First run guide": "Инструкция первого запуска",
+      "Recent activity": "Недавняя активность",
+      "200 or 200, 201": "200 или 201",
+      "200 or 200, 202": "200 или 202",
+      "repository": "репозиторий",
+      "organization-or-user": "организация или пользователь",
+      "Invalid YAML": "Некорректный YAML",
+      "confirmed": "подтверждено",
+      "conflicted": "противоречиво",
+      "incomplete": "неполно",
+      "unconfirmed": "не подтверждено",
+      "observed": "наблюдается",
+      "not evaluated": "не оценивалось",
+      "not verified": "не проверено",
+      "not available": "недоступно",
+      "disabled": "отключено"
     };
 
     let activeLanguage = (() => {
@@ -1003,6 +1019,39 @@ _INDEX_HTML = r"""<!doctype html>
           translated = "Записи провайдера не запрашивались. Выбор провайдера: " + trimmed.slice("No provider record was queried. Provider selection: ".length);
         }
       }
+        match = trimmed.match(/^(.+) · (\d+) event\(s\)$/);
+        if (match) {
+          const n = Number(match[2]);
+          const noun = n % 10 === 1 && n % 100 !== 11 ? "событие" :
+            n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14) ? "события" : "событий";
+          translated = match[1] + " · " + n + " " + noun;
+        }
+        match = trimmed.match(/^(.+) · invalid YAML$/);
+        if (match) translated = match[1] + " · некорректный YAML";
+        match = trimmed.match(/^(.+) · (\d+)\/(\d+) passed · ([\d.]+) ms$/);
+        if (match) translated = match[1] + " · пройдено " + match[2] + "/" + match[3] + " · " + match[4] + " мс";
+        match = trimmed.match(/^Business-state verification: (PASS|FAIL) · HTTP (.+)$/);
+        if (match) translated = "Проверка состояния: " + (match[1] === "PASS" ? "УСПЕХ" : "ОШИБКА") + " · HTTP " + match[2];
+        if (translated === undefined) {
+          const prefixes = {
+            "Matching records: ": "Совпавших записей: ",
+            "Matching runs: ": "Совпавших запусков: ",
+            "Selected: ": "Выбрано: ",
+            "Complete: ": "Полнота: ",
+            " · Complete: ": " · Полнота: ",
+            " · Root cause: ": " · Причина сбоя: ",
+            " · Records: ": " · Записей: ",
+            " · Matching: ": " · Совпало: ",
+            " · Returned: ": " · Получено: ",
+            " · Truncated: ": " · Обрезано: ",
+            " · Contradictions: ": " · Противоречий: ",
+            " · Divergences: ": " · Расхождений: ",
+            "Guarded replay: ": "Защищённый повторный запуск: "
+          };
+          for (const [prefix, ruPrefix] of Object.entries(prefixes)) {
+            if (trimmed.startsWith(prefix)) { translated = ruPrefix + trimmed.slice(prefix.length); break; }
+          }
+        }
       if (translated === undefined) translated = trimmed;
       return (source.match(/^\s*/)?.[0] || "") + translated + (source.match(/\s*$/)?.[0] || "");
     }
