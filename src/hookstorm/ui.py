@@ -1335,7 +1335,7 @@ _INDEX_HTML = r"""<!doctype html>
     function convertTimeInputs(nextUnit){
       const unit=nextUnit==="milliseconds"?"milliseconds":"seconds";
       const fields=[{id:"scenario-builder-delay",label:"Delay before each delivery",min:0,max:60000},{id:"scenario-builder-timeout",label:"Request timeout",min:1,max:300000},{id:"scenario-builder-backoff",label:"Retry delay",min:0,max:60000},{id:"scenario-builder-verify-timeout",label:"Verification timeout",min:1,max:300000}];
-      for(const field of fields){const input=$(field.id),label=document.querySelector('label[for="'+field.id+'"]');if(!input||!label)continue;const old=Number(input.value);if(Number.isFinite(old)){const ms=activeTimeUnit==="seconds"?old*1000:old;const val=unit==="seconds"?ms/1000:ms;input.value=String(Number(val.toFixed(unit==="seconds"?3:0)));}input.min=String(unit==="seconds"?field.min/1000:field.min);input.max=String(unit==="seconds"?field.max/1000:field.max);input.step=unit==="seconds"?"0.1":"1";setLocalizedText(label,field.label+(unit==="seconds"?" (seconds)":" (ms)"));}
+      for(const field of fields){const input=$(field.id),label=document.querySelector('label[for="'+field.id+'"]');if(!input||!label)continue;const old=Number(input.value);if(Number.isFinite(old)){const ms=activeTimeUnit==="seconds"?old*1000:old;const val=unit==="seconds"?ms/1000:ms;input.value=String(Number(val.toFixed(unit==="seconds"?3:0)));}input.min=String(unit==="seconds"?field.min/1000:field.min);input.max=String(unit==="seconds"?field.max/1000:field.max);input.step=unit==="seconds"?"0.001":"1";setLocalizedText(label,field.label+(unit==="seconds"?" (seconds)":" (ms)"));}
       activeTimeUnit=unit;
     }
     function timeValueMs(id){const v=Number($(id).value);return Number.isFinite(v)?Math.round(activeTimeUnit==="seconds"?v*1000:v):v;}
@@ -1348,7 +1348,7 @@ _INDEX_HTML = r"""<!doctype html>
     function saveSettings(){
       const target=$("setting-target").value.trim();if(!target){setLocalizedText($("settings-status"),"Enter a default receiver URL before saving.");$("settings-status").className="status visible error";showToast("Enter a default receiver URL before saving.","error");return;}
       let localTarget=false;
-      try{const parsed=new URL(target),host=parsed.hostname.toLowerCase();localTarget=parsed.protocol==="http:"&&(host==="localhost"||host==="127.0.0.1"||host.startsWith("127.")||host==="[::1]"||host==="::1");}catch(_error){}
+      try{const parsed=new URL(target),host=parsed.hostname.toLowerCase();localTarget=parsed.protocol==="http:"&&!parsed.username&&!parsed.password&&!parsed.search&&!parsed.hash&&(host==="localhost"||host==="127.0.0.1"||host.startsWith("127.")||host==="[::1]"||host==="::1");}catch(_error){}
       if(!localTarget){setLocalizedText($("settings-status"),"Use a local http:// URL for the default receiver.");$("settings-status").className="status visible error";showToast("Use a local http:// URL for the default receiver.","error");return;}
       targetInput.value=target;writePreference("hookstorm-default-target",target);writePreference("hookstorm-theme",$("setting-theme").value);writePreference("hookstorm-advanced-default",$("setting-advanced").checked);writePreference("hookstorm-time-unit",$("setting-time-unit").value);
       applyTheme($("setting-theme").value,false);if($("scenario-builder"))$("scenario-builder").open=$("setting-advanced").checked||!scenarioItems.some(x=>x.valid);
