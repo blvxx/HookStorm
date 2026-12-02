@@ -514,7 +514,7 @@ _INDEX_HTML = r"""<!doctype html>
 
   </style>
 </head>
-<body data-theme="minimal" data-appearance="dark">
+<body data-theme="minimal">
   <div class="app-layout">
     <aside class="app-sidebar" aria-label="HookStorm navigation">
       <a class="sidebar-brand" href="#start" aria-label="HookStorm Start">
