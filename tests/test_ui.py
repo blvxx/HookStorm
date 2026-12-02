@@ -147,7 +147,7 @@ def test_local_ui_exposes_app_sections_and_local_preferences(ui_server) -> None:
     assert 'id="settings-reset"' in html
     assert 'id="setting-advanced"' in html
     assert 'id="setting-time-unit"' in html
-    assert 'data-appearance="dark"' in html
+    assert 'readPreference("hookstorm-theme","dark")' in html
     assert "navigator.clipboard.writeText" in html
     assert "window.location.hash" in html
     assert 'data-copy-value="hookstorm ui --scenarios-dir examples"' in html
