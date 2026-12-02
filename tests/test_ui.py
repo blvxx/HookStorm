@@ -54,6 +54,12 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         assert response.status == 200
         assert "HookStorm" in html
         assert "Local Console" in html
+        assert '<meta name="color-scheme" content="light">' in html
+        assert '<body data-theme="minimal">' in html
+        assert '<details class="quickstart" aria-label="First run guide">' in html
+        assert '<details class="advanced-section">' in html
+        assert "Minimal, airy light interface" in html
+        assert "function revealInvestigationPanel()" in html
         assert "Download JSON" in html
         assert "Download Markdown" in html
         assert "Start with three small steps" in html
