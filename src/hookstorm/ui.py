@@ -43,7 +43,8 @@ from hookstorm.runner import run_scenario
 
 _MAX_REQUEST_BYTES = 16 * 1024
 _MAX_SCENARIO_EDITOR_BYTES = 1 * 1_048_576
-_MAX_EDITOR_REQUEST_BYTES = _MAX_SCENARIO_EDITOR_BYTES + 16 * 1024
+# JSON may expand each control character to a six-character escape sequence.
+_MAX_EDITOR_REQUEST_BYTES = _MAX_SCENARIO_EDITOR_BYTES * 6 + 16 * 1024
 _RUN_ID_PATTERN = re.compile(r"[A-Za-z0-9_-]{1,128}\Z")
 _SCENARIO_SUFFIXES = {".yaml", ".yml"}
 
@@ -3514,7 +3515,7 @@ def create_server(
                 else _MAX_REQUEST_BYTES
             )
             if length <= 0 or length > request_limit:
-                limit_label = "1 MiB" if request_path == "/api/scenarios/update" else "16 KiB"
+                limit_label = "6 MiB" if request_path == "/api/scenarios/update" else "16 KiB"
                 self._json(413, {
                     "error": f"Request body must be between 1 byte and {limit_label}."
                 })
