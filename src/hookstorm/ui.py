@@ -1644,7 +1644,17 @@ _INDEX_HTML = r"""<!doctype html>
     function selectScenarioFile(file) {
       const option = [...scenarioSelect.options].find(item => item.value === file && !item.disabled);
       if (!option) return;
+      const changed = scenarioSelect.value !== file;
       scenarioSelect.value = file;
+      if (changed) {
+        lastSetupPreflight = null;
+        lastSetupRunSuccess = null;
+        renderSetupPreflight(null);
+        setReceiverStatus(
+          lastReceiverReachable === true ? "online" : "unknown",
+          lastReceiverReachable === true ? "Receiver is reachable" : "Receiver not checked"
+        );
+      }
       updateRunButton();
       renderScenarioLibrary();
       updateSetupChecklist();
@@ -1760,6 +1770,7 @@ _INDEX_HTML = r"""<!doctype html>
           })
         });
         activeScenarioEditorSha256 = result.sha256;
+        invalidateSetupForTargetChange();
         await refreshAll();
         selectScenarioFile(activeScenarioEditorFile);
         setLocalizedText($("scenario-editor-status"), "Scenario saved and validated.");
