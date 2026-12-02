@@ -8,6 +8,7 @@ import pytest
 from hookstorm.config import (
     ScenarioError,
     load_scenario,
+    parse_scenario_text,
     scenario_fingerprint,
     validate_scenario,
 )
@@ -693,3 +694,37 @@ def test_rejects_yaml_nested_too_deep_to_parse(tmp_path) -> None:
 
     with pytest.raises(ScenarioError, match="nested too deeply to parse safely|128 nesting levels"):
         load_scenario(scenario_path)
+
+
+
+def test_parse_scenario_text_uses_same_validation_as_file_loading(tmp_path) -> None:
+    source = """version: 1
+name: text-loaded
+events:
+  - id: ping
+    event_id: evt_text_001
+    payload:
+      ok: true
+"""
+    parsed = parse_scenario_text(source, source_label="editor input")
+    scenario_file = tmp_path / "scenario.yaml"
+    scenario_file.write_text(source, encoding="utf-8")
+    assert parsed == load_scenario(scenario_file)
+
+
+def test_parse_scenario_text_rejects_duplicate_yaml_keys() -> None:
+    source = """version: 1
+name: duplicate-key
+name: overwritten
+events:
+  - id: ping
+    event_id: evt_duplicate_001
+"""
+    with pytest.raises(ScenarioError, match="Duplicate YAML key"):
+        parse_scenario_text(source, source_label="editor input")
+
+
+def test_parse_scenario_text_rejects_oversized_input() -> None:
+    source = " " * (16 * 1_048_576 + 1)
+    with pytest.raises(ScenarioError, match="exceeds the 16777216-byte limit"):
+        parse_scenario_text(source)

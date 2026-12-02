@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import ipaddress
 import json
 import logging
 import os
 import re
 import socket
+import tempfile
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -18,7 +20,12 @@ from urllib.parse import unquote, urlsplit
 import yaml
 
 from hookstorm import __version__
-from hookstorm.config import load_scenario, scenario_fingerprint, validate_scenario
+from hookstorm.config import (
+    load_scenario,
+    parse_scenario_text,
+    scenario_fingerprint,
+    validate_scenario,
+)
 from hookstorm.doctor import build_preflight_document, run_preflight
 from hookstorm.history import (
     HistoryError,
@@ -35,8 +42,43 @@ from hookstorm.report import render_html, render_json, render_junit
 from hookstorm.runner import run_scenario
 
 _MAX_REQUEST_BYTES = 16 * 1024
+_MAX_SCENARIO_EDITOR_BYTES = 1 * 1_048_576
+# JSON may expand each control character to a six-character escape sequence.
+_MAX_EDITOR_REQUEST_BYTES = _MAX_SCENARIO_EDITOR_BYTES * 6 + 16 * 1024
 _RUN_ID_PATTERN = re.compile(r"[A-Za-z0-9_-]{1,128}\Z")
 _SCENARIO_SUFFIXES = {".yaml", ".yml"}
+
+def _scenario_filename(name: str) -> str:
+    """Return a stable, filesystem-safe YAML filename for a scenario name."""
+    slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:48].strip("-")
+    if not slug:
+        slug = "scenario-" + hashlib.sha256(name.encode("utf-8")).hexdigest()[:8]
+    return f"{slug}.yaml"
+
+
+def _write_scenario_atomically(path: Path, content: str) -> None:
+    """Replace a scenario file atomically without exposing a partial YAML document."""
+    temporary_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            newline="\n",
+            dir=path.parent,
+            prefix=f".{path.stem}.",
+            suffix=".tmp",
+            delete=False,
+        ) as stream:
+            temporary_path = Path(stream.name)
+            stream.write(content)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary_path, path)
+    except OSError:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+        raise
+
 
 _INDEX_HTML = r"""<!doctype html>
 <html lang="en">
@@ -545,6 +587,69 @@ _INDEX_HTML = r"""<!doctype html>
     .setup-note code{color:var(--app-accent)}
     @media(max-width:620px){.setup-panel{padding:19px}.setup-heading{gap:10px}.setup-step{grid-template-columns:27px minmax(0,1fr);gap:10px}.setup-step .secondary,.setup-run-button{grid-column:2;justify-self:start;margin-top:2px}.setup-progress{width:40px;height:40px;flex-basis:40px}}
 
+
+    .scenario-library{display:grid;gap:12px;margin:17px 0 18px}
+    .scenario-library-toolbar{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:9px;align-items:center}
+    .scenario-library-toolbar input,.scenario-library-toolbar select{min-height:38px;padding:8px 11px;font-size:11px}
+    .scenario-library-count{color:var(--app-subtle);font-size:10px}
+    .scenario-library-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+    .scenario-card{display:grid;gap:9px;min-width:0;padding:13px;border:1px solid var(--app-line);border-radius:11px;background:var(--app-surface-soft)}
+    .scenario-card[data-selected="true"]{border-color:var(--app-accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--app-accent) 15%,transparent)}
+    .scenario-card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:9px}
+    .scenario-card-title{min-width:0;padding:0;border:0;background:transparent;color:var(--app-text);font-size:12px;font-weight:700;text-align:left;overflow-wrap:anywhere;cursor:pointer}
+    .scenario-card-file{margin-top:4px;color:var(--app-subtle);font-size:9px;overflow-wrap:anywhere}
+    .scenario-card-description{margin:0;color:var(--app-muted);font-size:10px;line-height:1.55;overflow-wrap:anywhere}
+    .scenario-card-meta{color:var(--app-subtle);font-size:9px}
+    .scenario-card-status{flex:0 0 auto;padding:4px 7px;border-radius:6px;background:var(--app-line);color:var(--app-muted);font-size:9px;font-weight:750}
+    .scenario-card-status.valid{color:var(--app-success);background:color-mix(in srgb,var(--app-success) 12%,transparent)}
+    .scenario-card-status.invalid{color:var(--app-danger);background:color-mix(in srgb,var(--app-danger) 12%,transparent)}
+    .scenario-card-actions{display:flex;flex-wrap:wrap;gap:6px}
+    .scenario-card-actions .secondary{padding:6px 8px;font-size:10px}
+    .scenario-library-empty{grid-column:1/-1;padding:16px;border:1px dashed var(--app-line);border-radius:9px;color:var(--app-muted);font-size:11px;line-height:1.6}
+    .scenario-editor,.scenario-duplicate{margin-top:12px;border:1px solid var(--app-line);border-radius:10px;background:var(--app-surface-soft)}
+    .scenario-editor>summary,.scenario-duplicate>summary{padding:12px 13px;color:var(--app-text);font-size:11px;font-weight:700;cursor:pointer}
+    .scenario-editor-body,.scenario-duplicate-body{padding:0 13px 13px}
+    .scenario-editor-body textarea{min-height:280px;font:11px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace}
+    .scenario-editor-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}
+    .scenario-editor-actions .primary,.scenario-editor-actions .secondary{width:auto;margin:0}
+    .scenario-editor-status{margin-top:8px}
+    .scenario-duplicate-row{display:flex;align-items:end;gap:8px}
+    .scenario-duplicate-row>div{flex:1;min-width:0}
+    .scenario-duplicate-row label{margin-top:0}
+    .scenario-duplicate-row .primary{width:auto;margin:0;white-space:nowrap}
+    @media(max-width:620px){.scenario-library-toolbar{grid-template-columns:1fr}.scenario-library-list{grid-template-columns:1fr}.scenario-duplicate-row{align-items:stretch;flex-direction:column}.scenario-duplicate-row .primary{width:100%}}
+      .runs-toolbar{display:grid;grid-template-columns:minmax(220px,2fr) repeat(3,minmax(125px,1fr)) auto;gap:8px;align-items:center;margin:15px 0 8px}
+    .runs-toolbar input,.runs-toolbar select{width:100%;min-width:0;margin:0}
+    .runs-toolbar .secondary{white-space:nowrap}
+    .runs-filter-summary{color:var(--app-muted,#91a0b8);font-size:12px;margin:7px 0 11px}
+    .run-progress{display:flex;align-items:center;gap:12px;border:1px solid var(--app-line,#28374e);border-radius:12px;padding:13px 15px;margin:14px 0;background:var(--app-surface-soft,#0f1727)}
+    .run-progress[hidden]{display:none}
+    .run-progress strong,.run-progress small{display:block}
+    .run-progress strong{font-size:13px;color:var(--app-text,#eaf0f8)}
+    .run-progress small{font-size:12px;color:var(--app-muted,#9aa8bd);margin-top:3px;line-height:1.5}
+    .run-progress-spinner{width:18px;height:18px;flex:0 0 18px;border:2px solid var(--app-line,#28374e);border-top-color:var(--app-accent,#8eb7ff);border-radius:50%;animation:hookstorm-spin .8s linear infinite}
+    @keyframes hookstorm-spin{to{transform:rotate(360deg)}}
+    .run-actions{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+    .run-actions .secondary,.run-guidance .secondary{width:auto;margin:0}
+    .run-verdict{font-size:16px;font-weight:750;line-height:1.5;margin:10px 0 4px;color:var(--app-text,#eaf0f8)}
+    .run-comparison,.run-guidance{border:1px solid var(--app-line,#28374e);border-radius:12px;padding:14px;margin:13px 0;background:var(--app-surface-soft,#0f1727)}
+    .run-comparison[hidden]{display:none}
+    .run-comparison[data-state="better"]{border-color:color-mix(in srgb,var(--app-success,#46c99e) 40%,var(--app-line,#28374e))}
+    .run-comparison[data-state="worse"]{border-color:color-mix(in srgb,var(--app-danger,#f07d86) 40%,var(--app-line,#28374e))}
+    .comparison-heading{font-size:13px;font-weight:800;color:var(--app-text,#eaf0f8)}
+    .comparison-note{font-size:12px;line-height:1.5;color:var(--app-muted,#9aa8bd);margin:7px 0}
+    .run-comparison-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+    .run-comparison-metric{border:1px solid var(--app-line,#28374e);border-radius:9px;padding:10px;min-width:0}
+    .run-comparison-metric span,.run-comparison-metric strong,.run-comparison-metric small{display:block}
+    .run-comparison-metric span{font-size:11px;color:var(--app-muted,#9aa8bd)}
+    .run-comparison-metric strong{font-size:17px;margin:5px 0;color:var(--app-text,#eaf0f8)}
+    .run-comparison-metric small{font-size:10px;color:var(--app-subtle,#71819a);overflow-wrap:anywhere}
+    .run-guidance>strong{display:block;font-size:12px;margin:4px 0}
+    .run-guidance p{font-size:12px;color:var(--app-muted,#9aa8bd);line-height:1.55;margin:5px 0 10px}
+    .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+    @media(max-width:850px){.runs-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}.runs-toolbar input{grid-column:1/-1}}
+    @media(max-width:560px){.runs-toolbar{grid-template-columns:1fr}.runs-toolbar input{grid-column:auto}.run-comparison-grid{grid-template-columns:1fr}.run-actions .secondary{flex:1 1 100%}}
+    @media(prefers-reduced-motion:reduce){.run-progress-spinner{animation:none}}
   </style>
 </head>
 <body data-theme="minimal">
@@ -641,6 +746,41 @@ _INDEX_HTML = r"""<!doctype html>
         <select id="scenario"><option value="">Loading scenarios…</option></select>
         <div class="help" id="scenario-help">Choose a scenario from the configured directory.</div>
         <div class="scenario-empty" id="scenario-empty" role="status" hidden></div>
+        <section class="scenario-library" aria-label="Scenario library">
+          <div class="scenario-library-toolbar">
+            <input id="scenario-search" type="search" placeholder="Search scenarios by name or file…" autocomplete="off">
+            <select id="scenario-filter" aria-label="Filter scenarios">
+              <option value="all">All scenarios</option>
+              <option value="valid">Valid only</option>
+              <option value="invalid">Invalid only</option>
+            </select>
+          </div>
+          <div class="scenario-library-count" id="scenario-library-count" aria-live="polite"></div>
+          <div class="scenario-library-list" id="scenario-library-list"></div>
+        </section>
+        <details class="scenario-editor" id="scenario-editor">
+          <summary>Edit selected YAML</summary>
+          <div class="scenario-editor-body">
+            <p class="field-help">Edit the complete scenario file. HookStorm validates the YAML before saving; the selected file is updated atomically. Do not put secrets, API keys, or real customer data in scenario files.</p>
+            <textarea id="scenario-editor-content" rows="16" maxlength="1048576" spellcheck="false" placeholder="Select Edit YAML on a valid scenario to load its contents." disabled></textarea>
+            <div class="scenario-editor-actions">
+              <button class="primary" id="scenario-editor-save" type="button" disabled>Validate and save changes</button>
+              <button class="secondary" id="scenario-editor-reload" type="button" disabled>Reload from disk</button>
+            </div>
+            <div class="status scenario-editor-status" id="scenario-editor-status" role="status" aria-live="polite"></div>
+          </div>
+        </details>
+        <details class="scenario-duplicate" id="scenario-duplicate">
+          <summary>Duplicate selected scenario</summary>
+          <div class="scenario-duplicate-body">
+            <div class="scenario-duplicate-row">
+              <div><label for="scenario-duplicate-name">New scenario name</label><input id="scenario-duplicate-name" type="text" maxlength="120" placeholder="Copy of payment retry"></div>
+              <button class="primary" id="scenario-duplicate-submit" type="button">Create duplicate</button>
+            </div>
+            <div class="status" id="scenario-duplicate-status" role="status" aria-live="polite"></div>
+            <p class="field-help">The original file remains unchanged. The duplicate keeps the same event IDs and delivery behavior; review them before running against a receiver that keeps global deduplication state.</p>
+          </div>
+        </details>
         <details class="scenario-builder" id="scenario-builder">
           <summary>Create a scenario with a simple form</summary>
           <form id="scenario-create-form">
@@ -716,15 +856,31 @@ _INDEX_HTML = r"""<!doctype html>
       <div class="stat"><div class="stat-label">Successful runs</div><div class="stat-value" id="stat-pass">—</div><div class="stat-note">Within this view</div></div>
       <div class="stat"><div class="stat-label">HTTP attempts</div><div class="stat-value" id="stat-attempts">—</div><div class="stat-note">Across recent runs</div></div>
     </section>
-<div class="panel">
-          <div class="panel-head">
-            <div><div class="eyebrow">02 / Local database</div><h2 style="margin-top:5px">Recent runs</h2></div>
-            <button class="secondary" id="refresh" type="button">Refresh</button>
-          </div>
-          <div id="history" class="history-list"><div class="empty">Loading run history…</div></div>
-          <div id="detail" class="detail" hidden></div>
-        </div>
-        </section>
+    <div class="panel">
+      <div class="panel-head">
+        <div><div class="eyebrow">02 / Local database</div><h2 style="margin-top:5px">Recent runs</h2><p class="subhead">Search, filter and inspect each local test run.</p></div>
+        <button class="secondary" id="refresh" type="button">Refresh</button>
+      </div>
+      <div id="run-progress" class="run-progress" role="status" aria-live="polite" hidden>
+        <span class="run-progress-spinner" aria-hidden="true"></span>
+        <span><strong>Run in progress</strong><small>HookStorm is delivering this test. Results will appear here when the run finishes.</small></span>
+      </div>
+      <div class="runs-toolbar" aria-label="Run history filters">
+        <label class="sr-only" for="runs-search">Search runs</label>
+        <input id="runs-search" type="search" placeholder="Search runs by scenario or ID" autocomplete="off">
+        <label class="sr-only" for="runs-status">Filter by result</label>
+        <select id="runs-status"><option value="all">All results</option><option value="success">Successful</option><option value="failed">Failed</option></select>
+        <label class="sr-only" for="runs-period">Filter by date</label>
+        <select id="runs-period"><option value="all">Any time</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select>
+        <label class="sr-only" for="runs-sort">Sort runs</label>
+        <select id="runs-sort"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="slowest">Longest first</option></select>
+        <button class="secondary" id="runs-clear-filters" type="button">Clear filters</button>
+      </div>
+      <div id="runs-filter-summary" class="runs-filter-summary" role="status" aria-live="polite">Showing 0 of 0 runs</div>
+      <div id="history" class="history-list"><div class="empty">Loading run history…</div></div>
+      <div id="detail" class="detail" hidden></div>
+    </div>
+    </section>
         <section class="page-view" id="page-debug" data-page-view="debug" hidden>
 <details class="advanced-section">
       <summary><span>Saved analysis</span><small>Compare reports and recurring issues</small></summary>
@@ -956,6 +1112,26 @@ _INDEX_HTML = r"""<!doctype html>
       "First test completed successfully":"Первый тест успешно завершён","First test failed":"Первый тест завершился с ошибкой",
       "Configuration ready":"Конфигурация готова","No receiver check has been run yet.":"Проверка приёмника ещё не выполнялась.",
       "Choose a scenario first":"Сначала выберите сценарий","Run a setup check first":"Сначала проверьте настройки",
+      "Scenario library":"Библиотека сценариев","Search scenarios by name or file…":"Поиск сценариев по названию или файлу…",
+      "All scenarios":"Все сценарии","Valid only":"Только корректные","Invalid only":"Только с ошибками",
+      "No scenarios match this filter.":"Нет сценариев, соответствующих фильтру.",
+      "No scenarios are available in this folder.":"В этой папке нет сценариев.",
+      "Edit selected YAML":"Редактировать выбранный YAML","Edit YAML":"Редактировать YAML",
+      "Edit the complete scenario file. HookStorm validates the YAML before saving; the selected file is updated atomically.":"Редактируйте весь файл сценария. HookStorm проверит YAML перед сохранением; выбранный файл обновляется атомарно.",
+      "Select Edit YAML on a valid scenario to load its contents.":"Нажмите «Редактировать YAML» у корректного сценария, чтобы загрузить его содержимое.",
+      "Validate and save changes":"Проверить и сохранить","Reload from disk":"Загрузить с диска",
+      "Duplicate selected scenario":"Создать копию сценария","New scenario name":"Название нового сценария",
+      "Copy of payment retry":"Копия сценария повторной оплаты","Create duplicate":"Создать копию",
+      "The original file remains unchanged. The duplicate keeps the same event IDs and delivery behavior; review them before running against a receiver that keeps global deduplication state.":"Исходный файл не изменяется. Копия сохраняет ID событий и параметры доставки; проверьте их перед запуском на приёмнике с общей историей дедупликации.",
+      "Scenario saved and validated.":"Сценарий проверен и сохранён.","Scenario duplicated.":"Копия сценария создана.",
+      "Duplicate":"Создать копию","Select":"Выбрать","Selected":"Выбрано","YAML validation required":"Требуется исправить YAML",
+      "Validating and saving scenario…":"Проверка и сохранение сценария…",
+      "Reloaded scenario from disk.":"Сценарий повторно загружен с диска.","Choose a valid scenario before editing.":"Перед редактированием выберите корректный сценарий.",
+      "Choose a valid scenario to duplicate.":"Выберите корректный сценарий для копирования.",
+      "This scenario changed on disk since you opened it. Reload it before saving.":"Файл изменился на диске после открытия. Загрузите его заново перед сохранением.",
+      "Valid":"Корректный","Invalid":"Ошибка","Fix YAML":"Исправить YAML",
+      "Choose a scenario before editing.":"Перед редактированием выберите сценарий.",
+      "Scenario YAML loaded. Edit the file, then validate and save.":"YAML сценария загружен. Исправьте файл и проверьте его перед сохранением.",
       "HOOKSTORM WORKSPACE":"РАБОЧЕЕ ПРОСТРАНСТВО HOOKSTORM","Your local webhook testing workspace":"Локальное пространство для проверки вебхуков",
       "Create a test and choose how delivery should behave":"Создайте тест и выберите поведение доставки","Review outcomes, attempts and regressions":"Изучайте результаты, попытки и регрессии",
       "Trace a failed delivery using local and provider evidence":"Находите причины сбоев по локальным данным и данным провайдера","Plain-language concepts and keyboard shortcuts":"Понятные объяснения и горячие клавиши",
@@ -1232,7 +1408,54 @@ _INDEX_HTML = r"""<!doctype html>
       "failed": "с ошибкой",
       "not queried": "не запрашивался",
       "not selected": "не выбран",
-      "run": "запуск"
+      "run": "запуск",
+      "Search runs": "Поиск запусков",
+      "Search runs by scenario or ID": "Поиск запусков по сценарию или ID",
+      "Filter by result": "Фильтр по результату",
+      "Filter by date": "Фильтр по дате",
+      "Sort runs": "Сортировка запусков",
+      "All results": "Все результаты",
+      "Successful": "Успешные",
+      "Failed": "С ошибками",
+      "Any time": "За всё время",
+      "Last 7 days": "Последние 7 дней",
+      "Last 30 days": "Последние 30 дней",
+      "Newest first": "Сначала новые",
+      "Oldest first": "Сначала старые",
+      "Longest first": "Сначала долгие",
+      "Clear filters": "Сбросить фильтры",
+      "No runs match these filters.": "Нет запусков, соответствующих фильтрам.",
+      "No runs in local history yet. Run a test from Tests to see the result here.": "В локальной истории пока нет запусков. Запустите тест в разделе Tests, и результат появится здесь.",
+      "Create a test": "Создать тест",
+      "Run in progress": "Тест выполняется",
+      "HookStorm is delivering this test. Results will appear here when the run finishes.": "HookStorm отправляет тестовое событие. Результат появится здесь после завершения запуска.",
+      "Run again": "Запустить снова",
+      "Compare with previous": "Сравнить с предыдущим",
+      "Set as baseline": "Закрепить как базовый",
+      "Baseline set · this session": "Базовый запуск закреплён · текущий сеанс",
+      "Compare with baseline": "Сравнить с базовым",
+      "Copy Markdown summary": "Копировать сводку Markdown",
+      "No previous run with the same scenario version was found.": "Не найден предыдущий запуск с той же версией сценария.",
+      "These runs use different scenario versions and cannot be compared here.": "В этих запусках разные версии сценария; здесь их сравнить нельзя.",
+      "Quick summary comparison": "Краткое сравнение",
+      "Failed deliveries": "Ошибочные доставки",
+      "Pass rate": "Доля успешных",
+      "p95 delivery time": "Время доставки p95",
+      "BETTER": "ЛУЧШЕ",
+      "SAME": "БЕЗ ИЗМЕНЕНИЙ",
+      "WORSE": "ХУЖЕ",
+      "What happened": "Что произошло",
+      "What to try next": "Что попробовать дальше",
+      "The delivery did not pass its expected checks. Last response: HTTP ": "Доставка не прошла ожидаемые проверки. Последний ответ: HTTP ",
+      " on attempt ": " · попытка ",
+      "Review the receiver logs around the run time, then open an investigation for the failed event.": "Проверьте логи приёмника за время запуска и откройте расследование для этого события.",
+      "Investigate failure": "Исследовать сбой",
+      "Run in progress. This may take a little while.": "Запуск выполняется. Это может занять некоторое время.",
+      "The original scenario version is not available. Choose a matching version in Tests before running again.": "Исходная версия сценария недоступна. Перед повторным запуском выберите соответствующую версию в разделе Tests.",
+      "Run this exact saved scenario version against the recorded local target.": "Запустить именно эту сохранённую версию сценария на указанном локальном адресе.",
+      "Choose a local receiver URL before running again.": "Перед повторным запуском укажите локальный адрес приёмника.",
+      "Pin a run as the baseline first.": "Сначала закрепите один из запусков как базовый.",
+      "This run is already the pinned baseline, so it cannot be compared against itself.": "Этот запуск уже закреплён как базовый, поэтому его нельзя сравнивать с самим собой."
     };
 
     let activeLanguage = (() => {
@@ -1252,7 +1475,32 @@ _INDEX_HTML = r"""<!doctype html>
       const trimmed = source.trim();
       if (!trimmed) return source;
       let translated = RU_TRANSLATIONS[trimmed];
+       if (activeLanguage === "ru" && trimmed.startsWith("Showing ")) {
+        const showing = trimmed.match(/^Showing (\d+) of (\d+) runs$/);
+        translated = showing
+          ? "Показано " + showing[1] + " из " + showing[2] + " запусков"
+          : "Показано: " + trimmed.slice(8);
+      }
       let match;
+      if (translated === undefined) {
+        match = trimmed.match(/^✓ (\d+) of (\d+) events delivered$/);
+        if (match) translated = "✓ Доставлено событий: " + match[1] + " из " + match[2];
+        match = trimmed.match(/^✕ Delivery test failed · (\d+)\/(\d+) passed$/);
+        if (match) translated = "✕ Тест доставки не пройден · успешно " + match[1] + "/" + match[2];
+        match = trimmed.match(/^Quick summary comparison · (BETTER|SAME|WORSE)$/);
+        if (match) translated = "Краткое сравнение · " + (RU_TRANSLATIONS[match[1]] || match[1]);
+        match = trimmed.match(/^Compared with (.+)\. Same scenario version; based on failed deliveries and p95 delivery time only\.$/);
+        if (match) {
+          const comparisonTarget = match[1]
+            .replace(/^the previous run/, "предыдущим запуском")
+            .replace(/^the pinned baseline/, "закреплённым базовым запуском");
+          translated = "Сравнение с " + comparisonTarget + ". Версия сценария совпадает; учитываются число ошибок и время доставки p95.";
+        }
+        match = trimmed.match(/^The delivery did not pass its expected checks\. Last response: HTTP (.+) on attempt (\d+)\.$/);
+        if (match) translated = "Доставка не прошла ожидаемые проверки. Последний ответ: HTTP " + match[1] + ", попытка " + match[2] + ".";
+        match = trimmed.match(/^Previous: (.+)$/);
+        if (match) translated = "Ранее: " + match[1];
+      }
       if (translated === undefined) {
         match = trimmed.match(/^Found (\d+) valid scenario\(s\) in the configured directory\.$/);
         if (match) {
@@ -1274,6 +1522,10 @@ _INDEX_HTML = r"""<!doctype html>
         if (match) translated = "TCP-соединение установлено: " + match[1] + ":" + match[2] + ". Это подтверждает, что процесс принимает соединения; маршрут и ответ проверит запуск сценария.";
         match = trimmed.match(/^Event ID: (.+) · duplicate (\d+)$/);
         if (match) translated = "ID события: " + match[1] + " · повтор: " + match[2];
+        match = trimmed.match(/^Delivery failed: receiver returned HTTP (.+) on attempt (\d+)$/);
+        if (match) translated = "Сбой доставки: приёмник вернул HTTP " + match[1] + " при попытке " + match[2];
+        match = trimmed.match(/^Attempt (\d+) · \+([\d.]+) ms · HTTP (.+) · ([\d.]+) ms$/);
+        if (match) translated = "Попытка " + match[1] + " · +" + match[2] + " мс · HTTP " + match[3] + " · " + match[4] + " мс";
         match = trimmed.match(/^Attempt (\d+) · HTTP (.+) · ([\d.]+) ms$/);
         if (match) translated = "Попытка " + match[1] + " · HTTP " + match[2] + " · " + match[3] + " мс";
         match = trimmed.match(/^Run ID: (.+)$/);
@@ -1511,6 +1763,214 @@ _INDEX_HTML = r"""<!doctype html>
       box.className = "status visible " + kind;
     }
 
+    let activeScenarioEditorFile = null;
+    let activeScenarioEditorSha256 = null;
+    let activeScenarioDuplicateFile = null;
+
+    function selectScenarioFile(file) {
+      const option = [...scenarioSelect.options].find(item => item.value === file && !item.disabled);
+      if (!option) return;
+      const changed = scenarioSelect.value !== file;
+      scenarioSelect.value = file;
+      if (changed) {
+        lastSetupPreflight = null;
+        lastSetupRunSuccess = null;
+        renderSetupPreflight(null);
+        setReceiverStatus(
+          lastReceiverReachable === true ? "online" : "unknown",
+          lastReceiverReachable === true ? "Receiver is reachable" : "Receiver not checked"
+        );
+      }
+      updateRunButton();
+      renderScenarioLibrary();
+      updateSetupChecklist();
+    }
+
+    function renderScenarioLibrary() {
+      const container = $("scenario-library-list");
+      if (!container) return;
+      const query = $("scenario-search").value.trim().toLowerCase();
+      const filter = $("scenario-filter").value;
+      const matches = scenarioItems.filter(item => {
+        if (filter === "valid" && !item.valid) return false;
+        if (filter === "invalid" && item.valid) return false;
+        return !query || [item.name, item.file, item.description || ""]
+          .some(value => String(value).toLowerCase().includes(query));
+      });
+      setLocalizedText($("scenario-library-count"), activeLanguage === "ru"
+        ? "Сценарии: " + matches.length + " / " + scenarioItems.length
+        : "Scenarios: " + matches.length + " / " + scenarioItems.length);
+      container.replaceChildren();
+      if (!matches.length) {
+        const emptyMessage = scenarioItems.length ? "No scenarios match this filter." : "No scenarios are available in this folder.";
+        container.appendChild(node("div", "scenario-library-empty", emptyMessage));
+        return;
+      }
+      for (const item of matches) {
+        const card = node("article", "scenario-card");
+        card.dataset.selected = String(scenarioSelect.value === item.file);
+        const top = node("div", "scenario-card-top");
+        const identity = node("div");
+        const title = node("button", "scenario-card-title", item.name || item.file);
+        title.type = "button";
+        title.disabled = !item.valid;
+        if (item.valid) title.addEventListener("click", () => selectScenarioFile(item.file));
+        const filename = node("div", "scenario-card-file", item.file);
+        identity.append(title, filename);
+        const badge = node("span", "scenario-card-status " + (item.valid ? "valid" : "invalid"), item.valid ? "Valid" : "Invalid");
+        top.append(identity, badge);
+        card.appendChild(top);
+        if (item.description) card.appendChild(node("p", "scenario-card-description", item.description));
+        card.appendChild(node("div", "scenario-card-meta", item.valid ? (item.events + " event(s)") : "YAML validation required"));
+        {
+          const actions = node("div", "scenario-card-actions");
+          const selectButton = node("button", "secondary", scenarioSelect.value === item.file ? "Selected" : "Select");
+          selectButton.type = "button";
+          selectButton.disabled = scenarioSelect.value === item.file;
+          selectButton.addEventListener("click", () => selectScenarioFile(item.file));
+          const editButton = node("button", "secondary", item.valid ? "Edit YAML" : "Fix YAML");
+          editButton.type = "button";
+          editButton.addEventListener("click", () => openScenarioEditor(item.file));
+          actions.appendChild(editButton);
+          if (item.valid) {
+            const duplicateButton = node("button", "secondary", "Duplicate");
+            duplicateButton.type = "button";
+            duplicateButton.addEventListener("click", () => openScenarioDuplicate(item.file));
+            actions.prepend(selectButton);
+            actions.appendChild(duplicateButton);
+          }
+          card.appendChild(actions);
+        }
+        container.appendChild(card);
+      }
+    }
+
+    async function openScenarioEditor(file) {
+      const selected = file || scenarioSelect.value;
+      const item = scenarioItems.find(entry => entry.file === selected);
+      if (!item) {
+        showToast("Choose a scenario before editing.", "info");
+        return;
+      }
+      if (item.valid) selectScenarioFile(selected);
+      navigateToPage("tests");
+      $("scenario-editor").open = true;
+      activeScenarioEditorFile = selected;
+      activeScenarioEditorSha256 = null;
+      $("scenario-editor-content").value = "";
+      $("scenario-editor-content").disabled = true;
+      $("scenario-editor-save").disabled = true;
+      $("scenario-editor-reload").disabled = true;
+      $("scenario-editor-status").className = "status";
+      try {
+        const result = await api("/api/scenarios/" + encodeURIComponent(selected));
+        activeScenarioEditorSha256 = result.sha256;
+        $("scenario-editor-content").value = result.yaml;
+        $("scenario-editor-content").disabled = false;
+        $("scenario-editor-save").disabled = false;
+        $("scenario-editor-reload").disabled = false;
+        if (result.validation_error) {
+          setLocalizedText($("scenario-editor-status"), result.validation_error);
+          $("scenario-editor-status").className = "status visible error";
+        } else {
+          setLocalizedText($("scenario-editor-status"), "Scenario YAML loaded. Edit the file, then validate and save.");
+          $("scenario-editor-status").className = "status visible info";
+        }
+        $("scenario-editor-content").focus();
+      } catch (error) {
+        setLocalizedText($("scenario-editor-status"), error.message);
+        $("scenario-editor-status").className = "status visible error";
+      }
+    }
+
+    async function saveScenarioEditor() {
+      if (!activeScenarioEditorFile || !activeScenarioEditorSha256) {
+        setLocalizedText($("scenario-editor-status"), "Choose a valid scenario before editing.");
+        $("scenario-editor-status").className = "status visible error";
+        return;
+      }
+      const button = $("scenario-editor-save");
+      button.disabled = true;
+      $("scenario-editor-reload").disabled = true;
+      setLocalizedText($("scenario-editor-status"), "Validating and saving scenario…");
+      $("scenario-editor-status").className = "status visible info";
+      try {
+        const result = await api("/api/scenarios/update", {
+          method: "POST",
+          headers: {"Content-Type": "application/json", "X-HookStorm-Request": "1"},
+          body: JSON.stringify({
+            scenario: activeScenarioEditorFile,
+            expected_sha256: activeScenarioEditorSha256,
+            yaml: $("scenario-editor-content").value
+          })
+        });
+        activeScenarioEditorSha256 = result.sha256;
+        invalidateSetupForTargetChange();
+        await refreshAll();
+        selectScenarioFile(activeScenarioEditorFile);
+        setLocalizedText($("scenario-editor-status"), "Scenario saved and validated.");
+        $("scenario-editor-status").className = "status visible success";
+        showToast("Scenario saved and validated.", "success");
+      } catch (error) {
+        setLocalizedText($("scenario-editor-status"), error.message);
+        $("scenario-editor-status").className = "status visible error";
+      } finally {
+        button.disabled = false;
+        $("scenario-editor-reload").disabled = !activeScenarioEditorFile;
+      }
+    }
+
+    function openScenarioDuplicate(file) {
+      const item = scenarioItems.find(entry => entry.file === file && entry.valid);
+      if (!item) {
+        showToast("Choose a valid scenario to duplicate.", "info");
+        return;
+      }
+      selectScenarioFile(item.file);
+      activeScenarioDuplicateFile = item.file;
+      $("scenario-duplicate-name").value = "Copy of " + item.name;
+      $("scenario-duplicate").open = true;
+      $("scenario-duplicate-status").className = "status";
+      navigateToPage("tests");
+      $("scenario-duplicate-name").focus();
+      $("scenario-duplicate-name").select();
+    }
+
+    async function duplicateScenario() {
+      const name = $("scenario-duplicate-name").value.trim();
+      if (!activeScenarioDuplicateFile || !name) {
+        setLocalizedText($("scenario-duplicate-status"), "Choose a valid scenario to duplicate.");
+        $("scenario-duplicate-status").className = "status visible error";
+        return;
+      }
+      const button = $("scenario-duplicate-submit");
+      button.disabled = true;
+      try {
+        const result = await api("/api/scenarios/duplicate", {
+          method: "POST",
+          headers: {"Content-Type": "application/json", "X-HookStorm-Request": "1"},
+          body: JSON.stringify({scenario: activeScenarioDuplicateFile, name})
+        });
+        await refreshAll();
+        selectScenarioFile(result.scenario.file);
+        $("scenario-duplicate").open = false;
+        showToast("Scenario duplicated.", "success");
+      } catch (error) {
+        setLocalizedText($("scenario-duplicate-status"), error.message);
+        $("scenario-duplicate-status").className = "status visible error";
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    $("scenario-search").addEventListener("input", renderScenarioLibrary);
+    $("scenario-filter").addEventListener("change", renderScenarioLibrary);
+    $("scenario-editor-save").addEventListener("click", saveScenarioEditor);
+    $("scenario-editor-reload").addEventListener("click", () => {
+      if (activeScenarioEditorFile) openScenarioEditor(activeScenarioEditorFile);
+    });
+    $("scenario-duplicate-submit").addEventListener("click", duplicateScenario);
+
     function renderScenarios(items) {
       scenarioItems = Array.isArray(items) ? items.slice() : [];
       const previousScenario = scenarioSelect.value;
@@ -1563,32 +2023,82 @@ _INDEX_HTML = r"""<!doctype html>
         emptyState.hidden = true;
       }
       updateRunButton();
+      renderScenarioLibrary();
     }
+
+    let pinnedBaselineRunId = null;
 
     function renderHistory(items) {
       runItems = Array.isArray(items) ? items.slice() : [];
-      $("stats").hidden = !items.length;
-      $("stat-runs").textContent = String(items.length);
-      $("stat-pass").textContent = String(items.filter((item) => item.success).length);
-      $("stat-attempts").textContent = String(items.reduce((sum, item) => sum + Number(item.attempts || 0), 0));
+      $("stats").hidden = !runItems.length;
+      $("stat-runs").textContent = String(runItems.length);
+      $("stat-pass").textContent = String(runItems.filter((item) => item.success).length);
+      $("stat-attempts").textContent = String(runItems.reduce((sum, item) => sum + Number(item.attempts || 0), 0));
       const runSelect = $("investigation-run-id");
       const selectedRun = runSelect.value;
       runSelect.replaceChildren();
-      const runPlaceholder = node("option", "", items.length ? "Select a local run…" : "No local runs yet");
+      const runPlaceholder = node("option", "", runItems.length ? "Select a local run…" : "No local runs yet");
       runPlaceholder.value = "";
       runSelect.appendChild(runPlaceholder);
-      for (const item of items) {
+      for (const item of runItems) {
         const option = node("option", "", (item.scenario || "Run") + " · " + item.run_id + " · " + (item.passed || 0) + "/" + (item.total_deliveries || 0));
         option.value = item.run_id;
         runSelect.appendChild(option);
       }
       if (selectedRun) runSelect.value = selectedRun;
+      renderFilteredHistory();
+    }
+
+    function renderFilteredHistory() {
+      const query = ($("runs-search").value || "").trim().toLowerCase();
+      const status = $("runs-status").value;
+      const period = $("runs-period").value;
+      const sort = $("runs-sort").value;
+      const cutoff = period === "all" ? null : Date.now() - Number(period) * 24 * 60 * 60 * 1000;
+      const filtered = runItems.filter((item) => {
+        if (status === "success" && !item.success) return false;
+        if (status === "failed" && item.success) return false;
+        if (cutoff !== null) {
+          const timestamp = Date.parse(item.started_at || "");
+          if (Number.isFinite(timestamp) && timestamp < cutoff) return false;
+        }
+        if (query) {
+          const haystack = [item.scenario, item.run_id, item.started_at, item.target]
+            .filter(Boolean).join(" ").toLowerCase();
+          if (!haystack.includes(query)) return false;
+        }
+        return true;
+      });
+      filtered.sort((a, b) => {
+        if (sort === "oldest") return Date.parse(a.started_at || "") - Date.parse(b.started_at || "");
+        if (sort === "slowest") return Number(b.duration_ms || 0) - Number(a.duration_ms || 0);
+        return Date.parse(b.started_at || "") - Date.parse(a.started_at || "");
+      });
+      setLocalizedText($("runs-filter-summary"), "Showing " + filtered.length + " of " + runItems.length + " runs");
       historyBox.replaceChildren();
-      if (!items.length) {
-        historyBox.appendChild(node("div", "empty", "No runs in local history yet. Select a scenario and run it against your local receiver."));
+      if (!filtered.length) {
+        historyBox.appendChild(node("div", "empty", runItems.length
+          ? "No runs match these filters."
+          : "No runs in local history yet. Run a test from Tests to see the result here."));
+        const action = node("button", "secondary", runItems.length ? "Clear filters" : "Create a test");
+        action.type = "button";
+        action.addEventListener("click", () => {
+          if (runItems.length) {
+            $("runs-search").value = "";
+            $("runs-status").value = "all";
+            $("runs-period").value = "all";
+            $("runs-sort").value = "newest";
+            renderFilteredHistory();
+          } else {
+            navigateToPage("tests");
+            $("scenario-builder").open = true;
+            $("scenario-builder-name").focus();
+          }
+        });
+        historyBox.appendChild(action);
         return;
       }
-      for (const item of items) {
+      for (const item of filtered) {
         const button = node("button", "history-item");
         button.type = "button";
         const info = node("div");
@@ -1601,16 +2111,245 @@ _INDEX_HTML = r"""<!doctype html>
       }
     }
 
+    function openInvestigationForDelivery(run, delivery) {
+      $("investigation-event-id").value = delivery.event_id || "";
+      $("investigation-run-id").value = run.run_id || "";
+      const scenarioOptions = Array.from($("investigation-scenario").options);
+      const matchingScenario = typeof run.scenario_fingerprint === "string"
+        ? scenarioOptions.find((option) => option.dataset.fingerprint === run.scenario_fingerprint)
+        : scenarioOptions.find((option) => option.dataset.name === run.scenario);
+      if (matchingScenario) $("investigation-scenario").value = matchingScenario.value;
+      revealInvestigationPanel();
+      $("investigation-event-id").focus();
+    }
+
+    function runMetrics(run) {
+      const summary = run.summary || {};
+      const deliveries = Array.isArray(run.deliveries) ? run.deliveries : [];
+      const samples = deliveries.map((delivery) =>
+        (delivery.attempts || []).reduce((total, attempt) => total + Number(attempt.latency_ms || 0), 0)
+      ).sort((a, b) => a - b);
+      const index = Math.max(0, Math.min(samples.length - 1, Math.ceil(samples.length * 0.95) - 1));
+      const total = Number(summary.total_deliveries ?? deliveries.length);
+      const passed = Number(summary.passed || 0);
+      return {
+        total,
+        passed,
+        failed: Number(summary.failed ?? Math.max(0, total - passed)),
+        passRate: total ? Math.round((passed / total) * 10000) / 100 : 0,
+        p95: samples.length ? Math.round(samples[index] * 100) / 100 : 0
+      };
+    }
+
+    function renderQuickComparison(current, baseline, description) {
+      const panel = $("run-comparison");
+      panel.replaceChildren();
+      panel.hidden = false;
+      if (!baseline) {
+        panel.appendChild(node("strong", "", "No previous run with the same scenario version was found."));
+        return;
+      }
+      if (!current.scenario_fingerprint || !baseline.scenario_fingerprint ||
+          current.scenario_fingerprint !== baseline.scenario_fingerprint) {
+        panel.appendChild(node("strong", "", "These runs use different scenario versions and cannot be compared here."));
+        return;
+      }
+      const now = runMetrics(current);
+      const before = runMetrics(baseline);
+      const p95Change = before.p95 > 0 ? ((now.p95 - before.p95) / before.p95) * 100 : 0;
+      const worse = now.failed > before.failed || p95Change > 20;
+      const better = now.failed < before.failed || p95Change < -20;
+      const state = worse ? "WORSE" : better ? "BETTER" : "SAME";
+      panel.dataset.state = state.toLowerCase();
+      panel.appendChild(node("div", "comparison-heading", "Quick summary comparison · " + state));
+      panel.appendChild(node("p", "comparison-note", "Compared with " + description + ". Same scenario version; based on failed deliveries and p95 delivery time only."));
+      const grid = node("div", "run-comparison-grid");
+      for (const [label, oldValue, newValue] of [
+        ["Failed deliveries", before.failed, now.failed],
+        ["Pass rate", before.passRate + "%", now.passRate + "%"],
+        ["p95 delivery time", before.p95.toFixed(2) + " ms", now.p95.toFixed(2) + " ms"]
+      ]) {
+        const metric = node("div", "run-comparison-metric");
+        metric.append(node("span", "", label), node("strong", "", String(newValue)), node("small", "", "Previous: " + oldValue));
+        grid.appendChild(metric);
+      }
+      panel.appendChild(grid);
+      panel.appendChild(node("p", "comparison-note", "This is a quick summary check, not the full event-level history comparison."));
+    }
+
+    async function compareWithPreviousRun(run, button) {
+      button.disabled = true;
+      try {
+        if (!run.scenario_fingerprint) {
+          renderQuickComparison(run, null, "previous run");
+          return;
+        }
+        const currentIndex = runItems.findIndex((item) => item.run_id === run.run_id);
+        const candidates = (currentIndex >= 0 ? runItems.slice(currentIndex + 1) : runItems)
+          .filter((item) => item.scenario === run.scenario && item.run_id !== run.run_id);
+        for (const candidate of candidates) {
+          const data = await api("/api/runs/" + encodeURIComponent(candidate.run_id));
+          if (data.run && data.run.scenario_fingerprint === run.scenario_fingerprint) {
+            renderQuickComparison(run, data.run, "the previous run " + candidate.run_id);
+            return;
+          }
+        }
+        renderQuickComparison(run, null, "previous run");
+      } catch (error) {
+        showToast(error.message, "error");
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    async function compareWithPinnedBaseline(run, button) {
+      if (!pinnedBaselineRunId) return;
+      button.disabled = true;
+      try {
+        const data = await api("/api/runs/" + encodeURIComponent(pinnedBaselineRunId));
+        renderQuickComparison(run, data.run, "the pinned baseline " + pinnedBaselineRunId);
+      } catch (error) {
+        showToast(error.message, "error");
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    function buildRunMarkdown(run) {
+      const summary = run.summary || {};
+      const safe = (value) => String(value == null ? "" : value).replace(/[\r\n]+/g, " ").trim();
+      const lines = [
+        "# HookStorm run",
+        "",
+        "- Scenario: " + safe(run.scenario),
+        "- Result: " + (summary.success ? "PASS" : "FAIL"),
+        "- Run ID: " + safe(run.run_id),
+        "- Started: " + safe(run.started_at),
+        "- Deliveries: " + Number(summary.passed || 0) + "/" + Number(summary.total_deliveries || 0) + " passed",
+        "- HTTP attempts: " + Number(summary.attempts || 0),
+        "- Duration: " + Number(run.duration_ms || 0).toFixed(2) + " ms"
+      ];
+      const failed = (run.deliveries || []).filter((delivery) => !delivery.passed);
+      if (failed.length) {
+        lines.push("", "## Failed deliveries");
+        for (const delivery of failed) {
+          const latest = (delivery.attempts || []).slice(-1)[0] || {};
+          lines.push("- " + safe(delivery.event_type) + " · event " + safe(delivery.event_id) +
+            " · HTTP " + (latest.status_code == null ? "ERR" : latest.status_code) +
+            " · attempt " + Number(latest.attempt || 0));
+        }
+      }
+      lines.push("", "_Generated from HookStorm's sanitized local run history._");
+      return lines.join("\n");
+    }
+
     function renderRun(run) {
       detailBox.hidden = false;
       detailBox.replaceChildren();
       const summary = run.summary || {};
+      const deliveries = Array.isArray(run.deliveries) ? run.deliveries : [];
+      const passed = Number(summary.passed || 0);
+      const total = Number(summary.total_deliveries ?? deliveries.length);
+      const firstFailure = deliveries.find((delivery) => !delivery.passed);
+      const lastFailureAttempt = firstFailure ? (firstFailure.attempts || []).slice(-1)[0] : null;
+      const verdict = summary.success
+        ? "✓ " + passed + " of " + total + " events delivered"
+        : lastFailureAttempt && lastFailureAttempt.status_code != null
+          ? "✕ Delivery failed: receiver returned HTTP " + lastFailureAttempt.status_code + " on attempt " + lastFailureAttempt.attempt
+          : "✕ Delivery test failed · " + passed + "/" + total + " passed";
       const heading = node("div", "detail-title");
       heading.appendChild(node("strong", "", (run.scenario || "Run") + " · " + (summary.success ? "PASS" : "FAIL")));
       heading.appendChild(node("span", "result-tag " + (summary.success ? "pass" : "fail"), summary.success ? "PASS" : "FAIL"));
       detailBox.appendChild(heading);
+      detailBox.appendChild(node("div", "run-verdict", verdict));
       detailBox.appendChild(node("div", "detail-meta", "Run ID: " + run.run_id + " · " + run.started_at));
-      detailBox.appendChild(node("div", "detail-meta", "Deliveries: " + summary.passed + "/" + summary.total_deliveries + " · HTTP attempts: " + summary.attempts + " · Duration: " + Number(run.duration_ms || 0).toFixed(0) + " ms"));
+      detailBox.appendChild(node("div", "detail-meta", "Deliveries: " + passed + "/" + total + " · HTTP attempts: " + summary.attempts + " · Duration: " + Number(run.duration_ms || 0).toFixed(0) + " ms"));
+
+      const actions = node("div", "run-actions");
+      const matchingScenario = scenarioItems.find((item) => item.valid &&
+        typeof run.scenario_fingerprint === "string" && item.fingerprint === run.scenario_fingerprint);
+      const rerun = node("button", "secondary", "Run again");
+      rerun.type = "button";
+      rerun.disabled = !matchingScenario || !run.target;
+      rerun.title = rerun.disabled
+        ? "The original scenario version is not available. Choose a matching version in Tests before running again."
+        : "Run this exact saved scenario version against the recorded local target.";
+      rerun.addEventListener("click", () => {
+        if (!matchingScenario || !run.target) return;
+        selectScenarioFile(matchingScenario.file);
+        targetInput.value = run.target;
+        updateRunButton();
+        navigateToPage("tests");
+        if (runButton.disabled) {
+          showToast("Choose a local receiver URL before running again.", "error");
+          targetInput.focus();
+          return;
+        }
+        runButton.click();
+      });
+      actions.appendChild(rerun);
+      if (rerun.disabled) {
+        actions.appendChild(node("div", "field-help", "The original scenario version is not available. Choose a matching version in Tests before running again."));
+      }
+
+      const comparePrevious = node("button", "secondary", "Compare with previous");
+      comparePrevious.type = "button";
+      comparePrevious.addEventListener("click", () => compareWithPreviousRun(run, comparePrevious));
+      actions.appendChild(comparePrevious);
+
+      const setBaseline = node("button", "secondary", pinnedBaselineRunId === run.run_id ? "Baseline set · this session" : "Set as baseline");
+      setBaseline.type = "button";
+      setBaseline.disabled = pinnedBaselineRunId === run.run_id;
+      setBaseline.addEventListener("click", () => {
+        pinnedBaselineRunId = run.run_id;
+        setBaseline.textContent = "Baseline set · this session";
+        setBaseline.disabled = true;
+        showToast("Pinned this run as the comparison baseline for this session.", "success");
+      });
+      actions.appendChild(setBaseline);
+
+      const comparePinned = node("button", "secondary", "Compare with baseline");
+      comparePinned.type = "button";
+      comparePinned.disabled = !pinnedBaselineRunId || pinnedBaselineRunId === run.run_id;
+      comparePinned.title = !pinnedBaselineRunId ? "Pin a run as the baseline first." : "";
+      comparePinned.addEventListener("click", () => compareWithPinnedBaseline(run, comparePinned));
+      actions.appendChild(comparePinned);
+      if (!pinnedBaselineRunId) {
+        actions.appendChild(node("div", "field-help", "Pin a run as the baseline first."));
+      } else if (pinnedBaselineRunId === run.run_id) {
+        actions.appendChild(node("div", "field-help", "This run is already the pinned baseline, so it cannot be compared against itself."));
+      }
+
+      const copySummary = node("button", "secondary", "Copy Markdown summary");
+      copySummary.type = "button";
+      copySummary.addEventListener("click", () => copyText(buildRunMarkdown(run)));
+      actions.appendChild(copySummary);
+      detailBox.appendChild(actions);
+
+      const comparison = node("section", "run-comparison");
+      comparison.id = "run-comparison";
+      comparison.hidden = true;
+      comparison.setAttribute("aria-live", "polite");
+      detailBox.appendChild(comparison);
+      if (runItems.length && runItems[0].run_id === run.run_id) {
+        compareWithPreviousRun(run, comparePrevious);
+      }
+
+      if (firstFailure) {
+        const guidance = node("section", "run-guidance");
+        guidance.appendChild(node("strong", "", "What happened"));
+        guidance.appendChild(node("p", "", "The delivery did not pass its expected checks. Last response: HTTP " +
+          (lastFailureAttempt.status_code == null ? "ERR" : lastFailureAttempt.status_code) +
+          " on attempt " + Number(lastFailureAttempt.attempt || 0) + "."));
+        guidance.appendChild(node("strong", "", "What to try next"));
+        guidance.appendChild(node("p", "", "Review the receiver logs around the run time, then open an investigation for the failed event."));
+        const investigateFailure = node("button", "secondary", "Investigate failure");
+        investigateFailure.type = "button";
+        investigateFailure.addEventListener("click", () => openInvestigationForDelivery(run, firstFailure));
+        guidance.appendChild(investigateFailure);
+        detailBox.appendChild(guidance);
+      }
+
       const downloads = node("div", "download-links");
       for (const [format, label, extension] of [["html", "Download HTML report", "html"], ["json", "Download JSON", "json"], ["junit", "Download JUnit XML", "xml"]]) {
         const link = node("a", "download-link", label);
@@ -1619,7 +2358,8 @@ _INDEX_HTML = r"""<!doctype html>
         downloads.appendChild(link);
       }
       detailBox.appendChild(downloads);
-      for (const delivery of (run.deliveries || [])) {
+
+      for (const delivery of deliveries) {
         const card = node("div", "delivery");
         const top = node("div", "delivery-top");
         const title = node("div");
@@ -1629,26 +2369,18 @@ _INDEX_HTML = r"""<!doctype html>
         card.appendChild(top);
         const attempts = node("div", "attempts");
         for (const attempt of (delivery.attempts || [])) {
-          const label = "Attempt " + attempt.attempt + " · HTTP " + (attempt.status_code == null ? "ERR" : attempt.status_code) + " · " + Number(attempt.latency_ms || 0).toFixed(1) + " ms";
+          const label = "Attempt " + attempt.attempt + " · +" + Number(attempt.elapsed_ms || 0).toFixed(0) +
+            " ms · HTTP " + (attempt.status_code == null ? "ERR" : attempt.status_code) +
+            " · " + Number(attempt.latency_ms || 0).toFixed(1) + " ms";
           attempts.appendChild(node("span", "attempt " + (attempt.passed ? "" : "bad"), label));
         }
         card.appendChild(attempts);
         const latest = (delivery.attempts || []).slice(-1)[0];
         if (latest && latest.error) card.appendChild(node("div", "help", latest.error));
-        const investigateButton = node("button", "secondary", "Investigate this event");
+        const investigateButton = node("button", "secondary", delivery.passed ? "Investigate this event" : "Investigate this failure");
         investigateButton.type = "button";
         investigateButton.style.marginTop = "10px";
-        investigateButton.addEventListener("click", () => {
-          $("investigation-event-id").value = delivery.event_id || "";
-          $("investigation-run-id").value = run.run_id || "";
-          const scenarioOptions = Array.from($("investigation-scenario").options);
-          const matchingScenario = typeof run.scenario_fingerprint === "string"
-            ? scenarioOptions.find((option) => option.dataset.fingerprint === run.scenario_fingerprint)
-            : scenarioOptions.find((option) => option.dataset.name === run.scenario);
-          if (matchingScenario) $("investigation-scenario").value = matchingScenario.value;
-          revealInvestigationPanel();
-          $("investigation-event-id").focus();
-        });
+        investigateButton.addEventListener("click", () => openInvestigationForDelivery(run, delivery));
         card.appendChild(investigateButton);
         detailBox.appendChild(card);
       }
@@ -2206,7 +2938,12 @@ _INDEX_HTML = r"""<!doctype html>
       runButton.disabled = true;
       lastSetupRunSuccess = null;
       updateSetupChecklist();
-      showStatus("Running the selected scenario through HookStorm core…", "info");
+      const progress = $("run-progress");
+      progress.hidden = false;
+      progress.dataset.state = "running";
+      navigateToPage("runs");
+      document.title = (activeLanguage === "ru" ? "Выполняется тест · " : "Running test · ") + "HookStorm";
+      showToast("Run in progress. This may take a little while.", "info");
       try {
         const data = await api("/api/runs", {
           method: "POST",
@@ -2217,12 +2954,20 @@ _INDEX_HTML = r"""<!doctype html>
         renderRun(data.run);
         lastSetupRunSuccess = !!data.run.summary.success;
         updateSetupChecklist();
-        showStatus(data.run.summary.success ? "Run completed successfully." : "Run completed with failed assertions. Inspect the result below.", data.run.summary.success ? "success" : "error");
+        const completedMessage = data.run.summary.success
+          ? "Run completed successfully."
+          : "Run completed with failed assertions. Inspect the result below.";
+        showStatus(completedMessage, data.run.summary.success ? "success" : "error");
+        showToast(completedMessage, data.run.summary.success ? "success" : "error");
       } catch (error) {
         lastSetupRunSuccess = false;
         updateSetupChecklist();
         showStatus(error.message, "error");
+        showToast(error.message, "error");
       } finally {
+        progress.hidden = true;
+        progress.dataset.state = "";
+        document.title = activeLanguage === "ru" ? "HookStorm · Локальная консоль" : "HookStorm · Local Console";
         updateRunButton();
       }
     });
@@ -2378,6 +3123,7 @@ _INDEX_HTML = r"""<!doctype html>
       renderSetupPreflight(null);
       setReceiverStatus(lastReceiverReachable === true ? "online" : "unknown", lastReceiverReachable === true ? "Receiver is reachable" : "Receiver not checked");
       updateSetupChecklist();
+      renderScenarioLibrary();
     });
     targetInput.addEventListener("change", () => {
       lastSetupPreflight = null;
@@ -2541,8 +3287,7 @@ _INDEX_HTML = r"""<!doctype html>
         });
         scenarioCreateStatus("Saved " + created.scenario.events + " event(s) to " + created.scenario.file + ". The scenario is ready to run against your local receiver.", "success");
         await refreshAll();
-        scenarioSelect.value = created.scenario.file;
-        updateRunButton();
+        selectScenarioFile(created.scenario.file);
       } catch (error) {
         scenarioCreateStatus(error.message, "error");
       } finally {
@@ -2551,6 +3296,17 @@ _INDEX_HTML = r"""<!doctype html>
     });
 
     $("refresh").addEventListener("click", refreshAll);
+    $("runs-search").addEventListener("input", renderFilteredHistory);
+    for (const id of ["runs-status", "runs-period", "runs-sort"]) {
+      $(id).addEventListener("change", renderFilteredHistory);
+    }
+    $("runs-clear-filters").addEventListener("click", () => {
+      $("runs-search").value = "";
+      $("runs-status").value = "all";
+      $("runs-period").value = "all";
+      $("runs-sort").value = "newest";
+      renderFilteredHistory();
+    });
     scenarioSelect.addEventListener("change", updateRunButton);
     targetInput.addEventListener("input", updateRunButton);
     $("language-toggle").addEventListener("click", () => applyLanguage(activeLanguage === "en" ? "ru" : "en"));
@@ -2846,6 +3602,7 @@ def create_server(
                             {
                                 "file": scenario_file.name,
                                 "name": scenario["name"],
+                                "description": scenario.get("description", ""),
                                 "events": len(scenario["events"]),
                                 "fingerprint": scenario_fingerprint(scenario),
                                 "valid": True,
@@ -2861,6 +3618,50 @@ def create_server(
                             }
                         )
                 self._json(200, {"scenarios": items})
+                return
+            scenario_prefix = "/api/scenarios/"
+            if path.startswith(scenario_prefix):
+                selected = unquote(path[len(scenario_prefix):])
+                try:
+                    scenario_path = self._scenario_path(selected)
+                    with scenario_path.open("rb") as stream:
+                        serialized = stream.read(_MAX_SCENARIO_EDITOR_BYTES + 1)
+                    if len(serialized) > _MAX_SCENARIO_EDITOR_BYTES:
+                        self._json(413, {
+                            "error": "This scenario is too large to edit in the browser. Edit the YAML file locally instead."
+                        })
+                        return
+                    source = serialized.decode("utf-8")
+                except UnicodeDecodeError:
+                    self._json(400, {"error": "Scenario file is not valid UTF-8."})
+                    return
+                except (OSError, ValueError) as exc:
+                    self._json(400, {"error": str(exc)[:400]})
+                    return
+                document = {
+                    "scenario": {
+                        "file": scenario_path.name,
+                        "name": scenario_path.name,
+                        "description": "",
+                        "events": 0,
+                        "valid": False,
+                    },
+                    "yaml": source,
+                    "sha256": hashlib.sha256(serialized).hexdigest(),
+                }
+                try:
+                    scenario = load_scenario(scenario_path)
+                except ValueError as exc:
+                    document["validation_error"] = str(exc)[:400]
+                else:
+                    document["scenario"].update({
+                        "name": scenario["name"],
+                        "description": scenario.get("description", ""),
+                        "events": len(scenario["events"]),
+                        "fingerprint": scenario_fingerprint(scenario),
+                        "valid": True,
+                    })
+                self._json(200, document)
                 return
             if path == "/api/runs":
                 try:
@@ -3110,7 +3911,11 @@ def create_server(
                 self._json(403, {"error": "Request origin was not accepted."})
                 return
             request_path = urlsplit(self.path).path
-            if request_path not in {"/api/runs", "/api/scenarios", "/api/investigations", "/api/investigations/compare", "/api/preflight"}:
+            if request_path not in {
+                "/api/runs", "/api/scenarios", "/api/scenarios/duplicate",
+                "/api/scenarios/update", "/api/investigations",
+                "/api/investigations/compare", "/api/preflight",
+            }:
                 self._json(404, {"error": "Not found."})
                 return
             media_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
@@ -3122,8 +3927,16 @@ def create_server(
             except ValueError:
                 self._json(400, {"error": "A valid Content-Length header is required."})
                 return
-            if length <= 0 or length > _MAX_REQUEST_BYTES:
-                self._json(413, {"error": "Request body must be between 1 byte and 16 KiB."})
+            request_limit = (
+                _MAX_EDITOR_REQUEST_BYTES
+                if request_path == "/api/scenarios/update"
+                else _MAX_REQUEST_BYTES
+            )
+            if length <= 0 or length > request_limit:
+                limit_label = "6 MiB" if request_path == "/api/scenarios/update" else "16 KiB"
+                self._json(413, {
+                    "error": f"Request body must be between 1 byte and {limit_label}."
+                })
                 return
             try:
                 payload = json.loads(self.rfile.read(length).decode("utf-8"))
@@ -3132,6 +3945,100 @@ def create_server(
                 return
             if not isinstance(payload, dict):
                 self._json(400, {"error": "Request body must be a JSON object."})
+                return
+
+            if request_path == "/api/scenarios/duplicate":
+                source_name = payload.get("scenario")
+                name = payload.get("name")
+                if not isinstance(name, str) or not name.strip() or len(name.strip()) > 120:
+                    self._json(400, {"error": "Scenario name must contain 1 to 120 characters."})
+                    return
+                try:
+                    source_path = self._scenario_path(source_name)
+                    scenario = load_scenario(source_path)
+                    scenario["name"] = name.strip()
+                    validated = validate_scenario(scenario)
+                    serialized = yaml.safe_dump(
+                        validated,
+                        allow_unicode=True,
+                        sort_keys=False,
+                        default_flow_style=False,
+                    )
+                    duplicate_path = scenario_root / _scenario_filename(validated["name"])
+                    with duplicate_path.open("x", encoding="utf-8", newline="\n") as stream:
+                        stream.write(serialized)
+                except FileExistsError:
+                    self._json(409, {"error": "A scenario with this name already exists. Choose a different name."})
+                    return
+                except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
+                    self._json(400, {"error": str(exc)[:400]})
+                    return
+                saved = load_scenario(duplicate_path)
+                self._json(201, {
+                    "scenario": {
+                        "file": duplicate_path.name,
+                        "name": saved["name"],
+                        "events": len(saved["events"]),
+                        "fingerprint": scenario_fingerprint(saved),
+                        "valid": True,
+                    }
+                })
+                return
+
+            if request_path == "/api/scenarios/update":
+                source_name = payload.get("scenario")
+                expected_sha256 = payload.get("expected_sha256")
+                source_text = payload.get("yaml")
+                if (
+                    not isinstance(expected_sha256, str)
+                    or not re.fullmatch(r"[a-f0-9]{64}", expected_sha256)
+                ):
+                    self._json(400, {"error": "A valid scenario version token is required."})
+                    return
+                if not isinstance(source_text, str):
+                    self._json(400, {"error": "Scenario YAML must be a string."})
+                    return
+                try:
+                    encoded = source_text.encode("utf-8")
+                except UnicodeEncodeError:
+                    self._json(400, {"error": "Scenario YAML must be valid UTF-8."})
+                    return
+                if len(encoded) > _MAX_SCENARIO_EDITOR_BYTES:
+                    self._json(413, {"error": "Scenario YAML exceeds the 1 MiB browser editor limit."})
+                    return
+                try:
+                    scenario_path = self._scenario_path(source_name)
+                    current_bytes = scenario_path.read_bytes()
+                    current_hash = hashlib.sha256(current_bytes).hexdigest()
+                    if current_hash != expected_sha256:
+                        self._json(409, {
+                            "error": "This scenario changed on disk since you opened it. Reload it before saving."
+                        })
+                        return
+                    parse_scenario_text(
+                        source_text, source_label=scenario_path.name
+                    )
+                    _write_scenario_atomically(
+                        scenario_path,
+                        source_text if source_text.endswith("\n") else source_text + "\n",
+                    )
+                    saved_bytes = scenario_path.read_bytes()
+                    saved = load_scenario(scenario_path)
+                except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
+                    self._json(400, {"error": str(exc)[:400]})
+                    return
+                self._json(200, {
+                    "scenario": {
+                        "file": scenario_path.name,
+                        "name": saved["name"],
+                        "description": saved.get("description", ""),
+                        "events": len(saved["events"]),
+                        "fingerprint": scenario_fingerprint(saved),
+                        "valid": True,
+                    },
+                    "sha256": hashlib.sha256(saved_bytes).hexdigest(),
+                    "message": "Scenario saved and validated.",
+                })
                 return
 
             if request_path == "/api/scenarios":
@@ -3182,10 +4089,7 @@ def create_server(
                         sort_keys=False,
                         default_flow_style=False,
                     )
-                    slug = re.sub(r"[^a-z0-9]+", "-", validated["name"].lower()).strip("-")[:48].strip("-")
-                    if not slug:
-                        slug = "scenario"
-                    scenario_file = scenario_root / f"{slug}.yaml"
+                    scenario_file = scenario_root / _scenario_filename(validated["name"])
                 except (TypeError, ValueError, yaml.YAMLError) as exc:
                     self._json(400, {"error": str(exc)[:400]})
                     return
