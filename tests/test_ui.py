@@ -97,6 +97,8 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         assert 'data-copy-value="python examples/receiver.py"' in html
         assert "Useful local commands" in html
         assert "Use a local http:// URL for the default receiver." in html
+        assert 'input.step=unit==="seconds"?"0.001":"1"' in html
+        assert "!parsed.username&&!parsed.password&&!parsed.search&&!parsed.hash" in html
         assert "updateRunButton" in html
         assert "Create a scenario with a simple form" in html
         assert 'id="scenario-builder-events"' in html
