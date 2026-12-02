@@ -1696,19 +1696,23 @@ _INDEX_HTML = r"""<!doctype html>
         card.appendChild(top);
         if (item.description) card.appendChild(node("p", "scenario-card-description", item.description));
         card.appendChild(node("div", "scenario-card-meta", item.valid ? (item.events + " event(s)") : "YAML validation required"));
-        if (item.valid) {
+        {
           const actions = node("div", "scenario-card-actions");
           const selectButton = node("button", "secondary", scenarioSelect.value === item.file ? "Selected" : "Select");
           selectButton.type = "button";
           selectButton.disabled = scenarioSelect.value === item.file;
           selectButton.addEventListener("click", () => selectScenarioFile(item.file));
-          const editButton = node("button", "secondary", "Edit YAML");
+          const editButton = node("button", "secondary", item.valid ? "Edit YAML" : "Fix YAML");
           editButton.type = "button";
           editButton.addEventListener("click", () => openScenarioEditor(item.file));
-          const duplicateButton = node("button", "secondary", "Duplicate");
-          duplicateButton.type = "button";
-          duplicateButton.addEventListener("click", () => openScenarioDuplicate(item.file));
-          actions.append(selectButton, editButton, duplicateButton);
+          actions.appendChild(editButton);
+          if (item.valid) {
+            const duplicateButton = node("button", "secondary", "Duplicate");
+            duplicateButton.type = "button";
+            duplicateButton.addEventListener("click", () => openScenarioDuplicate(item.file));
+            actions.prepend(selectButton);
+            actions.appendChild(duplicateButton);
+          }
           card.appendChild(actions);
         }
         container.appendChild(card);
@@ -1717,12 +1721,12 @@ _INDEX_HTML = r"""<!doctype html>
 
     async function openScenarioEditor(file) {
       const selected = file || scenarioSelect.value;
-      const item = scenarioItems.find(entry => entry.file === selected && entry.valid);
+      const item = scenarioItems.find(entry => entry.file === selected);
       if (!item) {
-        showToast("Choose a valid scenario before editing.", "info");
+        showToast("Choose a scenario before editing.", "info");
         return;
       }
-      selectScenarioFile(selected);
+      if (item.valid) selectScenarioFile(selected);
       navigateToPage("tests");
       $("scenario-editor").open = true;
       activeScenarioEditorFile = selected;
@@ -1739,8 +1743,13 @@ _INDEX_HTML = r"""<!doctype html>
         $("scenario-editor-content").disabled = false;
         $("scenario-editor-save").disabled = false;
         $("scenario-editor-reload").disabled = false;
-        setLocalizedText($("scenario-editor-status"), "Loaded " + result.scenario.file + ". Edit the YAML, then validate and save.");
-        $("scenario-editor-status").className = "status visible info";
+        if (result.validation_error) {
+          setLocalizedText($("scenario-editor-status"), result.validation_error);
+          $("scenario-editor-status").className = "status visible error";
+        } else {
+          setLocalizedText($("scenario-editor-status"), "Scenario YAML loaded. Edit the file, then validate and save.");
+          $("scenario-editor-status").className = "status visible info";
+        }
         $("scenario-editor-content").focus();
       } catch (error) {
         setLocalizedText($("scenario-editor-status"), error.message);
@@ -3202,25 +3211,36 @@ def create_server(
                         })
                         return
                     source = serialized.decode("utf-8")
-                    scenario = load_scenario(scenario_path)
                 except UnicodeDecodeError:
                     self._json(400, {"error": "Scenario file is not valid UTF-8."})
                     return
                 except (OSError, ValueError) as exc:
                     self._json(400, {"error": str(exc)[:400]})
                     return
-                self._json(200, {
+                document = {
                     "scenario": {
                         "file": scenario_path.name,
+                        "name": scenario_path.name,
+                        "description": "",
+                        "events": 0,
+                        "valid": False,
+                    },
+                    "yaml": source,
+                    "sha256": hashlib.sha256(serialized).hexdigest(),
+                }
+                try:
+                    scenario = load_scenario(scenario_path)
+                except ValueError as exc:
+                    document["validation_error"] = str(exc)[:400]
+                else:
+                    document["scenario"].update({
                         "name": scenario["name"],
                         "description": scenario.get("description", ""),
                         "events": len(scenario["events"]),
                         "fingerprint": scenario_fingerprint(scenario),
                         "valid": True,
-                    },
-                    "yaml": source,
-                    "sha256": hashlib.sha256(serialized).hexdigest(),
-                })
+                    })
+                self._json(200, document)
                 return
             if path == "/api/runs":
                 try:
