@@ -1217,17 +1217,17 @@ _INDEX_HTML = r"""<!doctype html>
           }
         }
       if (translated === undefined) {
-        match = trimmed.match(/^(.+) · ([A-Za-z0-9_-]+) · (\\d+)\\/(\\d+)$/);
+        match = trimmed.match(/^(.+) · ([A-Za-z0-9_-]+) · (\d+)\/(\d+)$/);
         if (match) translated = (RU_TRANSLATIONS[match[1]] || match[1]) + " · " + match[2] + " · " + match[3] + "/" + match[4];
-        match = trimmed.match(/^(.+) · (\\d+)\\/(\\d+) passed · ([\\d.]+) ms$/);
+        match = trimmed.match(/^(.+) · (\d+)\/(\d+) passed · ([\d.]+) ms$/);
         if (match) translated = match[1] + " · пройдено " + match[2] + "/" + match[3] + " · " + match[4] + " мс";
         match = trimmed.match(/^Event: (.+) · Read-only: (yes|no)$/);
         if (match) translated = "Событие: " + match[1] + " · Только чтение: " + (match[2] === "yes" ? "да" : "нет");
         match = trimmed.match(/^Business-state verification: (PASS|FAIL) · HTTP (.+)$/);
         if (match) translated = "Проверка состояния: " + (match[1] === "PASS" ? "УСПЕХ" : "ОШИБКА") + " · HTTP " + match[2];
-        match = trimmed.match(/^([\\d]+) occurrence\\(s\\) across ([\\d]+) event ID\\(s\\)$/);
+        match = trimmed.match(/^([\d]+) occurrence\(s\) across ([\d]+) event ID\(s\)$/);
         if (match) translated = match[1] + " повторов для " + match[2] + " ID событий";
-        match = trimmed.match(/^Unified timeline · (\\d+) event\\(s\\)$/);
+        match = trimmed.match(/^Unified timeline · (\d+) event\(s\)$/);
         if (match) {
           const n = Number(match[1]);
           const noun = n % 10 === 1 && n % 100 !== 11 ? "событие" :
