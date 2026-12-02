@@ -964,7 +964,14 @@ _INDEX_HTML = r"""<!doctype html>
       "not evaluated": "не оценивалось",
       "not verified": "не проверено",
       "not available": "недоступно",
-      "disabled": "отключено"
+      "disabled": "отключено",
+      "yes": "да",
+      "no": "нет",
+      "passed": "пройдено",
+      "failed": "с ошибкой",
+      "not queried": "не запрашивался",
+      "not selected": "не выбран",
+      "run": "запуск"
     };
 
     let activeLanguage = (() => {
@@ -1052,6 +1059,31 @@ _INDEX_HTML = r"""<!doctype html>
             if (trimmed.startsWith(prefix)) { translated = ruPrefix + trimmed.slice(prefix.length); break; }
           }
         }
+      if (translated === undefined) {
+        match = trimmed.match(/^(.+) · ([A-Za-z0-9_-]+) · (\\d+)\\/(\\d+)$/);
+        if (match) translated = (RU_TRANSLATIONS[match[1]] || match[1]) + " · " + match[2] + " · " + match[3] + "/" + match[4];
+        match = trimmed.match(/^(.+) · (\\d+)\\/(\\d+) passed · ([\\d.]+) ms$/);
+        if (match) translated = match[1] + " · пройдено " + match[2] + "/" + match[3] + " · " + match[4] + " мс";
+        match = trimmed.match(/^Event: (.+) · Read-only: (yes|no)$/);
+        if (match) translated = "Событие: " + match[1] + " · Только чтение: " + (match[2] === "yes" ? "да" : "нет");
+        match = trimmed.match(/^Business-state verification: (PASS|FAIL) · HTTP (.+)$/);
+        if (match) translated = "Проверка состояния: " + (match[1] === "PASS" ? "УСПЕХ" : "ОШИБКА") + " · HTTP " + match[2];
+        match = trimmed.match(/^([\\d]+) occurrence\\(s\\) across ([\\d]+) event ID\\(s\\)$/);
+        if (match) translated = match[1] + " повторов для " + match[2] + " ID событий";
+        match = trimmed.match(/^Unified timeline · (\\d+) event\\(s\\)$/);
+        if (match) {
+          const n = Number(match[1]);
+          const noun = n % 10 === 1 && n % 100 !== 11 ? "событие" :
+            n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14) ? "события" : "событий";
+          translated = "Общая временная шкала · " + n + " " + noun;
+        }
+        match = trimmed.match(/^Receiver source selection · (.+)$/);
+        if (match) translated = "Выбор источников приёмника · " + match[1];
+        match = trimmed.match(/^Provider source selection · (.+)$/);
+        if (match) translated = "Выбор источника провайдера · " + match[1];
+        match = trimmed.match(/^(.+) · (confirmed|conflicted|incomplete|unconfirmed|success|failure)$/);
+        if (match) translated = match[1] + " · " + (RU_TRANSLATIONS[match[2]] || match[2]);
+      }
       if (translated === undefined) translated = trimmed;
       return (source.match(/^\s*/)?.[0] || "") + translated + (source.match(/\s*$/)?.[0] || "");
     }
