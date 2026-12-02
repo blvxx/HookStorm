@@ -527,6 +527,8 @@ _INDEX_HTML = r"""<!doctype html>
     .setup-step-copy strong{color:var(--app-text);font-size:12px;font-weight:650}
     .setup-step-copy span{color:var(--app-muted);font-size:11px;line-height:1.5;overflow-wrap:anywhere}
     .setup-step[data-state="complete"] .setup-step-copy span{color:var(--app-success)}
+    .setup-step[data-state="failed"] .setup-step-number{border-color:var(--app-danger);color:var(--app-danger)}
+    .setup-step[data-state="failed"] .setup-step-copy span{color:var(--app-danger)}
     .setup-step .secondary,.setup-run-button{width:auto;margin:0;white-space:nowrap}
     .setup-run-button{padding:9px 13px;font-size:11px}
     .setup-checks{margin-top:13px;color:var(--app-muted);font-size:11px;line-height:1.6}
@@ -1426,13 +1428,13 @@ _INDEX_HTML = r"""<!doctype html>
       let localTarget=false;
       try{const parsed=new URL(target),host=parsed.hostname.toLowerCase();localTarget=parsed.protocol==="http:"&&!parsed.username&&!parsed.password&&!parsed.search&&!parsed.hash&&(host==="localhost"||host==="127.0.0.1"||host.startsWith("127.")||host==="[::1]"||host==="::1");}catch(_error){}
       if(!localTarget){setLocalizedText($("settings-status"),"Use a local http:// URL for the default receiver.");$("settings-status").className="status visible error";showToast("Use a local http:// URL for the default receiver.","error");return;}
-      targetInput.value=target;writePreference("hookstorm-default-target",target);writePreference("hookstorm-theme",$("setting-theme").value);writePreference("hookstorm-advanced-default",$("setting-advanced").checked);writePreference("hookstorm-time-unit",$("setting-time-unit").value);
+      const targetChanged=targetInput.value.trim()!==target;targetInput.value=target;if(targetChanged&&typeof invalidateSetupForTargetChange==="function")invalidateSetupForTargetChange();writePreference("hookstorm-default-target",target);writePreference("hookstorm-theme",$("setting-theme").value);writePreference("hookstorm-advanced-default",$("setting-advanced").checked);writePreference("hookstorm-time-unit",$("setting-time-unit").value);
       applyTheme($("setting-theme").value,false);if($("scenario-builder"))$("scenario-builder").open=$("setting-advanced").checked||!scenarioItems.some(x=>x.valid);
       setLocalizedText($("settings-status"),"Saved preferences on this computer.");$("settings-status").className="status visible success";showToast("Saved preferences on this computer.","success");updateRunButton();
     }
     function resetSettings(){
       ["hookstorm-default-target","hookstorm-theme","hookstorm-advanced-default","hookstorm-time-unit"].forEach(key=>{try{localStorage.removeItem(key);}catch(_error){}});
-      $("setting-target").value="http://127.0.0.1:8000/webhook";targetInput.value=$("setting-target").value;$("setting-theme").value="dark";$("setting-advanced").checked=false;$("setting-time-unit").value="seconds";
+      const targetChanged=targetInput.value.trim()!=="http://127.0.0.1:8000/webhook";$("setting-target").value="http://127.0.0.1:8000/webhook";targetInput.value=$("setting-target").value;if(targetChanged&&typeof invalidateSetupForTargetChange==="function")invalidateSetupForTargetChange();$("setting-theme").value="dark";$("setting-advanced").checked=false;$("setting-time-unit").value="seconds";
       convertTimeInputs("seconds");applyTheme("dark",false);if($("scenario-builder"))$("scenario-builder").open=!scenarioItems.some(x=>x.valid);$("settings-status").className="status";showToast("Saved preferences were reset.","success");updateRunButton();
     }
     function applyActivePage(page){
@@ -2236,6 +2238,15 @@ _INDEX_HTML = r"""<!doctype html>
       setLocalizedText($("setup-receiver-state"), label);
     }
 
+    function invalidateSetupForTargetChange() {
+      lastSetupPreflight = null;
+      lastSetupRunSuccess = null;
+      lastReceiverReachable = null;
+      renderSetupPreflight(null);
+      setReceiverStatus("unknown", "Receiver not checked");
+      updateSetupChecklist();
+    }
+
     function updateSetupChecklist() {
       const selected = scenarioItems.find(item => item.file === scenarioSelect.value && item.valid);
       const network = lastSetupPreflight && Array.isArray(lastSetupPreflight.checks)
@@ -2291,8 +2302,10 @@ _INDEX_HTML = r"""<!doctype html>
       const scenario = scenarioSelect.value;
       const button = includeScenario ? $("setup-preflight") : $("check-receiver");
       if (!target) {
+        lastReceiverReachable = false;
         showStatus("Enter the local receiver URL first.", "error");
         setReceiverStatus("offline", "Receiver is unavailable");
+        updateSetupChecklist();
         return;
       }
       if (includeScenario && !scenario) {
@@ -2363,7 +2376,7 @@ _INDEX_HTML = r"""<!doctype html>
       lastSetupPreflight = null;
       lastSetupRunSuccess = null;
       renderSetupPreflight(null);
-      setReceiverStatus("unknown", "Receiver not checked");
+      setReceiverStatus(lastReceiverReachable === true ? "online" : "unknown", lastReceiverReachable === true ? "Receiver is reachable" : "Receiver not checked");
       updateSetupChecklist();
     });
     targetInput.addEventListener("change", () => {
