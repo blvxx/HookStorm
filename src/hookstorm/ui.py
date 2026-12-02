@@ -243,6 +243,7 @@ _INDEX_HTML = r"""<!doctype html>
       font-size: 14px; line-height: 1.75;
     }
     .quickstart {
+      display: block;
       margin: 0 0 26px; padding: 0; border: 0; border-bottom: 1px solid #e8ebf0;
       border-radius: 0; background: transparent; color: #505b6b;
     }
