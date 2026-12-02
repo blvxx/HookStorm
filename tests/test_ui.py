@@ -45,6 +45,20 @@ events:
     )
 
 
+
+
+def _post_json_request(server, base_url: str, path: str, payload: dict) -> Request:
+    return Request(
+        base_url + path,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Origin": f"http://127.0.0.1:{server.server_port}",
+            "Content-Type": "application/json",
+            "X-HookStorm-Request": "1",
+        },
+    )
+
+
 def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path) -> None:
     _write_scenario(tmp_path)
     _, base_url = ui_server
@@ -133,6 +147,7 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         {
             "file": "local.yaml",
             "name": "UI local scenario",
+            "description": "",
             "events": 1,
             "fingerprint": scenario_fingerprint(load_scenario(tmp_path / "local.yaml")),
             "valid": True,
@@ -155,6 +170,15 @@ def test_local_ui_exposes_app_sections_and_local_preferences(ui_server) -> None:
     assert 'id="shortcuts-dialog"' in html
     assert 'id="toast-region"' in html
     assert 'id="settings-reset"' in html
+    assert 'id="scenario-search"' in html
+    assert 'id="scenario-filter"' in html
+    assert 'id="scenario-library-list"' in html
+    assert 'id="scenario-editor-content"' in html
+    assert 'id="scenario-editor-save"' in html
+    assert 'id="scenario-duplicate-name"' in html
+    assert "function renderScenarioLibrary()" in html
+    assert "function saveScenarioEditor()" in html
+    assert "function duplicateScenario()" in html
     assert 'id="setting-advanced"' in html
     assert 'id="setting-time-unit"' in html
     assert 'readPreference("hookstorm-theme","dark")' in html
@@ -246,6 +270,156 @@ def test_local_ui_creates_valid_scenario_and_prevents_overwrite(ui_server, tmp_p
         urlopen(request(), timeout=5)
     assert error.value.code == 409
     assert len(list(tmp_path.glob("*.yaml"))) == 1
+
+
+
+
+def test_local_ui_reads_scenario_yaml_for_editor(ui_server, tmp_path) -> None:
+    _write_scenario(tmp_path)
+    _, base_url = ui_server
+    with urlopen(base_url + "/api/scenarios/local.yaml", timeout=5) as response:
+        document = json.loads(response.read().decode("utf-8"))
+    assert response.status == 200
+    assert document["scenario"]["file"] == "local.yaml"
+    assert document["scenario"]["name"] == "UI local scenario"
+    assert "name: UI local scenario" in document["yaml"]
+    assert len(document["sha256"]) == 64
+
+
+
+
+def test_local_ui_can_open_and_repair_invalid_yaml_scenario(ui_server, tmp_path) -> None:
+    server, base_url = ui_server
+    invalid_path = tmp_path / "broken.yaml"
+    invalid_text = """version: 1
+name: broken
+name: duplicate
+events:
+  - id: ping
+    event_id: evt_broken_001
+"""
+    invalid_path.write_bytes(invalid_text.encode("utf-8"))
+    with urlopen(base_url + "/api/scenarios/broken.yaml", timeout=5) as response:
+        opened = json.loads(response.read().decode("utf-8"))
+    assert opened["scenario"]["valid"] is False
+    assert "Duplicate YAML key" in opened["validation_error"]
+    assert opened["yaml"] == invalid_text
+
+    repaired = """version: 1
+name: repaired
+events:
+  - id: ping
+    event_id: evt_repaired_001
+    payload:
+      ok: true
+"""
+    request = _post_json_request(
+        server, base_url, "/api/scenarios/update",
+        {
+            "scenario": "broken.yaml",
+            "expected_sha256": opened["sha256"],
+            "yaml": repaired,
+        },
+    )
+    with urlopen(request, timeout=5) as response:
+        result = json.loads(response.read().decode("utf-8"))
+    assert result["scenario"]["valid"] is True
+    assert result["scenario"]["name"] == "repaired"
+    assert load_scenario(invalid_path)["events"][0]["event_id"] == "evt_repaired_001"
+
+
+def test_local_ui_duplicates_scenario_without_changing_original(ui_server, tmp_path) -> None:
+    server, base_url = ui_server
+    _write_scenario(tmp_path)
+    original = (tmp_path / "local.yaml").read_text(encoding="utf-8")
+    request = _post_json_request(
+        server, base_url, "/api/scenarios/duplicate",
+        {"scenario": "local.yaml", "name": "Copy of local scenario"},
+    )
+    with urlopen(request, timeout=5) as response:
+        created = json.loads(response.read().decode("utf-8"))["scenario"]
+    assert created["file"] == "copy-of-local-scenario.yaml"
+    assert created["valid"] is True
+    assert (tmp_path / "local.yaml").read_text(encoding="utf-8") == original
+    duplicate = load_scenario(tmp_path / created["file"])
+    assert duplicate["name"] == "Copy of local scenario"
+    assert duplicate["events"][0]["event_id"] == "evt_ui_local_001"
+    assert duplicate["events"][0]["payload"] == {"ok": True}
+
+    duplicate_again = _post_json_request(
+        server, base_url, "/api/scenarios/duplicate",
+        {"scenario": "local.yaml", "name": "Copy of local scenario"},
+    )
+    with pytest.raises(HTTPError) as error:
+        urlopen(duplicate_again, timeout=5)
+    assert error.value.code == 409
+    assert len(list(tmp_path.glob("*.yaml"))) == 2
+
+
+def test_local_ui_updates_scenario_only_after_validation_and_version_check(ui_server, tmp_path) -> None:
+    server, base_url = ui_server
+    _write_scenario(tmp_path)
+    original_path = tmp_path / "local.yaml"
+    original_text = original_path.read_text(encoding="utf-8")
+    with urlopen(base_url + "/api/scenarios/local.yaml", timeout=5) as response:
+        opened = json.loads(response.read().decode("utf-8"))
+    expected_sha256 = opened["sha256"]
+
+    invalid_request = _post_json_request(
+        server, base_url, "/api/scenarios/update",
+        {
+            "scenario": "local.yaml",
+            "expected_sha256": expected_sha256,
+            "yaml": "version: 1\nname: broken\nevents: [",
+        },
+    )
+    with pytest.raises(HTTPError) as invalid_error:
+        urlopen(invalid_request, timeout=5)
+    assert invalid_error.value.code == 400
+    assert original_path.read_text(encoding="utf-8") == original_text
+
+    updated_text = original_text.replace("name: UI local scenario", "name: Edited local scenario")
+    updated_text = updated_text.replace("ok: true", "ok: false")
+    update_request = _post_json_request(
+        server, base_url, "/api/scenarios/update",
+        {
+            "scenario": "local.yaml",
+            "expected_sha256": expected_sha256,
+            "yaml": updated_text,
+        },
+    )
+    with urlopen(update_request, timeout=5) as response:
+        updated = json.loads(response.read().decode("utf-8"))
+    assert response.status == 200
+    assert updated["scenario"]["name"] == "Edited local scenario"
+    assert updated["sha256"] != expected_sha256
+    saved = load_scenario(original_path)
+    assert saved["events"][0]["payload"] == {"ok": False}
+
+    stale_request = _post_json_request(
+        server, base_url, "/api/scenarios/update",
+        {
+            "scenario": "local.yaml",
+            "expected_sha256": expected_sha256,
+            "yaml": updated_text.replace("Edited local scenario", "Stale overwrite"),
+        },
+    )
+    with pytest.raises(HTTPError) as stale_error:
+        urlopen(stale_request, timeout=5)
+    assert stale_error.value.code == 409
+    assert load_scenario(original_path)["name"] == "Edited local scenario"
+    assert not list(tmp_path.glob(".*.tmp"))
+
+
+def test_local_ui_scenario_editor_rejects_path_traversal(ui_server, tmp_path) -> None:
+    _, base_url = ui_server
+    outside = tmp_path.parent / "outside.yaml"
+    _write_scenario(tmp_path.parent, "outside.yaml")
+    request = base_url + "/api/scenarios/%2E%2E%2Foutside.yaml"
+    with pytest.raises(HTTPError) as error:
+        urlopen(request, timeout=5)
+    assert error.value.code == 400
+    assert outside.is_file()
 
 
 def test_local_ui_creates_signature_and_business_state_verification_scenario(ui_server, tmp_path) -> None:

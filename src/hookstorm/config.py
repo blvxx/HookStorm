@@ -600,6 +600,31 @@ def scenario_fingerprint(scenario: dict[str, Any]) -> str:
     return hashlib.sha256(canonical).hexdigest()
 
 
+def parse_scenario_text(source: str, *, source_label: str = "scenario") -> dict[str, Any]:
+    """Parse and validate bounded YAML text with the same protections as file loading."""
+    if not isinstance(source, str):
+        raise ScenarioError(f"Scenario text for {source_label} must be a string")
+    try:
+        serialized = source.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise ScenarioError(f"Scenario text for {source_label} is not valid UTF-8") from exc
+    if len(serialized) > _MAX_SCENARIO_FILE_BYTES:
+        raise ScenarioError(
+            f"Scenario file exceeds the {_MAX_SCENARIO_FILE_BYTES}-byte limit"
+        )
+    try:
+        raw = yaml.load(source, Loader=_UniqueKeySafeLoader)
+    except ScenarioError:
+        raise
+    except yaml.YAMLError as exc:
+        raise ScenarioError(f"Invalid YAML in {source_label}: {exc}") from exc
+    except RecursionError as exc:
+        raise ScenarioError(
+            f"Scenario in {source_label} is nested too deeply to parse safely"
+        ) from exc
+    return validate_scenario(raw)
+
+
 def load_scenario(path: str | Path) -> dict[str, Any]:
     """Load a bounded YAML scenario file using the duplicate-key-safe loader."""
     scenario_path = Path(path)
@@ -611,17 +636,10 @@ def load_scenario(path: str | Path) -> dict[str, Any]:
                 f"Scenario file exceeds the {_MAX_SCENARIO_FILE_BYTES}-byte limit"
             )
         source = serialized.decode("utf-8")
-        raw = yaml.load(source, Loader=_UniqueKeySafeLoader)
     except FileNotFoundError as exc:
         raise ScenarioError(f"Scenario file not found: {scenario_path}") from exc
     except UnicodeDecodeError as exc:
         raise ScenarioError(f"Scenario file is not valid UTF-8: {scenario_path}") from exc
-    except yaml.YAMLError as exc:
-        raise ScenarioError(f"Invalid YAML in {scenario_path}: {exc}") from exc
-    except RecursionError as exc:
-        raise ScenarioError(
-            f"Scenario in {scenario_path} is nested too deeply to parse safely"
-        ) from exc
     except OSError as exc:
         raise ScenarioError(f"Cannot read scenario file {scenario_path}: {exc}") from exc
-    return validate_scenario(raw)
+    return parse_scenario_text(source, source_label=str(scenario_path))

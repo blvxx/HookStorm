@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import ipaddress
 import json
 import logging
 import os
 import re
 import socket
+import tempfile
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -18,7 +20,12 @@ from urllib.parse import unquote, urlsplit
 import yaml
 
 from hookstorm import __version__
-from hookstorm.config import load_scenario, scenario_fingerprint, validate_scenario
+from hookstorm.config import (
+    load_scenario,
+    parse_scenario_text,
+    scenario_fingerprint,
+    validate_scenario,
+)
 from hookstorm.doctor import build_preflight_document, run_preflight
 from hookstorm.history import (
     HistoryError,
@@ -35,8 +42,43 @@ from hookstorm.report import render_html, render_json, render_junit
 from hookstorm.runner import run_scenario
 
 _MAX_REQUEST_BYTES = 16 * 1024
+_MAX_SCENARIO_EDITOR_BYTES = 1 * 1_048_576
+# JSON may expand each control character to a six-character escape sequence.
+_MAX_EDITOR_REQUEST_BYTES = _MAX_SCENARIO_EDITOR_BYTES * 6 + 16 * 1024
 _RUN_ID_PATTERN = re.compile(r"[A-Za-z0-9_-]{1,128}\Z")
 _SCENARIO_SUFFIXES = {".yaml", ".yml"}
+
+def _scenario_filename(name: str) -> str:
+    """Return a stable, filesystem-safe YAML filename for a scenario name."""
+    slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:48].strip("-")
+    if not slug:
+        slug = "scenario-" + hashlib.sha256(name.encode("utf-8")).hexdigest()[:8]
+    return f"{slug}.yaml"
+
+
+def _write_scenario_atomically(path: Path, content: str) -> None:
+    """Replace a scenario file atomically without exposing a partial YAML document."""
+    temporary_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            newline="\n",
+            dir=path.parent,
+            prefix=f".{path.stem}.",
+            suffix=".tmp",
+            delete=False,
+        ) as stream:
+            temporary_path = Path(stream.name)
+            stream.write(content)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary_path, path)
+    except OSError:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+        raise
+
 
 _INDEX_HTML = r"""<!doctype html>
 <html lang="en">
@@ -545,6 +587,37 @@ _INDEX_HTML = r"""<!doctype html>
     .setup-note code{color:var(--app-accent)}
     @media(max-width:620px){.setup-panel{padding:19px}.setup-heading{gap:10px}.setup-step{grid-template-columns:27px minmax(0,1fr);gap:10px}.setup-step .secondary,.setup-run-button{grid-column:2;justify-self:start;margin-top:2px}.setup-progress{width:40px;height:40px;flex-basis:40px}}
 
+
+    .scenario-library{display:grid;gap:12px;margin:17px 0 18px}
+    .scenario-library-toolbar{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:9px;align-items:center}
+    .scenario-library-toolbar input,.scenario-library-toolbar select{min-height:38px;padding:8px 11px;font-size:11px}
+    .scenario-library-count{color:var(--app-subtle);font-size:10px}
+    .scenario-library-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+    .scenario-card{display:grid;gap:9px;min-width:0;padding:13px;border:1px solid var(--app-line);border-radius:11px;background:var(--app-surface-soft)}
+    .scenario-card[data-selected="true"]{border-color:var(--app-accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--app-accent) 15%,transparent)}
+    .scenario-card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:9px}
+    .scenario-card-title{min-width:0;padding:0;border:0;background:transparent;color:var(--app-text);font-size:12px;font-weight:700;text-align:left;overflow-wrap:anywhere;cursor:pointer}
+    .scenario-card-file{margin-top:4px;color:var(--app-subtle);font-size:9px;overflow-wrap:anywhere}
+    .scenario-card-description{margin:0;color:var(--app-muted);font-size:10px;line-height:1.55;overflow-wrap:anywhere}
+    .scenario-card-meta{color:var(--app-subtle);font-size:9px}
+    .scenario-card-status{flex:0 0 auto;padding:4px 7px;border-radius:6px;background:var(--app-line);color:var(--app-muted);font-size:9px;font-weight:750}
+    .scenario-card-status.valid{color:var(--app-success);background:color-mix(in srgb,var(--app-success) 12%,transparent)}
+    .scenario-card-status.invalid{color:var(--app-danger);background:color-mix(in srgb,var(--app-danger) 12%,transparent)}
+    .scenario-card-actions{display:flex;flex-wrap:wrap;gap:6px}
+    .scenario-card-actions .secondary{padding:6px 8px;font-size:10px}
+    .scenario-library-empty{grid-column:1/-1;padding:16px;border:1px dashed var(--app-line);border-radius:9px;color:var(--app-muted);font-size:11px;line-height:1.6}
+    .scenario-editor,.scenario-duplicate{margin-top:12px;border:1px solid var(--app-line);border-radius:10px;background:var(--app-surface-soft)}
+    .scenario-editor>summary,.scenario-duplicate>summary{padding:12px 13px;color:var(--app-text);font-size:11px;font-weight:700;cursor:pointer}
+    .scenario-editor-body,.scenario-duplicate-body{padding:0 13px 13px}
+    .scenario-editor-body textarea{min-height:280px;font:11px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace}
+    .scenario-editor-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}
+    .scenario-editor-actions .primary,.scenario-editor-actions .secondary{width:auto;margin:0}
+    .scenario-editor-status{margin-top:8px}
+    .scenario-duplicate-row{display:flex;align-items:end;gap:8px}
+    .scenario-duplicate-row>div{flex:1;min-width:0}
+    .scenario-duplicate-row label{margin-top:0}
+    .scenario-duplicate-row .primary{width:auto;margin:0;white-space:nowrap}
+    @media(max-width:620px){.scenario-library-toolbar{grid-template-columns:1fr}.scenario-library-list{grid-template-columns:1fr}.scenario-duplicate-row{align-items:stretch;flex-direction:column}.scenario-duplicate-row .primary{width:100%}}
   </style>
 </head>
 <body data-theme="minimal">
@@ -641,6 +714,41 @@ _INDEX_HTML = r"""<!doctype html>
         <select id="scenario"><option value="">Loading scenarios…</option></select>
         <div class="help" id="scenario-help">Choose a scenario from the configured directory.</div>
         <div class="scenario-empty" id="scenario-empty" role="status" hidden></div>
+        <section class="scenario-library" aria-label="Scenario library">
+          <div class="scenario-library-toolbar">
+            <input id="scenario-search" type="search" placeholder="Search scenarios by name or file…" autocomplete="off">
+            <select id="scenario-filter" aria-label="Filter scenarios">
+              <option value="all">All scenarios</option>
+              <option value="valid">Valid only</option>
+              <option value="invalid">Invalid only</option>
+            </select>
+          </div>
+          <div class="scenario-library-count" id="scenario-library-count" aria-live="polite"></div>
+          <div class="scenario-library-list" id="scenario-library-list"></div>
+        </section>
+        <details class="scenario-editor" id="scenario-editor">
+          <summary>Edit selected YAML</summary>
+          <div class="scenario-editor-body">
+            <p class="field-help">Edit the complete scenario file. HookStorm validates the YAML before saving; the selected file is updated atomically. Do not put secrets, API keys, or real customer data in scenario files.</p>
+            <textarea id="scenario-editor-content" rows="16" maxlength="1048576" spellcheck="false" placeholder="Select Edit YAML on a valid scenario to load its contents." disabled></textarea>
+            <div class="scenario-editor-actions">
+              <button class="primary" id="scenario-editor-save" type="button" disabled>Validate and save changes</button>
+              <button class="secondary" id="scenario-editor-reload" type="button" disabled>Reload from disk</button>
+            </div>
+            <div class="status scenario-editor-status" id="scenario-editor-status" role="status" aria-live="polite"></div>
+          </div>
+        </details>
+        <details class="scenario-duplicate" id="scenario-duplicate">
+          <summary>Duplicate selected scenario</summary>
+          <div class="scenario-duplicate-body">
+            <div class="scenario-duplicate-row">
+              <div><label for="scenario-duplicate-name">New scenario name</label><input id="scenario-duplicate-name" type="text" maxlength="120" placeholder="Copy of payment retry"></div>
+              <button class="primary" id="scenario-duplicate-submit" type="button">Create duplicate</button>
+            </div>
+            <div class="status" id="scenario-duplicate-status" role="status" aria-live="polite"></div>
+            <p class="field-help">The original file remains unchanged. The duplicate keeps the same event IDs and delivery behavior; review them before running against a receiver that keeps global deduplication state.</p>
+          </div>
+        </details>
         <details class="scenario-builder" id="scenario-builder">
           <summary>Create a scenario with a simple form</summary>
           <form id="scenario-create-form">
@@ -956,6 +1064,26 @@ _INDEX_HTML = r"""<!doctype html>
       "First test completed successfully":"Первый тест успешно завершён","First test failed":"Первый тест завершился с ошибкой",
       "Configuration ready":"Конфигурация готова","No receiver check has been run yet.":"Проверка приёмника ещё не выполнялась.",
       "Choose a scenario first":"Сначала выберите сценарий","Run a setup check first":"Сначала проверьте настройки",
+      "Scenario library":"Библиотека сценариев","Search scenarios by name or file…":"Поиск сценариев по названию или файлу…",
+      "All scenarios":"Все сценарии","Valid only":"Только корректные","Invalid only":"Только с ошибками",
+      "No scenarios match this filter.":"Нет сценариев, соответствующих фильтру.",
+      "No scenarios are available in this folder.":"В этой папке нет сценариев.",
+      "Edit selected YAML":"Редактировать выбранный YAML","Edit YAML":"Редактировать YAML",
+      "Edit the complete scenario file. HookStorm validates the YAML before saving; the selected file is updated atomically.":"Редактируйте весь файл сценария. HookStorm проверит YAML перед сохранением; выбранный файл обновляется атомарно.",
+      "Select Edit YAML on a valid scenario to load its contents.":"Нажмите «Редактировать YAML» у корректного сценария, чтобы загрузить его содержимое.",
+      "Validate and save changes":"Проверить и сохранить","Reload from disk":"Загрузить с диска",
+      "Duplicate selected scenario":"Создать копию сценария","New scenario name":"Название нового сценария",
+      "Copy of payment retry":"Копия сценария повторной оплаты","Create duplicate":"Создать копию",
+      "The original file remains unchanged. The duplicate keeps the same event IDs and delivery behavior; review them before running against a receiver that keeps global deduplication state.":"Исходный файл не изменяется. Копия сохраняет ID событий и параметры доставки; проверьте их перед запуском на приёмнике с общей историей дедупликации.",
+      "Scenario saved and validated.":"Сценарий проверен и сохранён.","Scenario duplicated.":"Копия сценария создана.",
+      "Duplicate":"Создать копию","Select":"Выбрать","Selected":"Выбрано","YAML validation required":"Требуется исправить YAML",
+      "Validating and saving scenario…":"Проверка и сохранение сценария…",
+      "Reloaded scenario from disk.":"Сценарий повторно загружен с диска.","Choose a valid scenario before editing.":"Перед редактированием выберите корректный сценарий.",
+      "Choose a valid scenario to duplicate.":"Выберите корректный сценарий для копирования.",
+      "This scenario changed on disk since you opened it. Reload it before saving.":"Файл изменился на диске после открытия. Загрузите его заново перед сохранением.",
+      "Valid":"Корректный","Invalid":"Ошибка","Fix YAML":"Исправить YAML",
+      "Choose a scenario before editing.":"Перед редактированием выберите сценарий.",
+      "Scenario YAML loaded. Edit the file, then validate and save.":"YAML сценария загружен. Исправьте файл и проверьте его перед сохранением.",
       "HOOKSTORM WORKSPACE":"РАБОЧЕЕ ПРОСТРАНСТВО HOOKSTORM","Your local webhook testing workspace":"Локальное пространство для проверки вебхуков",
       "Create a test and choose how delivery should behave":"Создайте тест и выберите поведение доставки","Review outcomes, attempts and regressions":"Изучайте результаты, попытки и регрессии",
       "Trace a failed delivery using local and provider evidence":"Находите причины сбоев по локальным данным и данным провайдера","Plain-language concepts and keyboard shortcuts":"Понятные объяснения и горячие клавиши",
@@ -1252,6 +1380,7 @@ _INDEX_HTML = r"""<!doctype html>
       const trimmed = source.trim();
       if (!trimmed) return source;
       let translated = RU_TRANSLATIONS[trimmed];
+       if (activeLanguage === "ru" && trimmed.startsWith("Showing ")) translated = "Показано: " + trimmed.slice(8);
       let match;
       if (translated === undefined) {
         match = trimmed.match(/^Found (\d+) valid scenario\(s\) in the configured directory\.$/);
@@ -1511,6 +1640,214 @@ _INDEX_HTML = r"""<!doctype html>
       box.className = "status visible " + kind;
     }
 
+    let activeScenarioEditorFile = null;
+    let activeScenarioEditorSha256 = null;
+    let activeScenarioDuplicateFile = null;
+
+    function selectScenarioFile(file) {
+      const option = [...scenarioSelect.options].find(item => item.value === file && !item.disabled);
+      if (!option) return;
+      const changed = scenarioSelect.value !== file;
+      scenarioSelect.value = file;
+      if (changed) {
+        lastSetupPreflight = null;
+        lastSetupRunSuccess = null;
+        renderSetupPreflight(null);
+        setReceiverStatus(
+          lastReceiverReachable === true ? "online" : "unknown",
+          lastReceiverReachable === true ? "Receiver is reachable" : "Receiver not checked"
+        );
+      }
+      updateRunButton();
+      renderScenarioLibrary();
+      updateSetupChecklist();
+    }
+
+    function renderScenarioLibrary() {
+      const container = $("scenario-library-list");
+      if (!container) return;
+      const query = $("scenario-search").value.trim().toLowerCase();
+      const filter = $("scenario-filter").value;
+      const matches = scenarioItems.filter(item => {
+        if (filter === "valid" && !item.valid) return false;
+        if (filter === "invalid" && item.valid) return false;
+        return !query || [item.name, item.file, item.description || ""]
+          .some(value => String(value).toLowerCase().includes(query));
+      });
+      setLocalizedText($("scenario-library-count"), activeLanguage === "ru"
+        ? "Сценарии: " + matches.length + " / " + scenarioItems.length
+        : "Scenarios: " + matches.length + " / " + scenarioItems.length);
+      container.replaceChildren();
+      if (!matches.length) {
+        const emptyMessage = scenarioItems.length ? "No scenarios match this filter." : "No scenarios are available in this folder.";
+        container.appendChild(node("div", "scenario-library-empty", emptyMessage));
+        return;
+      }
+      for (const item of matches) {
+        const card = node("article", "scenario-card");
+        card.dataset.selected = String(scenarioSelect.value === item.file);
+        const top = node("div", "scenario-card-top");
+        const identity = node("div");
+        const title = node("button", "scenario-card-title", item.name || item.file);
+        title.type = "button";
+        title.disabled = !item.valid;
+        if (item.valid) title.addEventListener("click", () => selectScenarioFile(item.file));
+        const filename = node("div", "scenario-card-file", item.file);
+        identity.append(title, filename);
+        const badge = node("span", "scenario-card-status " + (item.valid ? "valid" : "invalid"), item.valid ? "Valid" : "Invalid");
+        top.append(identity, badge);
+        card.appendChild(top);
+        if (item.description) card.appendChild(node("p", "scenario-card-description", item.description));
+        card.appendChild(node("div", "scenario-card-meta", item.valid ? (item.events + " event(s)") : "YAML validation required"));
+        {
+          const actions = node("div", "scenario-card-actions");
+          const selectButton = node("button", "secondary", scenarioSelect.value === item.file ? "Selected" : "Select");
+          selectButton.type = "button";
+          selectButton.disabled = scenarioSelect.value === item.file;
+          selectButton.addEventListener("click", () => selectScenarioFile(item.file));
+          const editButton = node("button", "secondary", item.valid ? "Edit YAML" : "Fix YAML");
+          editButton.type = "button";
+          editButton.addEventListener("click", () => openScenarioEditor(item.file));
+          actions.appendChild(editButton);
+          if (item.valid) {
+            const duplicateButton = node("button", "secondary", "Duplicate");
+            duplicateButton.type = "button";
+            duplicateButton.addEventListener("click", () => openScenarioDuplicate(item.file));
+            actions.prepend(selectButton);
+            actions.appendChild(duplicateButton);
+          }
+          card.appendChild(actions);
+        }
+        container.appendChild(card);
+      }
+    }
+
+    async function openScenarioEditor(file) {
+      const selected = file || scenarioSelect.value;
+      const item = scenarioItems.find(entry => entry.file === selected);
+      if (!item) {
+        showToast("Choose a scenario before editing.", "info");
+        return;
+      }
+      if (item.valid) selectScenarioFile(selected);
+      navigateToPage("tests");
+      $("scenario-editor").open = true;
+      activeScenarioEditorFile = selected;
+      activeScenarioEditorSha256 = null;
+      $("scenario-editor-content").value = "";
+      $("scenario-editor-content").disabled = true;
+      $("scenario-editor-save").disabled = true;
+      $("scenario-editor-reload").disabled = true;
+      $("scenario-editor-status").className = "status";
+      try {
+        const result = await api("/api/scenarios/" + encodeURIComponent(selected));
+        activeScenarioEditorSha256 = result.sha256;
+        $("scenario-editor-content").value = result.yaml;
+        $("scenario-editor-content").disabled = false;
+        $("scenario-editor-save").disabled = false;
+        $("scenario-editor-reload").disabled = false;
+        if (result.validation_error) {
+          setLocalizedText($("scenario-editor-status"), result.validation_error);
+          $("scenario-editor-status").className = "status visible error";
+        } else {
+          setLocalizedText($("scenario-editor-status"), "Scenario YAML loaded. Edit the file, then validate and save.");
+          $("scenario-editor-status").className = "status visible info";
+        }
+        $("scenario-editor-content").focus();
+      } catch (error) {
+        setLocalizedText($("scenario-editor-status"), error.message);
+        $("scenario-editor-status").className = "status visible error";
+      }
+    }
+
+    async function saveScenarioEditor() {
+      if (!activeScenarioEditorFile || !activeScenarioEditorSha256) {
+        setLocalizedText($("scenario-editor-status"), "Choose a valid scenario before editing.");
+        $("scenario-editor-status").className = "status visible error";
+        return;
+      }
+      const button = $("scenario-editor-save");
+      button.disabled = true;
+      $("scenario-editor-reload").disabled = true;
+      setLocalizedText($("scenario-editor-status"), "Validating and saving scenario…");
+      $("scenario-editor-status").className = "status visible info";
+      try {
+        const result = await api("/api/scenarios/update", {
+          method: "POST",
+          headers: {"Content-Type": "application/json", "X-HookStorm-Request": "1"},
+          body: JSON.stringify({
+            scenario: activeScenarioEditorFile,
+            expected_sha256: activeScenarioEditorSha256,
+            yaml: $("scenario-editor-content").value
+          })
+        });
+        activeScenarioEditorSha256 = result.sha256;
+        invalidateSetupForTargetChange();
+        await refreshAll();
+        selectScenarioFile(activeScenarioEditorFile);
+        setLocalizedText($("scenario-editor-status"), "Scenario saved and validated.");
+        $("scenario-editor-status").className = "status visible success";
+        showToast("Scenario saved and validated.", "success");
+      } catch (error) {
+        setLocalizedText($("scenario-editor-status"), error.message);
+        $("scenario-editor-status").className = "status visible error";
+      } finally {
+        button.disabled = false;
+        $("scenario-editor-reload").disabled = !activeScenarioEditorFile;
+      }
+    }
+
+    function openScenarioDuplicate(file) {
+      const item = scenarioItems.find(entry => entry.file === file && entry.valid);
+      if (!item) {
+        showToast("Choose a valid scenario to duplicate.", "info");
+        return;
+      }
+      selectScenarioFile(item.file);
+      activeScenarioDuplicateFile = item.file;
+      $("scenario-duplicate-name").value = "Copy of " + item.name;
+      $("scenario-duplicate").open = true;
+      $("scenario-duplicate-status").className = "status";
+      navigateToPage("tests");
+      $("scenario-duplicate-name").focus();
+      $("scenario-duplicate-name").select();
+    }
+
+    async function duplicateScenario() {
+      const name = $("scenario-duplicate-name").value.trim();
+      if (!activeScenarioDuplicateFile || !name) {
+        setLocalizedText($("scenario-duplicate-status"), "Choose a valid scenario to duplicate.");
+        $("scenario-duplicate-status").className = "status visible error";
+        return;
+      }
+      const button = $("scenario-duplicate-submit");
+      button.disabled = true;
+      try {
+        const result = await api("/api/scenarios/duplicate", {
+          method: "POST",
+          headers: {"Content-Type": "application/json", "X-HookStorm-Request": "1"},
+          body: JSON.stringify({scenario: activeScenarioDuplicateFile, name})
+        });
+        await refreshAll();
+        selectScenarioFile(result.scenario.file);
+        $("scenario-duplicate").open = false;
+        showToast("Scenario duplicated.", "success");
+      } catch (error) {
+        setLocalizedText($("scenario-duplicate-status"), error.message);
+        $("scenario-duplicate-status").className = "status visible error";
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    $("scenario-search").addEventListener("input", renderScenarioLibrary);
+    $("scenario-filter").addEventListener("change", renderScenarioLibrary);
+    $("scenario-editor-save").addEventListener("click", saveScenarioEditor);
+    $("scenario-editor-reload").addEventListener("click", () => {
+      if (activeScenarioEditorFile) openScenarioEditor(activeScenarioEditorFile);
+    });
+    $("scenario-duplicate-submit").addEventListener("click", duplicateScenario);
+
     function renderScenarios(items) {
       scenarioItems = Array.isArray(items) ? items.slice() : [];
       const previousScenario = scenarioSelect.value;
@@ -1563,6 +1900,7 @@ _INDEX_HTML = r"""<!doctype html>
         emptyState.hidden = true;
       }
       updateRunButton();
+      renderScenarioLibrary();
     }
 
     function renderHistory(items) {
@@ -2378,6 +2716,7 @@ _INDEX_HTML = r"""<!doctype html>
       renderSetupPreflight(null);
       setReceiverStatus(lastReceiverReachable === true ? "online" : "unknown", lastReceiverReachable === true ? "Receiver is reachable" : "Receiver not checked");
       updateSetupChecklist();
+      renderScenarioLibrary();
     });
     targetInput.addEventListener("change", () => {
       lastSetupPreflight = null;
@@ -2541,8 +2880,7 @@ _INDEX_HTML = r"""<!doctype html>
         });
         scenarioCreateStatus("Saved " + created.scenario.events + " event(s) to " + created.scenario.file + ". The scenario is ready to run against your local receiver.", "success");
         await refreshAll();
-        scenarioSelect.value = created.scenario.file;
-        updateRunButton();
+        selectScenarioFile(created.scenario.file);
       } catch (error) {
         scenarioCreateStatus(error.message, "error");
       } finally {
@@ -2846,6 +3184,7 @@ def create_server(
                             {
                                 "file": scenario_file.name,
                                 "name": scenario["name"],
+                                "description": scenario.get("description", ""),
                                 "events": len(scenario["events"]),
                                 "fingerprint": scenario_fingerprint(scenario),
                                 "valid": True,
@@ -2861,6 +3200,50 @@ def create_server(
                             }
                         )
                 self._json(200, {"scenarios": items})
+                return
+            scenario_prefix = "/api/scenarios/"
+            if path.startswith(scenario_prefix):
+                selected = unquote(path[len(scenario_prefix):])
+                try:
+                    scenario_path = self._scenario_path(selected)
+                    with scenario_path.open("rb") as stream:
+                        serialized = stream.read(_MAX_SCENARIO_EDITOR_BYTES + 1)
+                    if len(serialized) > _MAX_SCENARIO_EDITOR_BYTES:
+                        self._json(413, {
+                            "error": "This scenario is too large to edit in the browser. Edit the YAML file locally instead."
+                        })
+                        return
+                    source = serialized.decode("utf-8")
+                except UnicodeDecodeError:
+                    self._json(400, {"error": "Scenario file is not valid UTF-8."})
+                    return
+                except (OSError, ValueError) as exc:
+                    self._json(400, {"error": str(exc)[:400]})
+                    return
+                document = {
+                    "scenario": {
+                        "file": scenario_path.name,
+                        "name": scenario_path.name,
+                        "description": "",
+                        "events": 0,
+                        "valid": False,
+                    },
+                    "yaml": source,
+                    "sha256": hashlib.sha256(serialized).hexdigest(),
+                }
+                try:
+                    scenario = load_scenario(scenario_path)
+                except ValueError as exc:
+                    document["validation_error"] = str(exc)[:400]
+                else:
+                    document["scenario"].update({
+                        "name": scenario["name"],
+                        "description": scenario.get("description", ""),
+                        "events": len(scenario["events"]),
+                        "fingerprint": scenario_fingerprint(scenario),
+                        "valid": True,
+                    })
+                self._json(200, document)
                 return
             if path == "/api/runs":
                 try:
@@ -3110,7 +3493,11 @@ def create_server(
                 self._json(403, {"error": "Request origin was not accepted."})
                 return
             request_path = urlsplit(self.path).path
-            if request_path not in {"/api/runs", "/api/scenarios", "/api/investigations", "/api/investigations/compare", "/api/preflight"}:
+            if request_path not in {
+                "/api/runs", "/api/scenarios", "/api/scenarios/duplicate",
+                "/api/scenarios/update", "/api/investigations",
+                "/api/investigations/compare", "/api/preflight",
+            }:
                 self._json(404, {"error": "Not found."})
                 return
             media_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
@@ -3122,8 +3509,16 @@ def create_server(
             except ValueError:
                 self._json(400, {"error": "A valid Content-Length header is required."})
                 return
-            if length <= 0 or length > _MAX_REQUEST_BYTES:
-                self._json(413, {"error": "Request body must be between 1 byte and 16 KiB."})
+            request_limit = (
+                _MAX_EDITOR_REQUEST_BYTES
+                if request_path == "/api/scenarios/update"
+                else _MAX_REQUEST_BYTES
+            )
+            if length <= 0 or length > request_limit:
+                limit_label = "6 MiB" if request_path == "/api/scenarios/update" else "16 KiB"
+                self._json(413, {
+                    "error": f"Request body must be between 1 byte and {limit_label}."
+                })
                 return
             try:
                 payload = json.loads(self.rfile.read(length).decode("utf-8"))
@@ -3132,6 +3527,100 @@ def create_server(
                 return
             if not isinstance(payload, dict):
                 self._json(400, {"error": "Request body must be a JSON object."})
+                return
+
+            if request_path == "/api/scenarios/duplicate":
+                source_name = payload.get("scenario")
+                name = payload.get("name")
+                if not isinstance(name, str) or not name.strip() or len(name.strip()) > 120:
+                    self._json(400, {"error": "Scenario name must contain 1 to 120 characters."})
+                    return
+                try:
+                    source_path = self._scenario_path(source_name)
+                    scenario = load_scenario(source_path)
+                    scenario["name"] = name.strip()
+                    validated = validate_scenario(scenario)
+                    serialized = yaml.safe_dump(
+                        validated,
+                        allow_unicode=True,
+                        sort_keys=False,
+                        default_flow_style=False,
+                    )
+                    duplicate_path = scenario_root / _scenario_filename(validated["name"])
+                    with duplicate_path.open("x", encoding="utf-8", newline="\n") as stream:
+                        stream.write(serialized)
+                except FileExistsError:
+                    self._json(409, {"error": "A scenario with this name already exists. Choose a different name."})
+                    return
+                except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
+                    self._json(400, {"error": str(exc)[:400]})
+                    return
+                saved = load_scenario(duplicate_path)
+                self._json(201, {
+                    "scenario": {
+                        "file": duplicate_path.name,
+                        "name": saved["name"],
+                        "events": len(saved["events"]),
+                        "fingerprint": scenario_fingerprint(saved),
+                        "valid": True,
+                    }
+                })
+                return
+
+            if request_path == "/api/scenarios/update":
+                source_name = payload.get("scenario")
+                expected_sha256 = payload.get("expected_sha256")
+                source_text = payload.get("yaml")
+                if (
+                    not isinstance(expected_sha256, str)
+                    or not re.fullmatch(r"[a-f0-9]{64}", expected_sha256)
+                ):
+                    self._json(400, {"error": "A valid scenario version token is required."})
+                    return
+                if not isinstance(source_text, str):
+                    self._json(400, {"error": "Scenario YAML must be a string."})
+                    return
+                try:
+                    encoded = source_text.encode("utf-8")
+                except UnicodeEncodeError:
+                    self._json(400, {"error": "Scenario YAML must be valid UTF-8."})
+                    return
+                if len(encoded) > _MAX_SCENARIO_EDITOR_BYTES:
+                    self._json(413, {"error": "Scenario YAML exceeds the 1 MiB browser editor limit."})
+                    return
+                try:
+                    scenario_path = self._scenario_path(source_name)
+                    current_bytes = scenario_path.read_bytes()
+                    current_hash = hashlib.sha256(current_bytes).hexdigest()
+                    if current_hash != expected_sha256:
+                        self._json(409, {
+                            "error": "This scenario changed on disk since you opened it. Reload it before saving."
+                        })
+                        return
+                    parse_scenario_text(
+                        source_text, source_label=scenario_path.name
+                    )
+                    _write_scenario_atomically(
+                        scenario_path,
+                        source_text if source_text.endswith("\n") else source_text + "\n",
+                    )
+                    saved_bytes = scenario_path.read_bytes()
+                    saved = load_scenario(scenario_path)
+                except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
+                    self._json(400, {"error": str(exc)[:400]})
+                    return
+                self._json(200, {
+                    "scenario": {
+                        "file": scenario_path.name,
+                        "name": saved["name"],
+                        "description": saved.get("description", ""),
+                        "events": len(saved["events"]),
+                        "fingerprint": scenario_fingerprint(saved),
+                        "valid": True,
+                    },
+                    "sha256": hashlib.sha256(saved_bytes).hexdigest(),
+                    "message": "Scenario saved and validated.",
+                })
                 return
 
             if request_path == "/api/scenarios":
@@ -3182,10 +3671,7 @@ def create_server(
                         sort_keys=False,
                         default_flow_style=False,
                     )
-                    slug = re.sub(r"[^a-z0-9]+", "-", validated["name"].lower()).strip("-")[:48].strip("-")
-                    if not slug:
-                        slug = "scenario"
-                    scenario_file = scenario_root / f"{slug}.yaml"
+                    scenario_file = scenario_root / _scenario_filename(validated["name"])
                 except (TypeError, ValueError, yaml.YAMLError) as exc:
                     self._json(400, {"error": str(exc)[:400]})
                     return
