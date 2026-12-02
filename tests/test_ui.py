@@ -286,6 +286,48 @@ def test_local_ui_reads_scenario_yaml_for_editor(ui_server, tmp_path) -> None:
     assert len(document["sha256"]) == 64
 
 
+
+
+def test_local_ui_can_open_and_repair_invalid_yaml_scenario(ui_server, tmp_path) -> None:
+    server, base_url = ui_server
+    invalid_path = tmp_path / "broken.yaml"
+    invalid_text = """version: 1
+name: broken
+name: duplicate
+events:
+  - id: ping
+    event_id: evt_broken_001
+"""
+    invalid_path.write_text(invalid_text, encoding="utf-8")
+    with urlopen(base_url + "/api/scenarios/broken.yaml", timeout=5) as response:
+        opened = json.loads(response.read().decode("utf-8"))
+    assert opened["scenario"]["valid"] is False
+    assert "Duplicate YAML key" in opened["validation_error"]
+    assert opened["yaml"] == invalid_text
+
+    repaired = """version: 1
+name: repaired
+events:
+  - id: ping
+    event_id: evt_repaired_001
+    payload:
+      ok: true
+"""
+    request = _post_json_request(
+        server, base_url, "/api/scenarios/update",
+        {
+            "scenario": "broken.yaml",
+            "expected_sha256": opened["sha256"],
+            "yaml": repaired,
+        },
+    )
+    with urlopen(request, timeout=5) as response:
+        result = json.loads(response.read().decode("utf-8"))
+    assert result["scenario"]["valid"] is True
+    assert result["scenario"]["name"] == "repaired"
+    assert load_scenario(invalid_path)["events"][0]["event_id"] == "evt_repaired_001"
+
+
 def test_local_ui_duplicates_scenario_without_changing_original(ui_server, tmp_path) -> None:
     server, base_url = ui_server
     _write_scenario(tmp_path)
