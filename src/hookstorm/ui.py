@@ -50,7 +50,9 @@ _SCENARIO_SUFFIXES = {".yaml", ".yml"}
 def _scenario_filename(name: str) -> str:
     """Return a stable, filesystem-safe YAML filename for a scenario name."""
     slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:48].strip("-")
-    return f"{slug or 'scenario'}.yaml"
+    if not slug:
+        slug = "scenario-" + hashlib.sha256(name.encode("utf-8")).hexdigest()[:8]
+    return f"{slug}.yaml"
 
 
 def _write_scenario_atomically(path: Path, content: str) -> None:
@@ -1657,7 +1659,9 @@ _INDEX_HTML = r"""<!doctype html>
         return !query || [item.name, item.file, item.description || ""]
           .some(value => String(value).toLowerCase().includes(query));
       });
-      setLocalizedText($("scenario-library-count"), "Showing " + matches.length + " of " + scenarioItems.length + " scenario(s)");
+      setLocalizedText($("scenario-library-count"), activeLanguage === "ru"
+        ? "Сценарии: " + matches.length + " / " + scenarioItems.length
+        : "Scenarios: " + matches.length + " / " + scenarioItems.length);
       container.replaceChildren();
       if (!matches.length) {
         const emptyMessage = scenarioItems.length ? "No scenarios match this filter." : "No scenarios are available in this folder.";
@@ -3557,7 +3561,7 @@ def create_server(
                             "error": "This scenario changed on disk since you opened it. Reload it before saving."
                         })
                         return
-                    validated = parse_scenario_text(
+                    parse_scenario_text(
                         source_text, source_label=scenario_path.name
                     )
                     _write_scenario_atomically(
@@ -3631,10 +3635,7 @@ def create_server(
                         sort_keys=False,
                         default_flow_style=False,
                     )
-                    slug = re.sub(r"[^a-z0-9]+", "-", validated["name"].lower()).strip("-")[:48].strip("-")
-                    if not slug:
-                        slug = "scenario"
-                    scenario_file = scenario_root / f"{slug}.yaml"
+                    scenario_file = scenario_root / _scenario_filename(validated["name"])
                 except (TypeError, ValueError, yaml.YAMLError) as exc:
                     self._json(400, {"error": str(exc)[:400]})
                     return
