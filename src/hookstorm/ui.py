@@ -650,12 +650,6 @@ _INDEX_HTML = r"""<!doctype html>
     @media(max-width:850px){.runs-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}.runs-toolbar input{grid-column:1/-1}}
     @media(max-width:560px){.runs-toolbar{grid-template-columns:1fr}.runs-toolbar input{grid-column:auto}.run-comparison-grid{grid-template-columns:1fr}.run-actions .secondary{flex:1 1 100%}}
     @media(prefers-reduced-motion:reduce){.run-progress-spinner{animation:none}}
-      #investigation-event-options{max-width:100%}
-    #investigation-form .field-help{line-height:1.55}
-    #investigation-panel .panel-head{margin-bottom:18px}
-    #investigation-panel .run-investigation{min-width:220px}
-    #investigation-result{scroll-margin-top:24px}
-    @media(max-width:640px){#investigation-panel .run-investigation{width:100%}}
   </style>
 </head>
 <body data-theme="minimal">
@@ -918,17 +912,15 @@ _INDEX_HTML = r"""<!doctype html>
       <div class="panel-head">
         <div>
           <div class="eyebrow">04 / Evidence correlation</div>
-          <h2 style="margin-top:5px">Find out why a delivery failed</h2>
-          <p class="subhead">Start with a local run. HookStorm will fill in the event, scenario and time window; then correlate receiver and provider evidence.</p>
+          <h2 style="margin-top:5px">Unified delivery investigation</h2>
+          <p class="subhead">Join receiver evidence, provider-side observations, and a selected local HookStorm run.</p>
         </div>
       </div>
       <form id="investigation-form">
         <div class="form-grid">
           <div>
             <label for="investigation-event-id">Event ID</label>
-            <input id="investigation-event-id" type="text" maxlength="256" placeholder="Choose a run to load its event IDs" autocomplete="off" list="investigation-event-options" required>
-            <datalist id="investigation-event-options"></datalist>
-            <div class="field-help">Choose a run below. HookStorm will suggest its failed event, matching scenario and a focused time window. You can edit all suggestions.</div>
+            <input id="investigation-event-id" type="text" maxlength="256" placeholder="evt_… or your receiver event ID" autocomplete="off" required>
           </div>
           <div>
             <label for="investigation-run-id">Local HookStorm run</label>
@@ -2120,7 +2112,8 @@ _INDEX_HTML = r"""<!doctype html>
     }
 
     function openInvestigationForDelivery(run, delivery) {
-      prefillInvestigationFromRun(run, delivery.event_id);
+      $("investigation-event-id").value = delivery.event_id || "";
+      $("investigation-run-id").value = run.run_id || "";
       const scenarioOptions = Array.from($("investigation-scenario").options);
       const matchingScenario = typeof run.scenario_fingerprint === "string"
         ? scenarioOptions.find((option) => option.dataset.fingerprint === run.scenario_fingerprint)
@@ -2853,70 +2846,6 @@ _INDEX_HTML = r"""<!doctype html>
         investigationResult.appendChild(node("div", "help", "The combined timeline was truncated at the server safety limit."));
       }
     }
-
-    function setInvestigationWindowAround(timestamp, durationMs) {
-      const parsed = new Date(timestamp || "");
-      const center = Number.isFinite(parsed.getTime()) ? parsed : new Date();
-      const duration = Math.max(0, Number(durationMs || 0));
-      const padding = Math.min(15 * 60 * 1000, Math.max(2 * 60 * 1000, duration));
-      const start = new Date(center.getTime() - padding);
-      const end = new Date(center.getTime() + duration + padding);
-      const localValue = (date) => {
-        const shifted = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
-        return shifted.toISOString().slice(0, 16);
-      };
-      $("investigation-start").value = localValue(start);
-      $("investigation-end").value = localValue(end);
-    }
-
-    function prefillInvestigationFromRun(run, preferredEventId) {
-      if (!run) return;
-      $("investigation-run-id").value = run.run_id || "";
-      const deliveries = Array.isArray(run.deliveries) ? run.deliveries : [];
-      const preferred = deliveries.find((item) => item.event_id === preferredEventId);
-      const selected = preferred || deliveries.find((item) => !item.passed && item.event_id) ||
-        deliveries.find((item) => item.event_id);
-      const datalist = $("investigation-event-options");
-      datalist.replaceChildren();
-      const seen = new Set();
-      for (const delivery of deliveries) {
-        if (!delivery.event_id || seen.has(delivery.event_id)) continue;
-        seen.add(delivery.event_id);
-        const option = node("option");
-        option.value = delivery.event_id;
-        option.label = (delivery.event_type || "event") + (delivery.passed ? " · PASS" : " · FAIL");
-        datalist.appendChild(option);
-      }
-      if (selected) $("investigation-event-id").value = selected.event_id;
-      const scenario = scenarioItems.find((item) => item.valid &&
-        typeof run.scenario_fingerprint === "string" && item.fingerprint === run.scenario_fingerprint);
-      if (scenario) $("investigation-scenario").value = scenario.file;
-      else if (run.scenario) {
-        const byName = scenarioItems.find((item) => item.valid && item.name === run.scenario);
-        if (byName) $("investigation-scenario").value = byName.file;
-      }
-      setInvestigationWindowAround(run.started_at, run.duration_ms);
-      investigationStatus(
-        selected
-          ? "Run details loaded. Review the suggested event and evidence window before building the report."
-          : "Run loaded, but it contains no event ID. Enter the receiver event ID manually.",
-        selected ? "info" : "warning"
-      );
-    }
-
-    let investigationPrefillRequest = 0;
-    $("investigation-run-id").addEventListener("change", async () => {
-      const runId = $("investigation-run-id").value;
-      if (!runId) return;
-      const request = ++investigationPrefillRequest;
-      try {
-        const data = await api("/api/runs/" + encodeURIComponent(runId));
-        if (request !== investigationPrefillRequest || $("investigation-run-id").value !== runId) return;
-        prefillInvestigationFromRun(data.run);
-      } catch (error) {
-        investigationStatus("Could not load run details: " + error.message, "error");
-      }
-    });
 
     function setDefaultInvestigationWindow() {
       const end = new Date();
