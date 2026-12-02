@@ -1129,7 +1129,7 @@ def test_debug_prefills_investigation_from_selected_run(ui_server) -> None:
         "const dated = [];",
         "dated.sort((a, b) => a.time - b.time || a.index - b.index)",
         "Additional evidence · timestamp unavailable",
-        "Time source: " + item.timestamp_basis,
+        "if (item.timestamp_basis)",
         "timeline-next-step",
         'investigation-run-id").addEventListener("change",',
         "function openInvestigationForDelivery(run, delivery)",
