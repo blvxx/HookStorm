@@ -2839,6 +2839,8 @@ _INDEX_HTML = r"""<!doctype html>
           (record.time === null ? undated : dated).push(record);
         });
         dated.sort((a, b) => a.time - b.time || a.index - b.index);
+        const visibleDated = dated.slice(0, 100);
+        const visibleUndated = undated.slice(0, Math.max(0, 100 - visibleDated.length));
         const timelineList = node("ol", "timeline-list");
         timelineList.setAttribute("aria-label", "Chronological evidence timeline");
         const renderTimelineEntry = ({item, time}) => {
@@ -2870,12 +2872,12 @@ _INDEX_HTML = r"""<!doctype html>
           entry.appendChild(detail);
           return entry;
         };
-        dated.forEach((record) => timelineList.appendChild(renderTimelineEntry(record)));
-        if (undated.length) {
+        visibleDated.forEach((record) => timelineList.appendChild(renderTimelineEntry(record)));
+        if (visibleUndated.length) {
           const divider = node("li", "timeline-undated-label", "Additional evidence · timestamp unavailable");
           divider.setAttribute("aria-label", "Evidence without timestamps");
           timelineList.appendChild(divider);
-          undated.forEach((record) => timelineList.appendChild(renderTimelineEntry(record)));
+          visibleUndated.forEach((record) => timelineList.appendChild(renderTimelineEntry(record)));
         }
         investigationResult.appendChild(timelineList);
         if (timeline.length > 100 || data.timeline_truncated) {
