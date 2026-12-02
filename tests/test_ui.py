@@ -1126,6 +1126,11 @@ def test_debug_prefills_investigation_from_selected_run(ui_server) -> None:
         'list="investigation-event-options"',
         "function setInvestigationWindowAround(timestamp, durationMs)",
         "function prefillInvestigationFromRun(run, preferredEventId)",
+        "const dated = [];",
+        "dated.sort((a, b) => a.time - b.time || a.index - b.index)",
+        "Additional evidence · timestamp unavailable",
+        "Time source: " + item.timestamp_basis,
+        "timeline-next-step",
         'investigation-run-id").addEventListener("change",',
         "function openInvestigationForDelivery(run, delivery)",
         "Run details loaded. Review the suggested event and evidence window before building the report."
