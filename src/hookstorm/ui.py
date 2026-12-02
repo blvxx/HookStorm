@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import ipaddress
 import json
 import logging
 import os
 import re
 import socket
+import tempfile
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -18,7 +20,12 @@ from urllib.parse import unquote, urlsplit
 import yaml
 
 from hookstorm import __version__
-from hookstorm.config import load_scenario, scenario_fingerprint, validate_scenario
+from hookstorm.config import (
+    load_scenario,
+    parse_scenario_text,
+    scenario_fingerprint,
+    validate_scenario,
+)
 from hookstorm.doctor import build_preflight_document, run_preflight
 from hookstorm.history import (
     HistoryError,
@@ -35,8 +42,40 @@ from hookstorm.report import render_html, render_json, render_junit
 from hookstorm.runner import run_scenario
 
 _MAX_REQUEST_BYTES = 16 * 1024
+_MAX_SCENARIO_EDITOR_BYTES = 1 * 1_048_576
+_MAX_EDITOR_REQUEST_BYTES = _MAX_SCENARIO_EDITOR_BYTES + 16 * 1024
 _RUN_ID_PATTERN = re.compile(r"[A-Za-z0-9_-]{1,128}\Z")
 _SCENARIO_SUFFIXES = {".yaml", ".yml"}
+
+def _scenario_filename(name: str) -> str:
+    """Return a stable, filesystem-safe YAML filename for a scenario name."""
+    slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:48].strip("-")
+    return f"{slug or 'scenario'}.yaml"
+
+
+def _write_scenario_atomically(path: Path, content: str) -> None:
+    """Replace a scenario file atomically without exposing a partial YAML document."""
+    temporary_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            newline="\n",
+            dir=path.parent,
+            prefix=f".{path.stem}.",
+            suffix=".tmp",
+            delete=False,
+        ) as stream:
+            temporary_path = Path(stream.name)
+            stream.write(content)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary_path, path)
+    except OSError:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+        raise
+
 
 _INDEX_HTML = r"""<!doctype html>
 <html lang="en">
@@ -2846,6 +2885,7 @@ def create_server(
                             {
                                 "file": scenario_file.name,
                                 "name": scenario["name"],
+                                "description": scenario.get("description", ""),
                                 "events": len(scenario["events"]),
                                 "fingerprint": scenario_fingerprint(scenario),
                                 "valid": True,
@@ -2861,6 +2901,38 @@ def create_server(
                             }
                         )
                 self._json(200, {"scenarios": items})
+                return
+            scenario_prefix = "/api/scenarios/"
+            if path.startswith(scenario_prefix):
+                selected = unquote(path[len(scenario_prefix):])
+                try:
+                    scenario_path = self._scenario_path(selected)
+                    serialized = scenario_path.read_bytes()
+                    if len(serialized) > _MAX_SCENARIO_EDITOR_BYTES:
+                        self._json(413, {
+                            "error": "This scenario is too large to edit in the browser. Edit the YAML file locally instead."
+                        })
+                        return
+                    source = serialized.decode("utf-8")
+                    scenario = load_scenario(scenario_path)
+                except UnicodeDecodeError:
+                    self._json(400, {"error": "Scenario file is not valid UTF-8."})
+                    return
+                except (OSError, ValueError) as exc:
+                    self._json(400, {"error": str(exc)[:400]})
+                    return
+                self._json(200, {
+                    "scenario": {
+                        "file": scenario_path.name,
+                        "name": scenario["name"],
+                        "description": scenario.get("description", ""),
+                        "events": len(scenario["events"]),
+                        "fingerprint": scenario_fingerprint(scenario),
+                        "valid": True,
+                    },
+                    "yaml": source,
+                    "sha256": hashlib.sha256(serialized).hexdigest(),
+                })
                 return
             if path == "/api/runs":
                 try:
@@ -3110,7 +3182,11 @@ def create_server(
                 self._json(403, {"error": "Request origin was not accepted."})
                 return
             request_path = urlsplit(self.path).path
-            if request_path not in {"/api/runs", "/api/scenarios", "/api/investigations", "/api/investigations/compare", "/api/preflight"}:
+            if request_path not in {
+                "/api/runs", "/api/scenarios", "/api/scenarios/duplicate",
+                "/api/scenarios/update", "/api/investigations",
+                "/api/investigations/compare", "/api/preflight",
+            }:
                 self._json(404, {"error": "Not found."})
                 return
             media_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
@@ -3122,8 +3198,16 @@ def create_server(
             except ValueError:
                 self._json(400, {"error": "A valid Content-Length header is required."})
                 return
-            if length <= 0 or length > _MAX_REQUEST_BYTES:
-                self._json(413, {"error": "Request body must be between 1 byte and 16 KiB."})
+            request_limit = (
+                _MAX_EDITOR_REQUEST_BYTES
+                if request_path == "/api/scenarios/update"
+                else _MAX_REQUEST_BYTES
+            )
+            if length <= 0 or length > request_limit:
+                limit_label = "1 MiB" if request_path == "/api/scenarios/update" else "16 KiB"
+                self._json(413, {
+                    "error": f"Request body must be between 1 byte and {limit_label}."
+                })
                 return
             try:
                 payload = json.loads(self.rfile.read(length).decode("utf-8"))
@@ -3132,6 +3216,100 @@ def create_server(
                 return
             if not isinstance(payload, dict):
                 self._json(400, {"error": "Request body must be a JSON object."})
+                return
+
+            if request_path == "/api/scenarios/duplicate":
+                source_name = payload.get("scenario")
+                name = payload.get("name")
+                if not isinstance(name, str) or not name.strip() or len(name.strip()) > 120:
+                    self._json(400, {"error": "Scenario name must contain 1 to 120 characters."})
+                    return
+                try:
+                    source_path = self._scenario_path(source_name)
+                    scenario = load_scenario(source_path)
+                    scenario["name"] = name.strip()
+                    validated = validate_scenario(scenario)
+                    serialized = yaml.safe_dump(
+                        validated,
+                        allow_unicode=True,
+                        sort_keys=False,
+                        default_flow_style=False,
+                    )
+                    duplicate_path = scenario_root / _scenario_filename(validated["name"])
+                    with duplicate_path.open("x", encoding="utf-8", newline="\n") as stream:
+                        stream.write(serialized)
+                except FileExistsError:
+                    self._json(409, {"error": "A scenario with this name already exists. Choose a different name."})
+                    return
+                except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
+                    self._json(400, {"error": str(exc)[:400]})
+                    return
+                saved = load_scenario(duplicate_path)
+                self._json(201, {
+                    "scenario": {
+                        "file": duplicate_path.name,
+                        "name": saved["name"],
+                        "events": len(saved["events"]),
+                        "fingerprint": scenario_fingerprint(saved),
+                        "valid": True,
+                    }
+                })
+                return
+
+            if request_path == "/api/scenarios/update":
+                source_name = payload.get("scenario")
+                expected_sha256 = payload.get("expected_sha256")
+                source_text = payload.get("yaml")
+                if (
+                    not isinstance(expected_sha256, str)
+                    or not re.fullmatch(r"[a-f0-9]{64}", expected_sha256)
+                ):
+                    self._json(400, {"error": "A valid scenario version token is required."})
+                    return
+                if not isinstance(source_text, str):
+                    self._json(400, {"error": "Scenario YAML must be a string."})
+                    return
+                try:
+                    encoded = source_text.encode("utf-8")
+                except UnicodeEncodeError:
+                    self._json(400, {"error": "Scenario YAML must be valid UTF-8."})
+                    return
+                if len(encoded) > _MAX_SCENARIO_EDITOR_BYTES:
+                    self._json(413, {"error": "Scenario YAML exceeds the 1 MiB browser editor limit."})
+                    return
+                try:
+                    scenario_path = self._scenario_path(source_name)
+                    current_bytes = scenario_path.read_bytes()
+                    current_hash = hashlib.sha256(current_bytes).hexdigest()
+                    if current_hash != expected_sha256:
+                        self._json(409, {
+                            "error": "This scenario changed on disk since you opened it. Reload it before saving."
+                        })
+                        return
+                    validated = parse_scenario_text(
+                        source_text, source_label=scenario_path.name
+                    )
+                    _write_scenario_atomically(
+                        scenario_path,
+                        source_text if source_text.endswith("\n") else source_text + "\n",
+                    )
+                    saved_bytes = scenario_path.read_bytes()
+                    saved = load_scenario(scenario_path)
+                except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
+                    self._json(400, {"error": str(exc)[:400]})
+                    return
+                self._json(200, {
+                    "scenario": {
+                        "file": scenario_path.name,
+                        "name": saved["name"],
+                        "description": saved.get("description", ""),
+                        "events": len(saved["events"]),
+                        "fingerprint": scenario_fingerprint(saved),
+                        "valid": True,
+                    },
+                    "sha256": hashlib.sha256(saved_bytes).hexdigest(),
+                    "message": "Scenario saved and validated.",
+                })
                 return
 
             if request_path == "/api/scenarios":
