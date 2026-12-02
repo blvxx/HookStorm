@@ -1450,7 +1450,11 @@ _INDEX_HTML = r"""<!doctype html>
       " on attempt ": " · попытка ",
       "Review the receiver logs around the run time, then open an investigation for the failed event.": "Проверьте логи приёмника за время запуска и откройте расследование для этого события.",
       "Investigate failure": "Исследовать сбой",
-      "Run in progress. This may take a little while.": "Запуск выполняется. Это может занять некоторое время."
+      "Run in progress. This may take a little while.": "Запуск выполняется. Это может занять некоторое время.",
+      "The original scenario version is not available. Choose a matching version in Tests before running again.": "Исходная версия сценария недоступна. Перед повторным запуском выберите соответствующую версию в разделе Tests.",
+      "Run this exact saved scenario version against the recorded local target.": "Запустить именно эту сохранённую версию сценария на указанном локальном адресе.",
+      "Choose a local receiver URL before running again.": "Перед повторным запуском укажите локальный адрес приёмника.",
+      "Pin a run as the baseline first.": "Сначала закрепите один из запусков как базовый."
     };
 
     let activeLanguage = (() => {
@@ -1477,6 +1481,25 @@ _INDEX_HTML = r"""<!doctype html>
           : "Показано: " + trimmed.slice(8);
       }
       let match;
+      if (translated === undefined) {
+        match = trimmed.match(/^✓ (\d+) of (\d+) events delivered$/);
+        if (match) translated = "✓ Доставлено событий: " + match[1] + " из " + match[2];
+        match = trimmed.match(/^✕ Delivery test failed · (\d+)\/(\d+) passed$/);
+        if (match) translated = "✕ Тест доставки не пройден · успешно " + match[1] + "/" + match[2];
+        match = trimmed.match(/^Quick summary comparison · (BETTER|SAME|WORSE)$/);
+        if (match) translated = "Краткое сравнение · " + (RU_TRANSLATIONS[match[1]] || match[1]);
+        match = trimmed.match(/^Compared with (.+)\. Same scenario version; based on failed deliveries and p95 delivery time only\.$/);
+        if (match) {
+          const comparisonTarget = match[1]
+            .replace(/^the previous run/, "предыдущим запуском")
+            .replace(/^the pinned baseline/, "закреплённым базовым запуском");
+          translated = "Сравнение с " + comparisonTarget + ". Версия сценария совпадает; учитываются число ошибок и время доставки p95.";
+        }
+        match = trimmed.match(/^The delivery did not pass its expected checks\. Last response: HTTP (.+) on attempt (\d+)\.$/);
+        if (match) translated = "Доставка не прошла ожидаемые проверки. Последний ответ: HTTP " + match[1] + ", попытка " + match[2] + ".";
+        match = trimmed.match(/^Previous: (.+)$/);
+        if (match) translated = "Ранее: " + match[1];
+      }
       if (translated === undefined) {
         match = trimmed.match(/^Found (\d+) valid scenario\(s\) in the configured directory\.$/);
         if (match) {
@@ -2131,8 +2154,8 @@ _INDEX_HTML = r"""<!doctype html>
       const now = runMetrics(current);
       const before = runMetrics(baseline);
       const p95Change = before.p95 > 0 ? ((now.p95 - before.p95) / before.p95) * 100 : 0;
-      const worse = now.failed > before.failed || (now.failed === before.failed && p95Change > 20);
-      const better = now.failed < before.failed || (now.failed === before.failed && p95Change < -20);
+      const worse = now.failed > before.failed || p95Change > 20;
+      const better = now.failed < before.failed || p95Change < -20;
       const state = worse ? "WORSE" : better ? "BETTER" : "SAME";
       panel.dataset.state = state.toLowerCase();
       panel.appendChild(node("div", "comparison-heading", "Quick summary comparison · " + state));
