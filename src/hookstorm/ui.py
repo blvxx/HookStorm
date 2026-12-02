@@ -1373,6 +1373,7 @@ _INDEX_HTML = r"""<!doctype html>
       const trimmed = source.trim();
       if (!trimmed) return source;
       let translated = RU_TRANSLATIONS[trimmed];
+       if (activeLanguage === "ru" && trimmed.startsWith("Showing ")) translated = "Показано: " + trimmed.slice(8);
       let match;
       if (translated === undefined) {
         match = trimmed.match(/^Found (\d+) valid scenario\(s\) in the configured directory\.$/);
@@ -1632,6 +1633,192 @@ _INDEX_HTML = r"""<!doctype html>
       box.className = "status visible " + kind;
     }
 
+    let activeScenarioEditorFile = null;
+    let activeScenarioEditorSha256 = null;
+    let activeScenarioDuplicateFile = null;
+
+    function selectScenarioFile(file) {
+      const option = [...scenarioSelect.options].find(item => item.value === file && !item.disabled);
+      if (!option) return;
+      scenarioSelect.value = file;
+      updateRunButton();
+      renderScenarioLibrary();
+      updateSetupChecklist();
+    }
+
+    function renderScenarioLibrary() {
+      const container = $("scenario-library-list");
+      if (!container) return;
+      const query = $("scenario-search").value.trim().toLowerCase();
+      const filter = $("scenario-filter").value;
+      const matches = scenarioItems.filter(item => {
+        if (filter === "valid" && !item.valid) return false;
+        if (filter === "invalid" && item.valid) return false;
+        return !query || [item.name, item.file, item.description || ""]
+          .some(value => String(value).toLowerCase().includes(query));
+      });
+      setLocalizedText($("scenario-library-count"), "Showing " + matches.length + " of " + scenarioItems.length + " scenario(s)");
+      container.replaceChildren();
+      if (!matches.length) {
+        const emptyMessage = scenarioItems.length ? "No scenarios match this filter." : "No scenarios are available in this folder.";
+        container.appendChild(node("div", "scenario-library-empty", emptyMessage));
+        return;
+      }
+      for (const item of matches) {
+        const card = node("article", "scenario-card");
+        card.dataset.selected = String(scenarioSelect.value === item.file);
+        const top = node("div", "scenario-card-top");
+        const identity = node("div");
+        const title = node("button", "scenario-card-title", item.name || item.file);
+        title.type = "button";
+        title.disabled = !item.valid;
+        if (item.valid) title.addEventListener("click", () => selectScenarioFile(item.file));
+        const filename = node("div", "scenario-card-file", item.file);
+        identity.append(title, filename);
+        const badge = node("span", "scenario-card-status " + (item.valid ? "valid" : "invalid"), item.valid ? "Valid" : "Invalid");
+        top.append(identity, badge);
+        card.appendChild(top);
+        if (item.description) card.appendChild(node("p", "scenario-card-description", item.description));
+        card.appendChild(node("div", "scenario-card-meta", item.valid ? (item.events + " event(s)") : "YAML validation required"));
+        if (item.valid) {
+          const actions = node("div", "scenario-card-actions");
+          const selectButton = node("button", "secondary", scenarioSelect.value === item.file ? "Selected" : "Select");
+          selectButton.type = "button";
+          selectButton.disabled = scenarioSelect.value === item.file;
+          selectButton.addEventListener("click", () => selectScenarioFile(item.file));
+          const editButton = node("button", "secondary", "Edit YAML");
+          editButton.type = "button";
+          editButton.addEventListener("click", () => openScenarioEditor(item.file));
+          const duplicateButton = node("button", "secondary", "Duplicate");
+          duplicateButton.type = "button";
+          duplicateButton.addEventListener("click", () => openScenarioDuplicate(item.file));
+          actions.append(selectButton, editButton, duplicateButton);
+          card.appendChild(actions);
+        }
+        container.appendChild(card);
+      }
+    }
+
+    async function openScenarioEditor(file) {
+      const selected = file || scenarioSelect.value;
+      const item = scenarioItems.find(entry => entry.file === selected && entry.valid);
+      if (!item) {
+        showToast("Save the selected scenario before editing.", "info");
+        return;
+      }
+      selectScenarioFile(selected);
+      navigateToPage("tests");
+      $("scenario-editor").open = true;
+      activeScenarioEditorFile = selected;
+      activeScenarioEditorSha256 = null;
+      $("scenario-editor-content").value = "";
+      $("scenario-editor-content").disabled = true;
+      $("scenario-editor-save").disabled = true;
+      $("scenario-editor-reload").disabled = true;
+      $("scenario-editor-status").className = "status";
+      try {
+        const result = await api("/api/scenarios/" + encodeURIComponent(selected));
+        activeScenarioEditorSha256 = result.sha256;
+        $("scenario-editor-content").value = result.yaml;
+        $("scenario-editor-content").disabled = false;
+        $("scenario-editor-save").disabled = false;
+        $("scenario-editor-reload").disabled = false;
+        setLocalizedText($("scenario-editor-status"), "Loaded " + result.scenario.file + ". Edit the YAML, then validate and save.");
+        $("scenario-editor-status").className = "status visible info";
+        $("scenario-editor-content").focus();
+      } catch (error) {
+        setLocalizedText($("scenario-editor-status"), error.message);
+        $("scenario-editor-status").className = "status visible error";
+      }
+    }
+
+    async function saveScenarioEditor() {
+      if (!activeScenarioEditorFile || !activeScenarioEditorSha256) {
+        setLocalizedText($("scenario-editor-status"), "Save the selected scenario before editing.");
+        $("scenario-editor-status").className = "status visible error";
+        return;
+      }
+      const button = $("scenario-editor-save");
+      button.disabled = true;
+      $("scenario-editor-reload").disabled = true;
+      setLocalizedText($("scenario-editor-status"), "Validating and saving scenario…");
+      $("scenario-editor-status").className = "status visible info";
+      try {
+        const result = await api("/api/scenarios/update", {
+          method: "POST",
+          headers: {"Content-Type": "application/json", "X-HookStorm-Request": "1"},
+          body: JSON.stringify({
+            scenario: activeScenarioEditorFile,
+            expected_sha256: activeScenarioEditorSha256,
+            yaml: $("scenario-editor-content").value
+          })
+        });
+        activeScenarioEditorSha256 = result.sha256;
+        await refreshAll();
+        selectScenarioFile(activeScenarioEditorFile);
+        setLocalizedText($("scenario-editor-status"), "Scenario saved and validated.");
+        $("scenario-editor-status").className = "status visible success";
+        showToast("Scenario saved and validated.", "success");
+      } catch (error) {
+        setLocalizedText($("scenario-editor-status"), error.message);
+        $("scenario-editor-status").className = "status visible error";
+      } finally {
+        button.disabled = false;
+        $("scenario-editor-reload").disabled = !activeScenarioEditorFile;
+      }
+    }
+
+    function openScenarioDuplicate(file) {
+      const item = scenarioItems.find(entry => entry.file === file && entry.valid);
+      if (!item) {
+        showToast("Choose a valid scenario to duplicate.", "info");
+        return;
+      }
+      selectScenarioFile(item.file);
+      activeScenarioDuplicateFile = item.file;
+      $("scenario-duplicate-name").value = "Copy of " + item.name;
+      $("scenario-duplicate").open = true;
+      $("scenario-duplicate-status").className = "status";
+      navigateToPage("tests");
+      $("scenario-duplicate-name").focus();
+      $("scenario-duplicate-name").select();
+    }
+
+    async function duplicateScenario() {
+      const name = $("scenario-duplicate-name").value.trim();
+      if (!activeScenarioDuplicateFile || !name) {
+        setLocalizedText($("scenario-duplicate-status"), "Choose a valid scenario to duplicate.");
+        $("scenario-duplicate-status").className = "status visible error";
+        return;
+      }
+      const button = $("scenario-duplicate-submit");
+      button.disabled = true;
+      try {
+        const result = await api("/api/scenarios/duplicate", {
+          method: "POST",
+          headers: {"Content-Type": "application/json", "X-HookStorm-Request": "1"},
+          body: JSON.stringify({scenario: activeScenarioDuplicateFile, name})
+        });
+        await refreshAll();
+        selectScenarioFile(result.scenario.file);
+        $("scenario-duplicate").open = false;
+        showToast("Scenario duplicated.", "success");
+      } catch (error) {
+        setLocalizedText($("scenario-duplicate-status"), error.message);
+        $("scenario-duplicate-status").className = "status visible error";
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    $("scenario-search").addEventListener("input", renderScenarioLibrary);
+    $("scenario-filter").addEventListener("change", renderScenarioLibrary);
+    $("scenario-editor-save").addEventListener("click", saveScenarioEditor);
+    $("scenario-editor-reload").addEventListener("click", () => {
+      if (activeScenarioEditorFile) openScenarioEditor(activeScenarioEditorFile);
+    });
+    $("scenario-duplicate-submit").addEventListener("click", duplicateScenario);
+
     function renderScenarios(items) {
       scenarioItems = Array.isArray(items) ? items.slice() : [];
       const previousScenario = scenarioSelect.value;
@@ -1684,6 +1871,7 @@ _INDEX_HTML = r"""<!doctype html>
         emptyState.hidden = true;
       }
       updateRunButton();
+      renderScenarioLibrary();
     }
 
     function renderHistory(items) {
@@ -2499,6 +2687,7 @@ _INDEX_HTML = r"""<!doctype html>
       renderSetupPreflight(null);
       setReceiverStatus(lastReceiverReachable === true ? "online" : "unknown", lastReceiverReachable === true ? "Receiver is reachable" : "Receiver not checked");
       updateSetupChecklist();
+      renderScenarioLibrary();
     });
     targetInput.addEventListener("change", () => {
       lastSetupPreflight = null;
