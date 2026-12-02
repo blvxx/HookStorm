@@ -497,6 +497,21 @@ _INDEX_HTML = r"""<!doctype html>
     @media(max-width:620px){body[data-appearance] .app-sidebar{align-items:flex-start;flex-direction:column;gap:10px;padding:11px 14px 9px}.sidebar-nav{width:100%}.nav-item{font-size:11px}.app-main-shell{padding:0 15px}body[data-appearance] .app-topbar{align-items:flex-start;flex-direction:column;gap:12px;padding:19px 0 16px}.header-actions{width:100%}.command-open{flex:1;justify-content:space-between}body[data-appearance] .shell.app-content{padding-top:22px}.reference-grid{grid-template-columns:1fr}.settings-section{grid-template-columns:1fr;gap:12px}.shortcut-list>div{align-items:flex-start;flex-direction:column;gap:6px;padding:10px 0}.toast-region{right:12px;bottom:12px}}
     @media(prefers-reduced-motion:reduce){.toast,.toast.leaving{animation:none!important;transition:none!important}}
 
+
+    body[data-appearance] .quickstart{color:var(--app-muted);border-bottom-color:var(--app-line)}
+    body[data-appearance] .quickstart>summary{color:var(--app-text)}
+    body[data-appearance] .quickstart>summary span,body[data-appearance] .quickstart p{color:var(--app-muted)}
+    body[data-appearance] .quick-step{border-left-color:var(--app-line)}
+    body[data-appearance] .quick-step strong{color:var(--app-text)}
+    body[data-appearance] .quickstart code{color:var(--app-accent)}
+    .copy-commands-panel{margin-top:14px}
+    .command-copy-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid var(--app-line)}
+    .command-copy-row:last-child{border-bottom:0}
+    .command-copy-row code{min-width:0;color:var(--app-accent);font-size:11px;overflow-wrap:anywhere}
+    .command-copy-row .secondary{flex:0 0 auto}
+    @media(max-width:900px){.sidebar-footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:0}.sidebar-footer .local-pill{font-size:9px;padding:6px 8px}.receiver-sidebar-status{font-size:10px;padding:0 3px}}
+    @media(max-width:620px){.sidebar-footer{display:flex}.sidebar-footer .local-pill{width:auto}.command-copy-row{align-items:flex-start}}
+
   </style>
 </head>
 <body data-theme="minimal" data-appearance="dark">
@@ -806,6 +821,13 @@ _INDEX_HTML = r"""<!doctype html>
           <section class="panel help-links-panel"><div class="panel-head"><div><div class="eyebrow">DOCUMENTATION</div><h2>More help</h2></div></div><p>Start with the included local examples and scenario catalog. Use only synthetic data and a receiver you are authorized to test.</p>
             <div class="download-links"><a class="download-link" href="https://github.com/blvxx/HookStorm/blob/main/docs/onboarding.md">First-run guide</a><a class="download-link" href="https://github.com/blvxx/HookStorm/blob/main/docs/scenario-catalog.md">Scenario examples</a><a class="download-link" href="https://github.com/blvxx/HookStorm/blob/main/docs/scenario-format.md">Scenario format</a></div>
           </section>
+          <section class="panel copy-commands-panel">
+            <div class="panel-head"><div><div class="eyebrow">TERMINAL</div><h2>Useful local commands</h2><p class="subhead">Copy a command when you need to prepare the local test environment.</p></div></div>
+            <div class="command-copy-row"><code>hookstorm quickstart</code><button class="secondary" type="button" data-copy-value="hookstorm quickstart">Copy</button></div>
+            <div class="command-copy-row"><code>python examples/receiver.py</code><button class="secondary" type="button" data-copy-value="python examples/receiver.py">Copy</button></div>
+            <div class="command-copy-row"><code>hookstorm ui --scenarios-dir examples</code><button class="secondary" type="button" data-copy-value="hookstorm ui --scenarios-dir examples">Copy</button></div>
+            <div class="command-copy-row"><code>hookstorm validate examples/payment-retry.yaml</code><button class="secondary" type="button" data-copy-value="hookstorm validate examples/payment-retry.yaml">Copy</button></div>
+          </section>
         </section>
         <section class="page-view" id="page-settings" data-page-view="settings" hidden>
           <div class="settings-intro"><div class="eyebrow">PREFERENCES</div><h2>Make HookStorm feel right</h2><p>These preferences stay in this browser on this computer. Secrets and credentials are never stored here.</p></div>
@@ -849,6 +871,11 @@ _INDEX_HTML = r"""<!doctype html>
       "/ Local Console": "/ Локальная консоль",
       "Webhook reliability testing · version": "Тестирование надёжности вебхуков · версия",
       "LOOPBACK ONLY · THIS MACHINE": "ТОЛЬКО ЛОКАЛЬНО · ЭТО УСТРОЙСТВО",
+      "Useful local commands":"Полезные локальные команды",
+      "Copy a command when you need to prepare the local test environment.":"Скопируйте команду, когда нужно подготовить локальное тестовое окружение.",
+      "Copy":"Копировать",
+      "Use a local http:// URL for the default receiver.":"Для приёмника используйте локальный URL http://.",
+      "Time display updated. YAML values remain in milliseconds.":"Отображение времени обновлено. В YAML значения остаются в миллисекундах.",
       "Start":"Начало","Tests":"Тесты","Runs":"Запуски","Debug":"Диагностика","Help":"Помощь","Settings":"Настройки",
       "LOCAL ONLY · THIS COMPUTER":"ТОЛЬКО ЛОКАЛЬНО · ЭТО УСТРОЙСТВО","Receiver not checked":"Приёмник не проверен",
       "HOOKSTORM WORKSPACE":"РАБОЧЕЕ ПРОСТРАНСТВО HOOKSTORM","Your local webhook testing workspace":"Локальное пространство для проверки вебхуков",
@@ -1320,6 +1347,9 @@ _INDEX_HTML = r"""<!doctype html>
     }
     function saveSettings(){
       const target=$("setting-target").value.trim();if(!target){setLocalizedText($("settings-status"),"Enter a default receiver URL before saving.");$("settings-status").className="status visible error";showToast("Enter a default receiver URL before saving.","error");return;}
+      let localTarget=false;
+      try{const parsed=new URL(target),host=parsed.hostname.toLowerCase();localTarget=parsed.protocol==="http:"&&(host==="localhost"||host==="127.0.0.1"||host.startsWith("127.")||host==="[::1]"||host==="::1");}catch(_error){}
+      if(!localTarget){setLocalizedText($("settings-status"),"Use a local http:// URL for the default receiver.");$("settings-status").className="status visible error";showToast("Use a local http:// URL for the default receiver.","error");return;}
       targetInput.value=target;writePreference("hookstorm-default-target",target);writePreference("hookstorm-theme",$("setting-theme").value);writePreference("hookstorm-advanced-default",$("setting-advanced").checked);writePreference("hookstorm-time-unit",$("setting-time-unit").value);
       applyTheme($("setting-theme").value,false);if($("scenario-builder"))$("scenario-builder").open=$("setting-advanced").checked||!scenarioItems.some(x=>x.valid);
       setLocalizedText($("settings-status"),"Saved preferences on this computer.");$("settings-status").className="status visible success";showToast("Saved preferences on this computer.","success");updateRunButton();
@@ -2313,7 +2343,7 @@ _INDEX_HTML = r"""<!doctype html>
     document.addEventListener("keydown",event=>{
       const modifier=event.ctrlKey||event.metaKey;
       if(modifier&&event.key.toLowerCase()==="k"){event.preventDefault();openCommandPalette("");return;}
-      if(modifier&&event.key==="Enter"){event.preventDefault();navigateToPage("tests");if(!scenarioSelect.value||!targetInput.value.trim()){showToast("Choose a test in the Tests section first.","info");if(!scenarioSelect.value)scenarioSelect.focus();else targetInput.focus();return;}runButton.click();return;}
+      if(modifier&&event.key==="Enter"&&!isTypingTarget(event.target)){event.preventDefault();navigateToPage("tests");if(!scenarioSelect.value||!targetInput.value.trim()){showToast("Choose a test in the Tests section first.","info");if(!scenarioSelect.value)scenarioSelect.focus();else targetInput.focus();return;}runButton.click();return;}
       if(isTypingTarget(event.target)||modifier||event.altKey)return;
       if(event.key.toLowerCase()==="n"){event.preventDefault();navigateToPage("tests");$("scenario-builder").open=true;$("scenario-builder-name").focus();}
       else if(event.key==="/"){event.preventDefault();openCommandPalette("");}
