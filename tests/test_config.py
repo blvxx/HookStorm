@@ -288,7 +288,7 @@ def test_rejects_non_json_expected_values() -> None:
 
 
 
-@pytest.mark.parametrize("provider", ["generic", "stripe", "github", "shopify", "standard_webhooks"])
+@pytest.mark.parametrize("provider", ["generic", "stripe", "github", "shopify", "standard_webhooks", "slack", "telegram"])
 def test_accepts_supported_signature_providers(provider: str) -> None:
     data = valid_scenario()
     data["delivery"] = {"signature_provider": provider, "signature": "valid"}
@@ -693,3 +693,16 @@ def test_rejects_yaml_nested_too_deep_to_parse(tmp_path) -> None:
 
     with pytest.raises(ScenarioError, match="nested too deeply to parse safely|128 nesting levels"):
         load_scenario(scenario_path)
+
+def test_slack_timestamp_offset_is_supported() -> None:
+    data = valid_scenario()
+    data["delivery"] = {"signature_provider": "slack", "signature": "valid", "signature_timestamp_offset_seconds": -60}
+    assert validate_scenario(data)["delivery"]["signature_timestamp_offset_seconds"] == -60
+
+
+@pytest.mark.parametrize("header", ["X-Slack-Signature", "X-Slack-Request-Timestamp", "X-Telegram-Bot-Api-Secret-Token"])
+def test_slack_and_telegram_managed_headers_cannot_be_overridden(header: str) -> None:
+    data = valid_scenario()
+    data["events"][0]["headers"] = {header: "attacker-controlled"}
+    with pytest.raises(ScenarioError, match="may not override"):
+        validate_scenario(data)
