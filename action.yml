@@ -1,0 +1,75 @@
+name: HookStorm webhook test
+description: Run a HookStorm scenario against an authorized webhook endpoint using the published PyPI package.
+author: HookStorm contributors
+inputs:
+  version:
+    description: Published HookStorm version to install from PyPI (pin this for reproducible CI).
+    required: true
+  scenario:
+    description: Path to the HookStorm YAML scenario.
+    required: false
+    default: scenarios/webhook.yaml
+  target-url:
+    description: Authorized webhook endpoint URL.
+    required: true
+  secret:
+    description: Webhook signing secret. Pass a GitHub Actions secret.
+    required: false
+  allow-remote:
+    description: Explicitly allow a remote HTTPS target.
+    required: false
+    default: "false"
+  allow-insecure-http:
+    description: Explicitly allow remote plaintext HTTP (only for isolated test endpoints).
+    required: false
+    default: "false"
+  report-format:
+    description: Report format (html, json, or junit).
+    required: false
+    default: html
+  report-path:
+    description: Output path for the report.
+    required: false
+    default: hookstorm-report.html
+outputs:
+  report-path:
+    description: Path to the generated report.
+    value: ${{ inputs.report-path }}
+runs:
+  using: composite
+  steps:
+    - name: Install HookStorm from PyPI
+      shell: bash
+      env:
+        HOOKSTORM_VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        if [[ ! "$HOOKSTORM_VERSION" =~ ^[0-9][A-Za-z0-9.!+_-]*$ ]]; then
+          echo "Invalid HookStorm version input." >&2
+          exit 2
+        fi
+        python -m pip install "hookstorm==${HOOKSTORM_VERSION}"
+    - name: Run webhook scenario
+      shell: bash
+      env:
+        HOOKSTORM_SCENARIO: ${{ inputs.scenario }}
+        HOOKSTORM_TARGET_URL: ${{ inputs.target-url }}
+        HOOKSTORM_SECRET: ${{ inputs.secret }}
+        HOOKSTORM_ALLOW_REMOTE: ${{ inputs.allow-remote }}
+        HOOKSTORM_ALLOW_INSECURE_HTTP: ${{ inputs.allow-insecure-http }}
+        HOOKSTORM_REPORT_FORMAT: ${{ inputs.report-format }}
+        HOOKSTORM_REPORT_PATH: ${{ inputs.report-path }}
+      run: |
+        set -euo pipefail
+        [[ -f "$HOOKSTORM_SCENARIO" ]] || { echo "Scenario file not found: $HOOKSTORM_SCENARIO" >&2; exit 2; }
+        [[ -n "$HOOKSTORM_TARGET_URL" ]] || { echo "target-url is required." >&2; exit 2; }
+        case "$HOOKSTORM_REPORT_FORMAT" in html|json|junit) ;; *) echo "report-format must be html, json, or junit." >&2; exit 2 ;; esac
+        case "$HOOKSTORM_ALLOW_REMOTE:$HOOKSTORM_ALLOW_INSECURE_HTTP" in
+          true:true|true:false|false:true|false:false) ;;
+          *) echo "allow-remote and allow-insecure-http must be true or false." >&2; exit 2 ;;
+        esac
+        mkdir -p "$(dirname "$HOOKSTORM_REPORT_PATH")"
+        args=(--target "$HOOKSTORM_TARGET_URL" --format "$HOOKSTORM_REPORT_FORMAT" --output "$HOOKSTORM_REPORT_PATH" --no-history)
+        if [[ "$HOOKSTORM_ALLOW_REMOTE" == "true" ]]; then args+=(--allow-remote); fi
+        if [[ "$HOOKSTORM_ALLOW_INSECURE_HTTP" == "true" ]]; then args+=(--allow-remote --allow-insecure-http); fi
+        hookstorm run "$HOOKSTORM_SCENARIO" "${args[@]}"
