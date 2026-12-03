@@ -60,7 +60,7 @@ To run only the built-in demo without creating a scenario, use `hookstorm demo`.
 [scenario catalog](docs/scenario-catalog.md) for ready-made retry, duplicate, ordering, timeout,
 fault-injection, and signature examples.
 
-For the full receiver-log-to-MCP-investigation demonstration, see the [end-to-end demo walkthrough](docs/demo-walkthrough.md).
+For the reusable PyPI-based GitHub Action, see the [GitHub Action guide](docs/github-action.md). For the full receiver-log-to-MCP-investigation demonstration, see the [end-to-end demo walkthrough](docs/demo-walkthrough.md).
 For the browser-based local console, see the [Local Web UI guide](docs/local-web-ui.md) and the [onboarding guide](docs/onboarding.md).
 For the planned installable desktop application and staged implementation, see the [desktop app roadmap](docs/desktop-app-roadmap.md).
 
