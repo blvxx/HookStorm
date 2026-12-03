@@ -32,4 +32,20 @@ def test_telegram_invalid_secret_token_is_distinct_and_missing_mode_omits_header
     invalid = _signature_headers(b"{}", "telegram-secret", "invalid", "telegram", "evt_tg")
     missing = _signature_headers(b"{}", "telegram-secret", "missing", "telegram", "evt_tg")
     assert invalid["X-Telegram-Bot-Api-Secret-Token"] != "telegram-secret"
+    assert len(invalid["X-Telegram-Bot-Api-Secret-Token"]) == len("telegram-secret")
     assert missing == {}
+
+@pytest.mark.parametrize("secret", ["bad token", "bad.token", "x" * 257])
+def test_telegram_invalid_secret_token_is_rejected_before_network(receiver, secret: str) -> None:
+    base, state = receiver
+    from hookstorm.config import validate_scenario
+    from hookstorm.runner import run_scenario
+    data = validate_scenario({
+        "version": 1,
+        "name": "invalid Telegram secret token",
+        "delivery": {"signature": "valid", "signature_provider": "telegram"},
+        "events": [{"id": "message", "event_id": "evt_tg_invalid", "payload": {}}],
+    })
+    with pytest.raises(ValueError, match="Telegram secret tokens"):
+        asyncio.run(run_scenario(data, base, secret=secret))
+    assert state["requests"] == []
