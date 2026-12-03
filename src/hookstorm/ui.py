@@ -1597,6 +1597,7 @@ _INDEX_HTML = r"""<!doctype html>
           const prefixes = {
             "Matching records: ": "Совпавших записей: ",
             "Matching runs: ": "Совпавших запусков: ",
+            "Source: ": "Источник: ",
             "Selected: ": "Выбрано: ",
             "Complete: ": "Полнота: ",
             " · Complete: ": " · Полнота: ",
@@ -2977,6 +2978,7 @@ _INDEX_HTML = r"""<!doctype html>
       if (data.timeline_truncated) {
         investigationResult.appendChild(node("div", "help", "The combined timeline was truncated at the server safety limit."));
       }
+      translatePage(investigationResult);
     }
 
     function setInvestigationWindowAround(timestamp, durationMs) {
