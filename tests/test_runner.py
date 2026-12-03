@@ -1127,3 +1127,11 @@ def test_pinned_backend_connects_to_approved_ip_not_hostname() -> None:
 
     assert isinstance(stream, Stream)
     assert backend_impl.calls == ["203.0.113.10"]
+
+@pytest.mark.parametrize("secret", ["bad token", "bad.token", "x" * 257])
+def test_telegram_invalid_secret_token_is_rejected_before_network(receiver, secret: str) -> None:
+    base, state = receiver
+    data = scenario(delivery={"signature": "valid", "signature_provider": "telegram"})
+    with pytest.raises(ValueError, match="Telegram secret tokens"):
+        asyncio.run(run_scenario(data, base, secret=secret))
+    assert state["requests"] == []

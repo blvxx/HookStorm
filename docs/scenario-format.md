@@ -33,8 +33,8 @@ The same deadline is enforced while the run is active. If it expires, HookStorm 
 | delay_ms | 0 | Delay before each HTTP attempt, 0–60,000 ms. |
 | timeout_ms | 5000 | Absolute wall-clock deadline for each HTTP delivery attempt, including connection, request upload, and complete response reading; 1–300,000 ms. |
 | signature | none | none, valid, invalid, or missing. |
-| signature_provider | generic | generic, stripe, github, shopify, or standard_webhooks. |
-| signature_timestamp_offset_seconds | 0 | Stripe and Standard Webhooks; shifts the signed attempt timestamp by -86,400 to +86,400 seconds for replay-window tests. |
+| signature_provider | generic | generic, stripe, github, shopify, standard_webhooks, slack, or telegram. |
+| signature_timestamp_offset_seconds | 0 | Stripe, Standard Webhooks, and Slack; shifts the signed attempt timestamp by -86,400 to +86,400 seconds for replay-window tests. |
 | fault_injection.connect_error_attempts | [] | Attempt numbers (1–10, and no greater than `retry.max_attempts`) where HookStorm injects a connection error before the request reaches the receiver. |
 | fault_injection.response_loss_attempts | [] | Attempt numbers (1–10, and no greater than `retry.max_attempts`) where HookStorm suppresses the receiver's response after the receiver has processed the request, simulating an ambiguous acknowledgement. |
 
@@ -49,7 +49,13 @@ Provider formats:
 | [`stripe`](https://docs.stripe.com/webhooks/signature) | `Stripe-Signature` | HMAC-SHA256 over `<unix_timestamp>.<raw_body>`; header contains `t=<timestamp>,v1=<hex>`. |
 | [`github`](https://docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries) | `X-Hub-Signature-256` | HMAC-SHA256 over the raw body, hex encoded with the `sha256=` prefix. |
 | [`shopify`](https://shopify.dev/docs/apps/build/webhooks/verify-deliveries) | `X-Shopify-Hmac-Sha256` | HMAC-SHA256 over the raw body, Base64 encoded. |
+| [`slack`](https://api.slack.com/authentication/verifying-requests-from-slack) | `X-Slack-Signature`, `X-Slack-Request-Timestamp` | HMAC-SHA256 over `v0:<timestamp>:<raw_body>`; signature is `v0=<hex>`. |
+| `telegram` | `X-Telegram-Bot-Api-Secret-Token` | Shared-secret header equality using the `secret_token` configured with Telegram `setWebhook`; this is not a cryptographic signature. |
 | [`standard_webhooks`](https://www.standardwebhooks.com/) | `webhook-id`, `webhook-timestamp`, `webhook-signature` | HMAC-SHA256 over `<webhook-id>.<unix_timestamp>.<raw_body>`; signature is `v1,<base64>`. |
+
+For `slack`, HookStorm computes `X-Slack-Signature` from the exact compact request body and a fresh `X-Slack-Request-Timestamp` for each attempt, using Slack's `v0:<timestamp>:<raw_body>` base string. The timestamp offset can exercise Slack receiver replay-window handling. See [Slack request verification](https://api.slack.com/authentication/verifying-requests-from-slack).
+
+For `telegram`, `HOOKSTORM_SECRET` is sent unchanged in `X-Telegram-Bot-Api-Secret-Token`, matching the `secret_token` configured with `setWebhook`. Telegram describes this as a secret token header, not a body signature; no HMAC is calculated. See the [Telegram Bot API setWebhook documentation](https://core.telegram.org/bots/api#setwebhook).
 
 For `standard_webhooks`, `HOOKSTORM_SECRET` must use the Standard Webhooks `whsec_` prefix followed by Base64-encoded key material. The decoded HMAC key must be 24–64 bytes. HookStorm sends the scenario's event ID as `webhook-id`, keeps it stable across retries, and generates a fresh `webhook-timestamp` and signature for every delivery attempt. A single v1 signature is generated per attempt; key rotation and asymmetric `v1a` signing are not currently implemented.
 
