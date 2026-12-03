@@ -30,7 +30,7 @@ HookStorm helps reproduce these cases with repeatable YAML scenarios. It is a **
 |---|---|
 | Delivery behavior | Retries, exponential backoff, duplicate events, reverse ordering, bounded concurrency (up to 50 events), scheduled event offsets |
 | Failure simulation | Per-attempt connection errors before send; simulated acknowledgement loss after the receiver has processed a request |
-| Signatures | Generic HMAC, Stripe, GitHub, Shopify, and Standard Webhooks v1 |
+| Signatures | Generic HMAC, Stripe, GitHub, Shopify, Slack, Telegram secret-token header, and Standard Webhooks v1 |
 | Assertions | Expected HTTP status, nested JSON subset matching, separate expectations for duplicate deliveries |
 | Business state | Optional read-only GET probe after all deliveries, with optional environment-backed Bearer or API-key authentication |
 | Diagnostics | Preflight checks for scenario, endpoint, signing secret, verification credentials, and optional DNS/TCP/TLS connectivity |
