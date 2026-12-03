@@ -8,7 +8,7 @@ import pytest
 import yaml
 
 from hookstorm.config import load_scenario
-from hookstorm.scaffold import HOOKSTORM_INSTALL_REF, initialize_project
+from hookstorm.scaffold import HOOKSTORM_INSTALL_REF, initialize_project, template_defaults
 
 
 def test_initialize_project_creates_valid_scenario_and_workflow(tmp_path) -> None:
@@ -393,3 +393,16 @@ def test_provider_headers_follow_custom_event_types(tmp_path) -> None:
     delivery_id = event["headers"]["X-GitHub-Delivery"]
     assert str(uuid.UUID(delivery_id)) == delivery_id
     assert delivery_id != event["event_id"]
+
+@pytest.mark.parametrize("provider", ["slack", "telegram"])
+def test_new_provider_templates_are_valid(provider: str) -> None:
+    defaults = template_defaults(provider)
+    scenario = load_scenario_from_mapping = {
+        "version": 1,
+        "name": f"{provider} template test",
+        "delivery": {"signature": "valid", "signature_provider": defaults["signature_provider"]},
+        "events": [{"id": defaults["event_type"], "event_id": defaults["event_id"], "payload": defaults["payload"], "headers": defaults.get("headers", {})}],
+    }
+    from hookstorm.config import validate_scenario
+    normalized = validate_scenario(load_scenario_from_mapping)
+    assert normalized["delivery"]["signature_provider"] == provider
