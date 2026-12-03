@@ -53,6 +53,10 @@ Provider formats:
 | `telegram` | `X-Telegram-Bot-Api-Secret-Token` | Shared-secret header equality using the `secret_token` configured with Telegram `setWebhook`; this is not a cryptographic signature. |
 | [`standard_webhooks`](https://www.standardwebhooks.com/) | `webhook-id`, `webhook-timestamp`, `webhook-signature` | HMAC-SHA256 over `<webhook-id>.<unix_timestamp>.<raw_body>`; signature is `v1,<base64>`. |
 
+For `slack`, HookStorm computes `X-Slack-Signature` from the exact compact request body and a fresh `X-Slack-Request-Timestamp` for each attempt, using Slack's `v0:<timestamp>:<raw_body>` base string. The timestamp offset can exercise Slack receiver replay-window handling. See [Slack request verification](https://api.slack.com/authentication/verifying-requests-from-slack).
+
+For `telegram`, `HOOKSTORM_SECRET` is sent unchanged in `X-Telegram-Bot-Api-Secret-Token`, matching the `secret_token` configured with `setWebhook`. Telegram describes this as a secret token header, not a body signature; no HMAC is calculated. See the [Telegram Bot API setWebhook documentation](https://core.telegram.org/bots/api#setwebhook).
+
 For `standard_webhooks`, `HOOKSTORM_SECRET` must use the Standard Webhooks `whsec_` prefix followed by Base64-encoded key material. The decoded HMAC key must be 24–64 bytes. HookStorm sends the scenario's event ID as `webhook-id`, keeps it stable across retries, and generates a fresh `webhook-timestamp` and signature for every delivery attempt. A single v1 signature is generated per attempt; key rotation and asymmetric `v1a` signing are not currently implemented.
 
 `signature: invalid` changes the digest while keeping the provider's header shape. `signature: missing` omits the provider signature headers. Timestamp offsets let you test receivers that enforce timestamp tolerance; the demo receiver rejects signed timestamps more than 300 seconds from its current clock.
