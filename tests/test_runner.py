@@ -13,7 +13,6 @@ from hookstorm.report import render_html, render_json, render_junit
 from hookstorm.runner import (
     MAX_RESPONSE_BODY_BYTES,
     _PinnedNetworkBackend,
-    _signature_headers,
     run_scenario,
 )
 
