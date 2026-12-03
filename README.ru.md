@@ -199,9 +199,11 @@ hookstorm run scenarios/order.yaml --target http://127.0.0.1:8000/webhook
 | Stripe | `Stripe-Signature` |
 | GitHub | `X-Hub-Signature-256` |
 | Shopify | `X-Shopify-Hmac-Sha256` |
+| Slack | `X-Slack-Signature`, `X-Slack-Request-Timestamp` |
+| Telegram | `X-Telegram-Bot-Api-Secret-Token` (общий секретный токен заголовка, не криптографическая подпись) |
 | Standard Webhooks v1 | `webhook-id`, `webhook-timestamp`, `webhook-signature` |
 
-Для режимов `signature: valid` и `signature: invalid` задайте `HOOKSTORM_SECRET` в окружении терминала. Секреты Standard Webhooks должны иметь префикс `whsec_`. Не помещайте секреты в YAML и не коммитьте их в репозиторий.
+Для режимов `signature: valid` и `signature: invalid` задайте `HOOKSTORM_SECRET` в окружении терминала. Для Telegram задайте в `HOOKSTORM_SECRET` то же значение, что и `secret_token` при настройке webhook через `setWebhook`; HookStorm отправит его в `X-Telegram-Bot-Api-Secret-Token`. Это проверка общего секретного заголовка, а не HMAC-подпись. Для Slack используется HMAC-SHA256 по `v0:<timestamp>:<raw_body>` и заголовки `X-Slack-Signature` и `X-Slack-Request-Timestamp`. Секреты Standard Webhooks должны иметь префикс `whsec_`. Не помещайте секреты в YAML и не коммитьте их в репозиторий.
 
 Standard Webhooks реализован для v1 HMAC. Асимметричная подпись и ротация ключей пока не поддерживаются.
 
