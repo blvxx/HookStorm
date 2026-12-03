@@ -345,6 +345,7 @@ _SIGNATURE_HEADERS = {
     "stripe": "Stripe-Signature",
     "github": "X-Hub-Signature-256",
     "shopify": "X-Shopify-Hmac-Sha256",
+    "slack": "X-Slack-Signature",
 }
 
 
@@ -359,6 +360,11 @@ def _signature_headers(
     """Build provider-compatible signature headers for one individual delivery attempt."""
     if mode in {"none", "missing"}:
         return {}
+
+    if provider == "telegram":
+        if mode == "invalid":
+            return {"X-Telegram-Bot-Api-Secret-Token": secret + "-invalid"}
+        return {"X-Telegram-Bot-Api-Secret-Token": secret}
 
     if provider == "standard_webhooks":
         timestamp = int(time.time()) + timestamp_offset_seconds
@@ -375,6 +381,9 @@ def _signature_headers(
     if provider == "stripe":
         timestamp = int(time.time()) + timestamp_offset_seconds
         signed_payload = str(timestamp).encode("ascii") + b"." + body
+    elif provider == "slack":
+        timestamp = int(time.time()) + timestamp_offset_seconds
+        signed_payload = b"v0:" + str(timestamp).encode("ascii") + b":" + body
 
     digest = bytearray(
         hmac.new(secret.encode("utf-8"), signed_payload, hashlib.sha256).digest()
@@ -385,6 +394,8 @@ def _signature_headers(
 
     if provider == "shopify":
         value = base64.b64encode(digest_bytes).decode("ascii")
+    elif provider == "slack":
+        value = f"v0={digest_bytes.hex()}"
     else:
         hex_digest = digest_bytes.hex()
         if provider == "stripe":
@@ -392,7 +403,10 @@ def _signature_headers(
         else:
             value = f"sha256={hex_digest}"
 
-    return {_SIGNATURE_HEADERS[provider]: value}
+    headers = {_SIGNATURE_HEADERS[provider]: value}
+    if provider == "slack":
+        headers["X-Slack-Request-Timestamp"] = str(timestamp)
+    return headers
 
 
 async def _gather_cancel_on_error(coroutines: list[Any]) -> list[Any]:
@@ -534,6 +548,9 @@ async def run_scenario(
                 "x-hub-signature-256",
                 "stripe-signature",
                 "x-shopify-hmac-sha256",
+                "x-slack-signature",
+                "x-slack-request-timestamp",
+                "x-telegram-bot-api-secret-token",
                 "x-hookstorm-duplicate-index",
                 "webhook-id",
                 "webhook-timestamp",
