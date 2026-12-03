@@ -91,6 +91,9 @@ ruff check .
 pytest
 ```
 
+To use HookStorm directly from pytest, install `python -m pip install "hookstorm[pytest]"` and
+use the automatically discovered `hookstorm` fixture. See the [pytest integration guide](docs/pytest-integration.md).
+
 ### 2. Start the demo receiver
 
 In a second terminal, from the repository directory:
