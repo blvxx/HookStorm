@@ -2708,8 +2708,8 @@ _INDEX_HTML = r"""<!doctype html>
         ? report.actions.recommended_next_steps.filter((item) => typeof item === "string" && item.trim())
         : [];
       const rootCauseStatus = rootCause.status || state;
+      investigationResult.appendChild(node("div", "subsection-title", "At a glance"));
       const brief = node("section", "investigation-brief");
-      brief.appendChild(node("h4", "sr-only", "At a glance"));
 
       const knownCard = node("section", "investigation-brief-card");
       knownCard.appendChild(node("h4", "", "What the sources confirm"));
