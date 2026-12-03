@@ -2617,11 +2617,28 @@ _INDEX_HTML = r"""<!doctype html>
       const integrity = receiver.evidence_integrity || {};
       const provider = data.provider_evidence || {};
       const evidence = report.evidence || {};
+      const rootCause = report.root_cause || {};
+      const confirmedFacts = Array.isArray(rootCause.confirmed_facts)
+        ? rootCause.confirmed_facts.filter((item) => item && typeof item.fact === "string" && item.fact.trim())
+        : [];
+      const rootCauseConflicts = Array.isArray(rootCause.conflicts) ? rootCause.conflicts : [];
       const findings = Array.isArray(report.findings) ? report.findings : [];
       const limitations = Array.isArray(report.limitations) ? report.limitations : [];
       const nextSteps = report.actions && Array.isArray(report.actions.recommended_next_steps)
-        ? report.actions.recommended_next_steps : [];
+        ? report.actions.recommended_next_steps.filter((item) => typeof item === "string" && item.trim()) : [];
       const timeline = Array.isArray(data.timeline) ? data.timeline : [];
+      const rootCauseStatus = rootCause.status || report.status || "unconfirmed";
+      const unknownSummary = rootCauseStatus === "conflicted"
+        ? "The sources disagree. Reconcile the conflicting records before naming one cause."
+        : rootCauseStatus === "incomplete"
+          ? "Some receiver evidence is incomplete, so the receiver-side cause cannot be confirmed yet."
+          : rootCauseStatus === "confirmed"
+            ? "The receiver log confirms the recorded failure, but this alone does not establish a wider infrastructure cause."
+            : "The available evidence does not confirm a receiver-side root cause.";
+      const unknownDetails = [
+        ...rootCauseConflicts.map((item) => item && item.detail).filter((item) => typeof item === "string" && item.trim()),
+        ...limitations.filter((item) => typeof item === "string" && item.trim())
+      ];
       const lines = [
         "# HookStorm delivery investigation", "",
         "- Event ID: " + (report.event_id || data.event_id || "unknown"),
@@ -2630,7 +2647,22 @@ _INDEX_HTML = r"""<!doctype html>
         "## Summary", "",
         report.headline || "Investigation assembled", "",
         report.summary || "No summary was provided.", "",
-        "## Evidence overview", "",
+        "## At a glance", "",
+        "### What the sources confirm", ""
+      ];
+      if (confirmedFacts.length) {
+        for (const item of confirmedFacts.slice(0, 3)) {
+          lines.push("- " + item.fact + (item.source ? " (source: " + item.source + ")" : ""));
+        }
+      } else {
+        lines.push("- No confirmed observations have been recorded yet.");
+      }
+      lines.push("", "### What remains unknown", "", unknownSummary);
+      for (const item of [...new Set(unknownDetails)].slice(0, 2)) lines.push("- " + item);
+      lines.push(
+        "", "### Recommended next step", "",
+        nextSteps[0] || "Review the detailed findings before taking action.",
+        "", "## Evidence overview", "",
         "- Receiver records: " + (receiver.matching_record_count || 0),
         "- Receiver evidence complete: " + (integrity.complete === true ? "yes" : "no"),
         "- Receiver root cause confirmed: " + (((receiver.root_cause || {}).confirmed) ? "yes" : "no"),
@@ -2640,7 +2672,7 @@ _INDEX_HTML = r"""<!doctype html>
         "- Contradictions: " + (evidence.contradiction_count || 0),
         "- Divergences: " + (evidence.divergence_count || 0), "",
         "## Findings", ""
-      ];
+      );
       if (findings.length) {
         for (const finding of findings.slice(0, 30)) {
           lines.push("- **" + (finding.status || "observed") + "** — " +
