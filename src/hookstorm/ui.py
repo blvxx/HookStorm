@@ -1475,6 +1475,7 @@ _INDEX_HTML = r"""<!doctype html>
       "Baseline set · this session": "Базовый запуск закреплён · текущий сеанс",
       "Compare with baseline": "Сравнить с базовым",
       "Copy Markdown summary": "Копировать сводку Markdown",
+      "Copy Markdown investigation": "Копировать диагностику в Markdown",
       "No previous run with the same scenario version was found.": "Не найден предыдущий запуск с той же версией сценария.",
       "These runs use different scenario versions and cannot be compared here.": "В этих запусках разные версии сценария; здесь их сравнить нельзя.",
       "Quick summary comparison": "Краткое сравнение",
@@ -2821,7 +2822,10 @@ _INDEX_HTML = r"""<!doctype html>
           "text/markdown;charset=utf-8"
         );
       });
-      exportActions.append(jsonExport, markdownExport);
+      const copyMarkdown = node("button", "secondary", "Copy Markdown investigation");
+      copyMarkdown.type = "button";
+      copyMarkdown.addEventListener("click", () => copyText(investigationMarkdown(data)));
+      exportActions.append(jsonExport, markdownExport, copyMarkdown);
       investigationResult.appendChild(exportActions);
 
       const summaryGrid = node("div", "investigation-grid");
