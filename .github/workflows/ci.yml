@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, feature/stage-5-debug-v2]
+    branches: [main]
   pull_request:
     branches: [main, feature/stage-4-runs]
   workflow_dispatch:
