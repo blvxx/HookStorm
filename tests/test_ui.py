@@ -1153,6 +1153,11 @@ def test_debug_renders_evidence_timeline_and_plain_language_brief(ui_server) -> 
         'rootCauseStatus === "incomplete"',
         'briefSteps[0] || "Review the detailed findings before taking action."',
         "investigation-brief-card",
+        '"## At a glance"',
+        '"### What the sources confirm"',
+        '"### What remains unknown"',
+        '"### Recommended next step"',
+        "function investigationMarkdown(data)",
     ):
         assert marker in html
 
