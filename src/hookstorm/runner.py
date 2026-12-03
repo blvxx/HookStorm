@@ -363,7 +363,8 @@ def _signature_headers(
 
     if provider == "telegram":
         if mode == "invalid":
-            return {"X-Telegram-Bot-Api-Secret-Token": secret + "-invalid"}
+            invalid_secret = secret[:-1] + ("A" if secret[-1] != "A" else "B")
+            return {"X-Telegram-Bot-Api-Secret-Token": invalid_secret}
         return {"X-Telegram-Bot-Api-Secret-Token": secret}
 
     if provider == "standard_webhooks":
@@ -520,6 +521,16 @@ async def run_scenario(
             )
         if effective_delivery["signature_provider"] == "standard_webhooks":
             decode_standard_webhooks_secret(secret)
+        elif effective_delivery["signature_provider"] == "telegram" and (
+            len(secret) > 256
+            or any(
+                not (character.isascii() and (character.isalnum() or character in "_-"))
+                for character in secret
+            )
+        ):
+            raise ValueError(
+                "Telegram secret tokens must be 1–256 characters using only A-Z, a-z, 0-9, '_' or '-'."
+            )
 
     async def process_event(event: dict[str, Any]) -> list[dict[str, Any]]:
         scheduled_at = monotonic_started + event.get("schedule_after_ms", 0) / 1000
