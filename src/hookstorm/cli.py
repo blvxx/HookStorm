@@ -78,7 +78,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     init.add_argument(
         "--template",
-        choices=("generic", "stripe", "github", "shopify", "standard-webhooks"),
+        choices=("generic", "stripe", "github", "shopify", "standard-webhooks", "slack", "telegram"),
         default="generic",
         help="starter event payload and signature format",
     )
@@ -86,7 +86,7 @@ def _parser() -> argparse.ArgumentParser:
     init.add_argument("--workflow-path", help="override the generated CI configuration path")
     init.add_argument(
         "--signature-provider",
-        choices=("generic", "stripe", "github", "shopify", "standard_webhooks"),
+        choices=("generic", "stripe", "github", "shopify", "standard_webhooks", "slack", "telegram"),
         help="webhook signature format (prompted in an interactive terminal; defaults to generic)",
     )
     init.add_argument(
