@@ -397,12 +397,17 @@ def test_provider_headers_follow_custom_event_types(tmp_path) -> None:
 @pytest.mark.parametrize("provider", ["slack", "telegram"])
 def test_new_provider_templates_are_valid(provider: str) -> None:
     defaults = template_defaults(provider)
-    scenario = load_scenario_from_mapping = {
+    scenario_data = {
         "version": 1,
         "name": f"{provider} template test",
         "delivery": {"signature": "valid", "signature_provider": defaults["signature_provider"]},
-        "events": [{"id": defaults["event_type"], "event_id": defaults["event_id"], "payload": defaults["payload"], "headers": defaults.get("headers", {})}],
+        "events": [{
+            "id": defaults["event_type"],
+            "event_id": defaults["event_id"],
+            "payload": defaults["payload"],
+            "headers": defaults.get("headers", {}),
+        }],
     }
     from hookstorm.config import validate_scenario
-    normalized = validate_scenario(load_scenario_from_mapping)
+    normalized = validate_scenario(scenario_data)
     assert normalized["delivery"]["signature_provider"] == provider
