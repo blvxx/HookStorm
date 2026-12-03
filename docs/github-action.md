@@ -12,12 +12,12 @@ jobs:
   webhook-test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.12"
       - name: Run HookStorm
-        uses: blvxx/HookStorm@main
+        uses: blvxx/HookStorm@<reviewed-40-character-commit-sha>
         with:
           version: "<published-version>"
           scenario: scenarios/payment.yaml
@@ -28,7 +28,7 @@ jobs:
           report-path: test-results/hookstorm.xml
       - name: Upload report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: hookstorm-report
           path: test-results/hookstorm.xml
