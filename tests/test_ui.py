@@ -1115,3 +1115,51 @@ def test_local_ui_runs_workspace_exposes_filters_progress_and_summary_actions(ui
     ):
         assert marker in html
 
+
+def test_debug_prefills_investigation_from_selected_run(ui_server) -> None:
+    _, base_url = ui_server
+    with urlopen(base_url + "/", timeout=5) as response:
+        html = response.read().decode("utf-8")
+
+    for marker in (
+        'id="investigation-event-options"',
+        'list="investigation-event-options"',
+        "function setInvestigationWindowAround(timestamp, durationMs)",
+        "function prefillInvestigationFromRun(run, preferredEventId)",
+        'investigation-run-id").addEventListener("change",',
+        "function openInvestigationForDelivery(run, delivery)",
+        "Run details loaded. Review the suggested event and evidence window before building the report."
+    ):
+        assert marker in html
+
+
+def test_debug_renders_evidence_timeline_and_plain_language_brief(ui_server) -> None:
+    _, base_url = ui_server
+    with urlopen(base_url + "/", timeout=5) as response:
+        html = response.read().decode("utf-8")
+
+    for marker in (
+        "const dated = [];",
+        "dated.sort((a, b) => a.time - b.time || a.index - b.index)",
+        "Additional evidence · timestamp unavailable",
+        "if (item.timestamp_basis)",
+        "timeline-next-step",
+        'const confirmedFacts = Array.isArray(rootCause.confirmed_facts)',
+        'node("div", "subsection-title", "At a glance")',
+        "What the sources confirm",
+        "What remains unknown",
+        "Recommended next step",
+        'rootCauseStatus === "conflicted"',
+        'rootCauseStatus === "incomplete"',
+        'briefSteps[0] || "Review the detailed findings before taking action."',
+        "investigation-brief-card",
+        '"## At a glance"',
+        '"### What the sources confirm"',
+        '"### What remains unknown"',
+        '"### Recommended next step"',
+        "function investigationMarkdown(data)",
+        'node("button", "secondary", "Copy Markdown investigation")',
+        "copyText(investigationMarkdown(data))",
+    ):
+        assert marker in html
+

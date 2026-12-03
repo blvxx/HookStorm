@@ -227,15 +227,27 @@ _INDEX_HTML = r"""<!doctype html>
     .state-tag.conflicted { background: rgba(255,123,131,.14); color: #ffc0c3; }
     .state-tag.incomplete { background: rgba(242,200,121,.13); color: #f2d89e; }
     .investigation-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-top: 13px; }
+    .investigation-brief { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 11px; margin-top: 15px; }
+    .investigation-brief-card { min-width: 0; padding: 15px; border: 1px solid var(--app-line); border-radius: 11px; background: var(--app-surface); }
+    .investigation-brief-card h4 { margin: 0 0 8px; color: var(--app-text); font-size: 11px; font-weight: 680; }
+    .investigation-brief-card p, .investigation-brief-card li { color: var(--app-muted); font-size: 11px; line-height: 1.6; overflow-wrap: anywhere; }
+    .investigation-brief-card p { margin: 0; }
+    .investigation-brief-card ul { display: grid; gap: 7px; margin: 0; padding-left: 16px; }
+    .investigation-brief-source { display: block; margin-top: 4px; color: var(--app-subtle); font-size: 9px; line-height: 1.45; overflow-wrap: anywhere; }
+    .investigation-brief-more { margin-top: 8px !important; color: var(--app-subtle) !important; font-size: 10px !important; }
     .evidence-card { min-width: 0; border: 1px solid #293751; border-radius: 11px; padding: 13px; background: rgba(13,22,40,.58); }
     .evidence-card h4 { margin: 0 0 8px; font-size: 12px; }
     .evidence-card p { margin: 5px 0 0; color: #a7b6cd; font-size: 11px; line-height: 1.55; overflow-wrap: anywhere; }
     .evidence-card ul { margin: 8px 0 0; padding-left: 17px; color: #a7b6cd; font-size: 11px; line-height: 1.65; }
-    .timeline-list { display: grid; gap: 7px; margin-top: 10px; }
-    .timeline-entry { display: grid; grid-template-columns: minmax(125px,.38fr) minmax(0,1fr); gap: 12px; border: 1px solid #27344b; border-radius: 9px; padding: 10px 11px; background: rgba(8,15,28,.45); }
-    .timeline-time { color: #8497b4; font-size: 10px; line-height: 1.55; overflow-wrap: anywhere; }
-    .timeline-title { color: #e2eaf7; font-size: 11px; font-weight: 700; overflow-wrap: anywhere; }
-    .timeline-meta { color: #90a1bb; font-size: 10px; line-height: 1.55; margin-top: 4px; overflow-wrap: anywhere; }
+    .timeline-list { display: grid; gap: 0; margin: 12px 0 0; padding: 0; list-style: none; }
+    .timeline-entry { position: relative; display: grid; grid-template-columns: minmax(150px,.34fr) minmax(0,1fr); gap: 16px; padding: 13px 12px 15px 20px; border: 0; border-left: 1px solid var(--app-line); border-radius: 0; background: transparent; }
+    .timeline-entry:before { content: ""; position: absolute; left: -4px; top: 17px; width: 7px; height: 7px; border: 1px solid var(--app-accent); border-radius: 50%; background: var(--app-surface); }
+    .timeline-time { color: var(--app-subtle); font-size: 10px; line-height: 1.55; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+    .timeline-title { color: var(--app-text); font-size: 12px; font-weight: 650; overflow-wrap: anywhere; text-transform: capitalize; }
+    .timeline-meta { color: var(--app-muted); font-size: 10px; line-height: 1.6; margin-top: 5px; overflow-wrap: anywhere; }
+    .timeline-next-step { margin-top: 8px; color: var(--app-accent); font-size: 11px; line-height: 1.55; overflow-wrap: anywhere; }
+    .timeline-undated-label { padding: 12px 0 7px 20px; color: var(--app-subtle); font-size: 10px; font-weight: 650; letter-spacing: .3px; border-left: 1px dashed var(--app-line); }
+    .timeline-content { min-width: 0; }
     .subsection-title { margin: 19px 0 8px; font-size: 12px; font-weight: 800; letter-spacing: .35px; color: #cbd7e8; }
     .read-only-note { color: #8293ac; font-size: 10px; line-height: 1.5; margin-top: 8px; }
     footer { margin-top: 22px; color: #6f809b; font-size: 11px; line-height: 1.6; }
@@ -244,10 +256,10 @@ _INDEX_HTML = r"""<!doctype html>
       .shell { padding: 22px 15px 40px; }
       .stats { grid-template-columns: 1fr; gap: 9px; }
       .stat { padding: 14px 16px; } .stat-value { font-size: 23px; } .panel { padding: 17px; }
-      .form-grid, .investigation-grid { grid-template-columns: 1fr; }
+      .form-grid, .investigation-grid, .investigation-brief { grid-template-columns: 1fr; }
       .quickstart { grid-template-columns: 1fr; gap: 12px; }
       .quick-step { border-left: 0; border-top: 1px solid #34435d; padding: 10px 0 0; }
-      .timeline-entry { grid-template-columns: 1fr; gap: 4px; }
+      .timeline-entry { grid-template-columns: 1fr; gap: 4px; padding-left: 16px; }
     }
 
     /* Minimal, airy light interface */
@@ -650,6 +662,12 @@ _INDEX_HTML = r"""<!doctype html>
     @media(max-width:850px){.runs-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}.runs-toolbar input{grid-column:1/-1}}
     @media(max-width:560px){.runs-toolbar{grid-template-columns:1fr}.runs-toolbar input{grid-column:auto}.run-comparison-grid{grid-template-columns:1fr}.run-actions .secondary{flex:1 1 100%}}
     @media(prefers-reduced-motion:reduce){.run-progress-spinner{animation:none}}
+      #investigation-event-options{max-width:100%}
+    #investigation-form .field-help{line-height:1.55}
+    #investigation-panel .panel-head{margin-bottom:18px}
+    #investigation-panel .run-investigation{min-width:220px}
+    #investigation-result{scroll-margin-top:24px}
+    @media(max-width:640px){#investigation-panel .run-investigation{width:100%}}
   </style>
 </head>
 <body data-theme="minimal">
@@ -912,15 +930,17 @@ _INDEX_HTML = r"""<!doctype html>
       <div class="panel-head">
         <div>
           <div class="eyebrow">04 / Evidence correlation</div>
-          <h2 style="margin-top:5px">Unified delivery investigation</h2>
-          <p class="subhead">Join receiver evidence, provider-side observations, and a selected local HookStorm run.</p>
+          <h2 style="margin-top:5px">Find out why a delivery failed</h2>
+          <p class="subhead">Start with a local run. HookStorm will fill in the event, scenario and time window; then correlate receiver and provider evidence.</p>
         </div>
       </div>
       <form id="investigation-form">
         <div class="form-grid">
           <div>
             <label for="investigation-event-id">Event ID</label>
-            <input id="investigation-event-id" type="text" maxlength="256" placeholder="evt_… or your receiver event ID" autocomplete="off" required>
+            <input id="investigation-event-id" type="text" maxlength="256" placeholder="Choose a run to load its event IDs" autocomplete="off" list="investigation-event-options" required>
+            <datalist id="investigation-event-options"></datalist>
+            <div class="field-help">Choose a run below. HookStorm will suggest its failed event, matching scenario and a focused time window. You can edit all suggestions.</div>
           </div>
           <div>
             <label for="investigation-run-id">Local HookStorm run</label>
@@ -1273,6 +1293,13 @@ _INDEX_HTML = r"""<!doctype html>
       "Correlate local and provider evidence": "Сопоставление локальных данных и данных провайдера",
       "04 / Evidence correlation": "04 / Сопоставление доказательств",
       "Unified delivery investigation": "Комплексное расследование доставки",
+      "Find out why a delivery failed": "Узнайте, почему не прошла доставка",
+      "Start with a local run. HookStorm will fill in the event, scenario and time window; then correlate receiver and provider evidence.": "Выберите локальный запуск. HookStorm подставит событие, сценарий и временной интервал, а затем сопоставит данные приёмника и провайдера.",
+      "Choose a run to load its event IDs": "Выберите запуск, чтобы загрузить ID событий",
+      "Choose a run below. HookStorm will suggest its failed event, matching scenario and a focused time window. You can edit all suggestions.": "Выберите запуск ниже. HookStorm предложит событие с ошибкой, соответствующий сценарий и подходящий временной интервал. Все значения можно изменить.",
+      "Run details loaded. Review the suggested event and evidence window before building the report.": "Данные запуска загружены. Проверьте предложенное событие и временной интервал перед созданием отчёта.",
+      "Run loaded, but it contains no event ID. Enter the receiver event ID manually.": "Запуск загружен, но в нём нет ID события. Введите ID события приёмника вручную.",
+      "Could not load run details: ": "Не удалось загрузить данные запуска: ",
       "Join receiver evidence, provider-side observations, and a selected local HookStorm run.": "Объедините данные приёмника, наблюдения провайдера и выбранный локальный запуск HookStorm.",
       "Local HookStorm run": "Локальный запуск HookStorm",
       "Select a local run…": "Выберите локальный запуск…",
@@ -1360,6 +1387,19 @@ _INDEX_HTML = r"""<!doctype html>
       "Enter the environment variable name for verification credentials.": "Укажите имя переменной окружения с данными для проверки.",
       "Findings": "Наблюдения",
       "No findings were reported.": "Наблюдений нет.",
+      "At a glance": "Краткий итог",
+      "What the sources confirm": "Что подтверждают источники",
+      "What remains unknown": "Что пока неизвестно",
+      "Recommended next step": "Рекомендуемый следующий шаг",
+      "No confirmed observations have been recorded yet.": "Пока нет подтверждённых наблюдений.",
+      "The sources disagree. Reconcile the conflicting records before naming one cause.": "Источники противоречат друг другу. Сначала сопоставьте конфликтующие записи, прежде чем называть причину.",
+      "Some receiver evidence is incomplete, so the receiver-side cause cannot be confirmed yet.": "Часть данных приёмника неполная, поэтому подтвердить причину на его стороне пока нельзя.",
+      "The receiver log confirms the recorded failure, but this alone does not establish a wider infrastructure cause.": "Журнал приёмника подтверждает зафиксированную ошибку, но сам по себе не доказывает более общую проблему инфраструктуры.",
+      "The available evidence does not confirm a receiver-side root cause.": "Имеющихся доказательств недостаточно, чтобы подтвердить причину сбоя на стороне приёмника.",
+      "More confirmed observations are available in the detailed report.": "Остальные подтверждённые наблюдения доступны в подробном отчёте.",
+      "Additional limitations are listed in the detailed report.": "Дополнительные ограничения перечислены в подробном отчёте.",
+      "More recommendations are listed below.": "Другие рекомендации приведены ниже.",
+      "Review the detailed findings before taking action.": "Перед действиями изучите подробные наблюдения.",
       "Limitations and proof boundaries": "Ограничения и границы доказательств",
       "No limitations were listed.": "Ограничения не указаны.",
       "Recommended next steps": "Рекомендуемые следующие шаги",
@@ -1435,6 +1475,7 @@ _INDEX_HTML = r"""<!doctype html>
       "Baseline set · this session": "Базовый запуск закреплён · текущий сеанс",
       "Compare with baseline": "Сравнить с базовым",
       "Copy Markdown summary": "Копировать сводку Markdown",
+      "Copy Markdown investigation": "Копировать диагностику в Markdown",
       "No previous run with the same scenario version was found.": "Не найден предыдущий запуск с той же версией сценария.",
       "These runs use different scenario versions and cannot be compared here.": "В этих запусках разные версии сценария; здесь их сравнить нельзя.",
       "Quick summary comparison": "Краткое сравнение",
@@ -1557,6 +1598,7 @@ _INDEX_HTML = r"""<!doctype html>
           const prefixes = {
             "Matching records: ": "Совпавших записей: ",
             "Matching runs: ": "Совпавших запусков: ",
+            "Source: ": "Источник: ",
             "Selected: ": "Выбрано: ",
             "Complete: ": "Полнота: ",
             " · Complete: ": " · Полнота: ",
@@ -2112,8 +2154,7 @@ _INDEX_HTML = r"""<!doctype html>
     }
 
     function openInvestigationForDelivery(run, delivery) {
-      $("investigation-event-id").value = delivery.event_id || "";
-      $("investigation-run-id").value = run.run_id || "";
+      prefillInvestigationFromRun(run, delivery.event_id);
       const scenarioOptions = Array.from($("investigation-scenario").options);
       const matchingScenario = typeof run.scenario_fingerprint === "string"
         ? scenarioOptions.find((option) => option.dataset.fingerprint === run.scenario_fingerprint)
@@ -2577,11 +2618,28 @@ _INDEX_HTML = r"""<!doctype html>
       const integrity = receiver.evidence_integrity || {};
       const provider = data.provider_evidence || {};
       const evidence = report.evidence || {};
+      const rootCause = report.root_cause || {};
+      const confirmedFacts = Array.isArray(rootCause.confirmed_facts)
+        ? rootCause.confirmed_facts.filter((item) => item && typeof item.fact === "string" && item.fact.trim())
+        : [];
+      const rootCauseConflicts = Array.isArray(rootCause.conflicts) ? rootCause.conflicts : [];
       const findings = Array.isArray(report.findings) ? report.findings : [];
       const limitations = Array.isArray(report.limitations) ? report.limitations : [];
       const nextSteps = report.actions && Array.isArray(report.actions.recommended_next_steps)
-        ? report.actions.recommended_next_steps : [];
+        ? report.actions.recommended_next_steps.filter((item) => typeof item === "string" && item.trim()) : [];
       const timeline = Array.isArray(data.timeline) ? data.timeline : [];
+      const rootCauseStatus = rootCause.status || report.status || "unconfirmed";
+      const unknownSummary = rootCauseStatus === "conflicted"
+        ? "The sources disagree. Reconcile the conflicting records before naming one cause."
+        : rootCauseStatus === "incomplete"
+          ? "Some receiver evidence is incomplete, so the receiver-side cause cannot be confirmed yet."
+          : rootCauseStatus === "confirmed"
+            ? "The receiver log confirms the recorded failure, but this alone does not establish a wider infrastructure cause."
+            : "The available evidence does not confirm a receiver-side root cause.";
+      const unknownDetails = [
+        ...rootCauseConflicts.map((item) => item && item.detail).filter((item) => typeof item === "string" && item.trim()),
+        ...limitations.filter((item) => typeof item === "string" && item.trim())
+      ];
       const lines = [
         "# HookStorm delivery investigation", "",
         "- Event ID: " + (report.event_id || data.event_id || "unknown"),
@@ -2590,7 +2648,22 @@ _INDEX_HTML = r"""<!doctype html>
         "## Summary", "",
         report.headline || "Investigation assembled", "",
         report.summary || "No summary was provided.", "",
-        "## Evidence overview", "",
+        "## At a glance", "",
+        "### What the sources confirm", ""
+      ];
+      if (confirmedFacts.length) {
+        for (const item of confirmedFacts.slice(0, 3)) {
+          lines.push("- " + item.fact + (item.source ? " (source: " + item.source + ")" : ""));
+        }
+      } else {
+        lines.push("- No confirmed observations have been recorded yet.");
+      }
+      lines.push("", "### What remains unknown", "", unknownSummary);
+      for (const item of [...new Set(unknownDetails)].slice(0, 2)) lines.push("- " + item);
+      lines.push(
+        "", "### Recommended next step", "",
+        nextSteps[0] || "Review the detailed findings before taking action.",
+        "", "## Evidence overview", "",
         "- Receiver records: " + (receiver.matching_record_count || 0),
         "- Receiver evidence complete: " + (integrity.complete === true ? "yes" : "no"),
         "- Receiver root cause confirmed: " + (((receiver.root_cause || {}).confirmed) ? "yes" : "no"),
@@ -2600,7 +2673,7 @@ _INDEX_HTML = r"""<!doctype html>
         "- Contradictions: " + (evidence.contradiction_count || 0),
         "- Divergences: " + (evidence.divergence_count || 0), "",
         "## Findings", ""
-      ];
+      );
       if (findings.length) {
         for (const finding of findings.slice(0, 30)) {
           lines.push("- **" + (finding.status || "observed") + "** — " +
@@ -2660,6 +2733,74 @@ _INDEX_HTML = r"""<!doctype html>
       summary.appendChild(node("p", "detail-meta", "Event: " + (report.event_id || data.event_id || "—") + " · Read-only: " + (data.read_only ? "yes" : "no")));
       investigationResult.appendChild(summary);
 
+      const confirmedFacts = Array.isArray(rootCause.confirmed_facts)
+        ? rootCause.confirmed_facts.filter((item) => item && typeof item.fact === "string" && item.fact.trim())
+        : [];
+      const rootCauseConflicts = Array.isArray(rootCause.conflicts) ? rootCause.conflicts : [];
+      const briefLimitations = Array.isArray(report.limitations) ? report.limitations : [];
+      const briefSteps = report.actions && Array.isArray(report.actions.recommended_next_steps)
+        ? report.actions.recommended_next_steps.filter((item) => typeof item === "string" && item.trim())
+        : [];
+      const rootCauseStatus = rootCause.status || state;
+      investigationResult.appendChild(node("div", "subsection-title", "At a glance"));
+      const brief = node("section", "investigation-brief");
+
+      const knownCard = node("section", "investigation-brief-card");
+      knownCard.appendChild(node("h4", "", "What the sources confirm"));
+      if (confirmedFacts.length) {
+        const knownList = node("ul");
+        for (const item of confirmedFacts.slice(0, 3)) {
+          const fact = node("li", "", item.fact);
+          if (item.source) fact.appendChild(node("span", "investigation-brief-source", "Source: " + item.source));
+          knownList.appendChild(fact);
+        }
+        knownCard.appendChild(knownList);
+        if (confirmedFacts.length > 3) {
+          knownCard.appendChild(node("p", "investigation-brief-more", "More confirmed observations are available in the detailed report."));
+        }
+      } else {
+        knownCard.appendChild(node("p", "", "No confirmed observations have been recorded yet."));
+      }
+      brief.appendChild(knownCard);
+
+      const unknownCard = node("section", "investigation-brief-card");
+      unknownCard.appendChild(node("h4", "", "What remains unknown"));
+      const unknownSummary = rootCauseStatus === "conflicted"
+        ? "The sources disagree. Reconcile the conflicting records before naming one cause."
+        : rootCauseStatus === "incomplete"
+          ? "Some receiver evidence is incomplete, so the receiver-side cause cannot be confirmed yet."
+          : rootCauseStatus === "confirmed"
+            ? "The receiver log confirms the recorded failure, but this alone does not establish a wider infrastructure cause."
+            : "The available evidence does not confirm a receiver-side root cause.";
+      unknownCard.appendChild(node("p", "", unknownSummary));
+      const unknownDetails = [];
+      for (const item of rootCauseConflicts) {
+        if (item && typeof item.detail === "string" && item.detail.trim()) unknownDetails.push(item.detail);
+      }
+      for (const item of briefLimitations) {
+        if (typeof item === "string" && item.trim()) unknownDetails.push(item);
+      }
+      if (unknownDetails.length) {
+        const unknownList = node("ul");
+        for (const item of [...new Set(unknownDetails)].slice(0, 2)) {
+          unknownList.appendChild(node("li", "", item));
+        }
+        unknownCard.appendChild(unknownList);
+        if (unknownDetails.length > 2) {
+          unknownCard.appendChild(node("p", "investigation-brief-more", "Additional limitations are listed in the detailed report."));
+        }
+      }
+      brief.appendChild(unknownCard);
+
+      const actionCard = node("section", "investigation-brief-card");
+      actionCard.appendChild(node("h4", "", "Recommended next step"));
+      actionCard.appendChild(node("p", "", briefSteps[0] || "Review the detailed findings before taking action."));
+      if (briefSteps.length > 1) {
+        actionCard.appendChild(node("p", "investigation-brief-more", "More recommendations are listed below."));
+      }
+      brief.appendChild(actionCard);
+      investigationResult.appendChild(brief);
+
       const exportActions = node("div", "source-row");
       const jsonExport = node("button", "secondary", "Download JSON");
       jsonExport.type = "button";
@@ -2681,7 +2822,10 @@ _INDEX_HTML = r"""<!doctype html>
           "text/markdown;charset=utf-8"
         );
       });
-      exportActions.append(jsonExport, markdownExport);
+      const copyMarkdown = node("button", "secondary", "Copy Markdown investigation");
+      copyMarkdown.type = "button";
+      copyMarkdown.addEventListener("click", () => copyText(investigationMarkdown(data)));
+      exportActions.append(jsonExport, markdownExport, copyMarkdown);
       investigationResult.appendChild(exportActions);
 
       const summaryGrid = node("div", "investigation-grid");
@@ -2813,12 +2957,27 @@ _INDEX_HTML = r"""<!doctype html>
       if (!timeline.length) {
         investigationResult.appendChild(node("div", "empty", "No records matched the selected event and time window. The local run remains available above."));
       } else {
-        const timelineList = node("div", "timeline-list");
-        for (const item of timeline.slice(0, 100)) {
-          const entry = node("div", "timeline-entry");
-          entry.appendChild(node("div", "timeline-time", item.timestamp || "Timestamp unavailable"));
-          const detail = node("div");
-          const title = [item.kind, item.source].filter(Boolean).join(" · ") || "Evidence record";
+        const dated = [];
+        const undated = [];
+        timeline.forEach((item, index) => {
+          const parsed = item && item.timestamp ? Date.parse(item.timestamp) : NaN;
+          const record = {item, index, time: Number.isFinite(parsed) ? parsed : null};
+          (record.time === null ? undated : dated).push(record);
+        });
+        dated.sort((a, b) => a.time - b.time || a.index - b.index);
+        const visibleDated = dated.slice(0, 100);
+        const visibleUndated = undated.slice(0, Math.max(0, 100 - visibleDated.length));
+        const timelineList = node("ol", "timeline-list");
+        timelineList.setAttribute("aria-label", "Chronological evidence timeline");
+        const renderTimelineEntry = ({item, time}) => {
+          const entry = node("li", "timeline-entry");
+          const timeLabel = time === null
+            ? "Timestamp unavailable"
+            : new Date(time).toLocaleString(undefined, {dateStyle: "medium", timeStyle: "medium"});
+          entry.appendChild(node("div", "timeline-time", timeLabel));
+          const detail = node("div", "timeline-content");
+          const kind = String(item.kind || "Evidence record").replaceAll("_", " ");
+          const title = [kind, item.source].filter(Boolean).join(" · ");
           detail.appendChild(node("div", "timeline-title", title));
           const identity = [
             item.provider || "",
@@ -2832,9 +2991,19 @@ _INDEX_HTML = r"""<!doctype html>
             item.passed === true ? "PASS" : item.passed === false ? "FAIL" : "",
           ].filter(Boolean).join(" · ");
           detail.appendChild(node("div", "timeline-meta", identity || "Observation recorded; no additional identity fields."));
-          if (item.diagnosis && item.diagnosis.next_step) detail.appendChild(node("div", "timeline-meta", item.diagnosis.next_step));
+          if (item.diagnosis && item.diagnosis.next_step) {
+            detail.appendChild(node("div", "timeline-next-step", "Next: " + item.diagnosis.next_step));
+          }
+          if (item.timestamp_basis) detail.appendChild(node("div", "timeline-meta", "Time source: " + item.timestamp_basis));
           entry.appendChild(detail);
-          timelineList.appendChild(entry);
+          return entry;
+        };
+        visibleDated.forEach((record) => timelineList.appendChild(renderTimelineEntry(record)));
+        if (visibleUndated.length) {
+          const divider = node("li", "timeline-undated-label", "Additional evidence · timestamp unavailable");
+          divider.setAttribute("aria-label", "Evidence without timestamps");
+          timelineList.appendChild(divider);
+          visibleUndated.forEach((record) => timelineList.appendChild(renderTimelineEntry(record)));
         }
         investigationResult.appendChild(timelineList);
         if (timeline.length > 100 || data.timeline_truncated) {
@@ -2845,7 +3014,72 @@ _INDEX_HTML = r"""<!doctype html>
       if (data.timeline_truncated) {
         investigationResult.appendChild(node("div", "help", "The combined timeline was truncated at the server safety limit."));
       }
+      translatePage(investigationResult);
     }
+
+    function setInvestigationWindowAround(timestamp, durationMs) {
+      const parsed = new Date(timestamp || "");
+      const center = Number.isFinite(parsed.getTime()) ? parsed : new Date();
+      const duration = Math.max(0, Number(durationMs || 0));
+      const padding = Math.min(15 * 60 * 1000, Math.max(2 * 60 * 1000, duration));
+      const start = new Date(center.getTime() - padding);
+      const end = new Date(center.getTime() + duration + padding);
+      const localValue = (date) => {
+        const shifted = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+        return shifted.toISOString().slice(0, 16);
+      };
+      $("investigation-start").value = localValue(start);
+      $("investigation-end").value = localValue(end);
+    }
+
+    function prefillInvestigationFromRun(run, preferredEventId) {
+      if (!run) return;
+      $("investigation-run-id").value = run.run_id || "";
+      const deliveries = Array.isArray(run.deliveries) ? run.deliveries : [];
+      const preferred = deliveries.find((item) => item.event_id === preferredEventId);
+      const selected = preferred || deliveries.find((item) => !item.passed && item.event_id) ||
+        deliveries.find((item) => item.event_id);
+      const datalist = $("investigation-event-options");
+      datalist.replaceChildren();
+      const seen = new Set();
+      for (const delivery of deliveries) {
+        if (!delivery.event_id || seen.has(delivery.event_id)) continue;
+        seen.add(delivery.event_id);
+        const option = node("option");
+        option.value = delivery.event_id;
+        option.label = (delivery.event_type || "event") + (delivery.passed ? " · PASS" : " · FAIL");
+        datalist.appendChild(option);
+      }
+      if (selected) $("investigation-event-id").value = selected.event_id;
+      const scenario = scenarioItems.find((item) => item.valid &&
+        typeof run.scenario_fingerprint === "string" && item.fingerprint === run.scenario_fingerprint);
+      if (scenario) $("investigation-scenario").value = scenario.file;
+      else if (run.scenario) {
+        const byName = scenarioItems.find((item) => item.valid && item.name === run.scenario);
+        if (byName) $("investigation-scenario").value = byName.file;
+      }
+      setInvestigationWindowAround(run.started_at, run.duration_ms);
+      investigationStatus(
+        selected
+          ? "Run details loaded. Review the suggested event and evidence window before building the report."
+          : "Run loaded, but it contains no event ID. Enter the receiver event ID manually.",
+        selected ? "info" : "warning"
+      );
+    }
+
+    let investigationPrefillRequest = 0;
+    $("investigation-run-id").addEventListener("change", async () => {
+      const runId = $("investigation-run-id").value;
+      if (!runId) return;
+      const request = ++investigationPrefillRequest;
+      try {
+        const data = await api("/api/runs/" + encodeURIComponent(runId));
+        if (request !== investigationPrefillRequest || $("investigation-run-id").value !== runId) return;
+        prefillInvestigationFromRun(data.run);
+      } catch (error) {
+        investigationStatus("Could not load run details: " + error.message, "error");
+      }
+    });
 
     function setDefaultInvestigationWindow() {
       const end = new Date();

@@ -55,7 +55,7 @@ Start the UI with the directory that contains your YAML scenarios and the truste
 hookstorm ui --scenarios-dir examples --evidence-dir .
 ~~~
 
-From a run's delivery card, choose **Investigate this event**. The panel pre-fills the event ID and local run. Select the YAML file that was used for that run; MCP verifies the saved scenario fingerprint before marking the local event link as confirmed. Choose an evidence time window of no more than 24 hours.
+From a run's delivery card, choose **Investigate this event** to open the investigation form with that event and local run pre-filled. You can also select a run in the investigation form: HookStorm loads its saved details, suggests the first failed event (or the first available event), offers the run's event IDs, and focuses the evidence window around the run. When a YAML scenario with the saved fingerprint is available, it is selected automatically; otherwise, choose the matching scenario yourself. Review and edit the event, run, scenario, and time window before submitting. MCP verifies the saved scenario fingerprint before marking the local event link as confirmed. Keep the evidence window within 24 hours.
 
 The receiver source selector supports:
 
@@ -71,7 +71,7 @@ The result shows one timeline plus separate receiver, provider, and local-histor
 
 The browser endpoint returns bounded summaries and timeline fields, not raw request payloads, response bodies, headers, or credentials. The panel is read-only: it does not replay events or ask providers to redeliver. Guarded replay, when needed, remains a separate MCP operation with its own checks and explicit confirmation.
 
-Use **Download JSON** to save the bounded, sanitized investigation response, or **Download Markdown** to create a human-readable report with the summary, findings, evidence coverage, limitations, next steps, and bounded timeline. Exports are generated in the browser from the same whitelisted response shown in the UI; raw provider records, request payloads, response bodies, headers, and credentials are not included.
+Use **Download JSON** to save the bounded, sanitized investigation response, **Download Markdown** to create a human-readable report, or **Copy Markdown investigation** to copy that report to the clipboard. The Markdown includes the concise **At a glance** brief (confirmed facts, remaining unknowns, and the recommended next step), findings, evidence coverage, limitations, and bounded timeline. Exports are generated in the browser from the same whitelisted response shown in the UI; raw provider records, request payloads, response bodies, headers, and credentials are not included.
 
 ## Saved investigation history
 
