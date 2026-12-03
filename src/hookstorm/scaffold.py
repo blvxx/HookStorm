@@ -9,7 +9,7 @@ import uuid
 from pathlib import Path, PureWindowsPath
 
 HOOKSTORM_INSTALL_REF = "2f9982a6321d012b1d6bc808d5ed60493dfb1d16"
-_SIGNATURE_PROVIDERS = {"generic", "stripe", "github", "shopify", "standard_webhooks"}
+_SIGNATURE_PROVIDERS = {"generic", "stripe", "github", "shopify", "standard_webhooks", "slack", "telegram"}
 _SAFE_PATH = re.compile(r"^[A-Za-z0-9._/-]+$")
 _INSTALL_REF_PATTERN = re.compile(
     r"(git\+https://github\.com/blvxx/HookStorm\.git@)([0-9a-f]{40})"
@@ -73,6 +73,19 @@ _TEMPLATES = {
             "currency": "USD",
             "financial_status": "paid",
         },
+    },
+    "slack": {
+        "signature_provider": "slack",
+        "event_type": "app_mention",
+        "event_id": "evt_hookstorm_slack_001",
+        "headers": {"X-Slack-Event": "app_mention"},
+        "payload": {"type": "event_callback", "event": {"type": "app_mention", "text": "HookStorm test event"}},
+    },
+    "telegram": {
+        "signature_provider": "telegram",
+        "event_type": "message",
+        "event_id": "evt_hookstorm_telegram_001",
+        "payload": {"update_id": 100001, "message": {"message_id": 1, "date": 1700000000, "chat": {"id": 123456789, "type": "private"}, "text": "HookStorm test update"}},
     },
     "standard-webhooks": {
         "signature_provider": "standard_webhooks",
