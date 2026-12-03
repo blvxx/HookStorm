@@ -64,6 +64,11 @@ runs:
         [[ -f "$HOOKSTORM_SCENARIO" ]] || { echo "Scenario file not found: $HOOKSTORM_SCENARIO" >&2; exit 2; }
         [[ -n "$HOOKSTORM_TARGET_URL" ]] || { echo "target-url is required." >&2; exit 2; }
         case "$HOOKSTORM_REPORT_FORMAT" in html|json|junit) ;; *) echo "report-format must be html, json, or junit." >&2; exit 2 ;; esac
+        case "$HOOKSTORM_ALLOW_REMOTE:$HOOKSTORM_ALLOW_INSECURE_HTTP" in
+          true:true|true:false|false:true|false:false) ;;
+          *) echo "allow-remote and allow-insecure-http must be true or false." >&2; exit 2 ;;
+        esac
+        mkdir -p "$(dirname "$HOOKSTORM_REPORT_PATH")"
         args=(--target "$HOOKSTORM_TARGET_URL" --format "$HOOKSTORM_REPORT_FORMAT" --output "$HOOKSTORM_REPORT_PATH" --no-history)
         if [[ "$HOOKSTORM_ALLOW_REMOTE" == "true" ]]; then args+=(--allow-remote); fi
         if [[ "$HOOKSTORM_ALLOW_INSECURE_HTTP" == "true" ]]; then args+=(--allow-remote --allow-insecure-http); fi
