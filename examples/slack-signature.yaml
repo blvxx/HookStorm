@@ -1,0 +1,30 @@
+version: 1
+name: Slack app mention webhook
+description: Synthetic Slack Events API callback for validating request-signature handling.
+delivery:
+  signature: valid
+  signature_provider: slack
+  timeout_ms: 5000
+retry:
+  max_attempts: 1
+events:
+  - id: app_mention
+    event_id: evt_hookstorm_slack_001
+    headers:
+      X-Slack-Event: app_mention
+      X-Slack-Team: T0123456789
+    payload:
+      token: ignored-legacy-field
+      team_id: T0123456789
+      api_app_id: A0123456789
+      type: event_callback
+      event_id: Ev0123456789
+      event_time: 1700000000
+      event:
+        type: app_mention
+        user: U0123456789
+        channel: C0123456789
+        text: HookStorm test mention
+    expect_status: [200, 201, 202]
+    expect_json:
+      accepted: true

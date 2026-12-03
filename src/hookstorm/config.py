@@ -192,10 +192,10 @@ def _validate_delivery(value: Any, where: str, *, allow_order: bool = True) -> d
         result["concurrency"] = _integer(result["concurrency"], f"{where}.concurrency", minimum=1, maximum=50)
     if "signature_provider" in result and (
         not isinstance(result["signature_provider"], str)
-        or result["signature_provider"] not in {"generic", "stripe", "github", "shopify", "standard_webhooks"}
+        or result["signature_provider"] not in {"generic", "stripe", "github", "shopify", "standard_webhooks", "slack", "telegram"}
     ):
         raise ScenarioError(
-            f"{where}.signature_provider must be generic, stripe, github, shopify, or standard_webhooks"
+            f"{where}.signature_provider must be generic, stripe, github, shopify, standard_webhooks, slack, or telegram"
         )
     if "signature_timestamp_offset_seconds" in result:
         result["signature_timestamp_offset_seconds"] = _integer(
@@ -460,7 +460,8 @@ def validate_scenario(data: Any) -> dict[str, Any]:
                 "x-hookstorm-attempt", "x-hookstorm-duplicate-index",
                 "x-hookstorm-signature", "stripe-signature",
                 "x-hub-signature-256", "x-shopify-hmac-sha256",
-                "webhook-id", "webhook-timestamp", "webhook-signature",
+                "x-slack-signature", "x-slack-request-timestamp",
+                "x-telegram-bot-api-secret-token", "webhook-id", "webhook-timestamp", "webhook-signature",
             }:
                 raise ScenarioError(f"{where}.headers may not override {key}")
         header_bytes = sum(len(key) + len(value) for key, value in headers.items())
@@ -527,10 +528,10 @@ def validate_scenario(data: Any) -> dict[str, Any]:
                 )
         signature_provider = effective_delivery.get("signature_provider", "generic")
         timestamp_offset = effective_delivery.get("signature_timestamp_offset_seconds", 0)
-        if timestamp_offset and signature_provider not in {"stripe", "standard_webhooks"}:
+        if timestamp_offset and signature_provider not in {"stripe", "standard_webhooks", "slack"}:
             raise ScenarioError(
                 "signature_timestamp_offset_seconds can only be used with signature_provider: "
-                "stripe or standard_webhooks"
+                "stripe, standard_webhooks, or slack"
             )
         if signature_provider == "standard_webhooks" and "." in event["event_id"]:
             raise ScenarioError(
