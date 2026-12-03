@@ -227,6 +227,14 @@ _INDEX_HTML = r"""<!doctype html>
     .state-tag.conflicted { background: rgba(255,123,131,.14); color: #ffc0c3; }
     .state-tag.incomplete { background: rgba(242,200,121,.13); color: #f2d89e; }
     .investigation-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-top: 13px; }
+    .investigation-brief { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 11px; margin-top: 15px; }
+    .investigation-brief-card { min-width: 0; padding: 15px; border: 1px solid var(--app-line); border-radius: 11px; background: var(--app-surface); }
+    .investigation-brief-card h4 { margin: 0 0 8px; color: var(--app-text); font-size: 11px; font-weight: 680; }
+    .investigation-brief-card p, .investigation-brief-card li { color: var(--app-muted); font-size: 11px; line-height: 1.6; overflow-wrap: anywhere; }
+    .investigation-brief-card p { margin: 0; }
+    .investigation-brief-card ul { display: grid; gap: 7px; margin: 0; padding-left: 16px; }
+    .investigation-brief-source { display: block; margin-top: 4px; color: var(--app-subtle); font-size: 9px; line-height: 1.45; overflow-wrap: anywhere; }
+    .investigation-brief-more { margin-top: 8px !important; color: var(--app-subtle) !important; font-size: 10px !important; }
     .evidence-card { min-width: 0; border: 1px solid #293751; border-radius: 11px; padding: 13px; background: rgba(13,22,40,.58); }
     .evidence-card h4 { margin: 0 0 8px; font-size: 12px; }
     .evidence-card p { margin: 5px 0 0; color: #a7b6cd; font-size: 11px; line-height: 1.55; overflow-wrap: anywhere; }
@@ -248,7 +256,7 @@ _INDEX_HTML = r"""<!doctype html>
       .shell { padding: 22px 15px 40px; }
       .stats { grid-template-columns: 1fr; gap: 9px; }
       .stat { padding: 14px 16px; } .stat-value { font-size: 23px; } .panel { padding: 17px; }
-      .form-grid, .investigation-grid { grid-template-columns: 1fr; }
+      .form-grid, .investigation-grid, .investigation-brief { grid-template-columns: 1fr; }
       .quickstart { grid-template-columns: 1fr; gap: 12px; }
       .quick-step { border-left: 0; border-top: 1px solid #34435d; padding: 10px 0 0; }
       .timeline-entry { grid-template-columns: 1fr; gap: 4px; padding-left: 16px; }
@@ -1379,6 +1387,19 @@ _INDEX_HTML = r"""<!doctype html>
       "Enter the environment variable name for verification credentials.": "Укажите имя переменной окружения с данными для проверки.",
       "Findings": "Наблюдения",
       "No findings were reported.": "Наблюдений нет.",
+      "At a glance": "Краткий итог",
+      "What the sources confirm": "Что подтверждают источники",
+      "What remains unknown": "Что пока неизвестно",
+      "Recommended next step": "Рекомендуемый следующий шаг",
+      "No confirmed observations have been recorded yet.": "Пока нет подтверждённых наблюдений.",
+      "The sources disagree. Reconcile the conflicting records before naming one cause.": "Источники противоречат друг другу. Сначала сопоставьте конфликтующие записи, прежде чем называть причину.",
+      "Some receiver evidence is incomplete, so the receiver-side cause cannot be confirmed yet.": "Часть данных приёмника неполная, поэтому подтвердить причину на его стороне пока нельзя.",
+      "The receiver log confirms the recorded failure, but this alone does not establish a wider infrastructure cause.": "Журнал приёмника подтверждает зафиксированную ошибку, но сам по себе не доказывает более общую проблему инфраструктуры.",
+      "The available evidence does not confirm a receiver-side root cause.": "Имеющихся доказательств недостаточно, чтобы подтвердить причину сбоя на стороне приёмника.",
+      "More confirmed observations are available in the detailed report.": "Остальные подтверждённые наблюдения доступны в подробном отчёте.",
+      "Additional limitations are listed in the detailed report.": "Дополнительные ограничения перечислены в подробном отчёте.",
+      "More recommendations are listed below.": "Другие рекомендации приведены ниже.",
+      "Review the detailed findings before taking action.": "Перед действиями изучите подробные наблюдения.",
       "Limitations and proof boundaries": "Ограничения и границы доказательств",
       "No limitations were listed.": "Ограничения не указаны.",
       "Recommended next steps": "Рекомендуемые следующие шаги",
@@ -2677,6 +2698,74 @@ _INDEX_HTML = r"""<!doctype html>
       summary.appendChild(node("p", "", report.summary || "Review the evidence and proof boundaries below."));
       summary.appendChild(node("p", "detail-meta", "Event: " + (report.event_id || data.event_id || "—") + " · Read-only: " + (data.read_only ? "yes" : "no")));
       investigationResult.appendChild(summary);
+
+      const confirmedFacts = Array.isArray(rootCause.confirmed_facts)
+        ? rootCause.confirmed_facts.filter((item) => item && typeof item.fact === "string" && item.fact.trim())
+        : [];
+      const rootCauseConflicts = Array.isArray(rootCause.conflicts) ? rootCause.conflicts : [];
+      const briefLimitations = Array.isArray(report.limitations) ? report.limitations : [];
+      const briefSteps = report.actions && Array.isArray(report.actions.recommended_next_steps)
+        ? report.actions.recommended_next_steps.filter((item) => typeof item === "string" && item.trim())
+        : [];
+      const rootCauseStatus = rootCause.status || state;
+      const brief = node("section", "investigation-brief");
+      brief.appendChild(node("h4", "sr-only", "At a glance"));
+
+      const knownCard = node("section", "investigation-brief-card");
+      knownCard.appendChild(node("h4", "", "What the sources confirm"));
+      if (confirmedFacts.length) {
+        const knownList = node("ul");
+        for (const item of confirmedFacts.slice(0, 3)) {
+          const fact = node("li", "", item.fact);
+          if (item.source) fact.appendChild(node("span", "investigation-brief-source", "Source: " + item.source));
+          knownList.appendChild(fact);
+        }
+        knownCard.appendChild(knownList);
+        if (confirmedFacts.length > 3) {
+          knownCard.appendChild(node("p", "investigation-brief-more", "More confirmed observations are available in the detailed report."));
+        }
+      } else {
+        knownCard.appendChild(node("p", "", "No confirmed observations have been recorded yet."));
+      }
+      brief.appendChild(knownCard);
+
+      const unknownCard = node("section", "investigation-brief-card");
+      unknownCard.appendChild(node("h4", "", "What remains unknown"));
+      const unknownSummary = rootCauseStatus === "conflicted"
+        ? "The sources disagree. Reconcile the conflicting records before naming one cause."
+        : rootCauseStatus === "incomplete"
+          ? "Some receiver evidence is incomplete, so the receiver-side cause cannot be confirmed yet."
+          : rootCauseStatus === "confirmed"
+            ? "The receiver log confirms the recorded failure, but this alone does not establish a wider infrastructure cause."
+            : "The available evidence does not confirm a receiver-side root cause.";
+      unknownCard.appendChild(node("p", "", unknownSummary));
+      const unknownDetails = [];
+      for (const item of rootCauseConflicts) {
+        if (item && typeof item.detail === "string" && item.detail.trim()) unknownDetails.push(item.detail);
+      }
+      for (const item of briefLimitations) {
+        if (typeof item === "string" && item.trim()) unknownDetails.push(item);
+      }
+      if (unknownDetails.length) {
+        const unknownList = node("ul");
+        for (const item of [...new Set(unknownDetails)].slice(0, 2)) {
+          unknownList.appendChild(node("li", "", item));
+        }
+        unknownCard.appendChild(unknownList);
+        if (unknownDetails.length > 2) {
+          unknownCard.appendChild(node("p", "investigation-brief-more", "Additional limitations are listed in the detailed report."));
+        }
+      }
+      brief.appendChild(unknownCard);
+
+      const actionCard = node("section", "investigation-brief-card");
+      actionCard.appendChild(node("h4", "", "Recommended next step"));
+      actionCard.appendChild(node("p", "", briefSteps[0] || "Review the detailed findings before taking action."));
+      if (briefSteps.length > 1) {
+        actionCard.appendChild(node("p", "investigation-brief-more", "More recommendations are listed below."));
+      }
+      brief.appendChild(actionCard);
+      investigationResult.appendChild(brief);
 
       const exportActions = node("div", "source-row");
       const jsonExport = node("button", "secondary", "Download JSON");
