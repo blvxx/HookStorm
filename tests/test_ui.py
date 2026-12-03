@@ -1158,6 +1158,8 @@ def test_debug_renders_evidence_timeline_and_plain_language_brief(ui_server) -> 
         '"### What remains unknown"',
         '"### Recommended next step"',
         "function investigationMarkdown(data)",
+        'node("button", "secondary", "Copy Markdown investigation")',
+        "copyText(investigationMarkdown(data))",
     ):
         assert marker in html
 
