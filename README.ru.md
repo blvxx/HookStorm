@@ -1,5 +1,9 @@
 # HookStorm
 
+<!-- PROFILE_CARD_START -->
+<!-- Shared personal card will be added after the final image is supplied. Planned path: assets/profile-card.png -->
+<!-- PROFILE_CARD_END -->
+
 [English](README.md) | [Русский](README.ru.md)
 
 **Проверяйте надёжность вебхуков до того, как ошибки попадут в production.**
@@ -14,7 +18,7 @@ HookStorm — локальная CLI-утилита для проверки об
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB)](https://www.python.org/)
 [![Лицензия: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-> **Статус: alpha (0.1.0a4).** GitHub pre-release доступны в разделе Releases; публикация в PyPI пока отключена.
+> **Статус: alpha (0.1.0a5).** GitHub pre-release доступны в разделе Releases; публикация в PyPI пока отключена.
 
 ## Схема цикла тестирования
 
@@ -70,6 +74,8 @@ staging можно командой `hookstorm quickstart --with-ci`; staging cr
 Только автономную демонстрацию без создания сценария запускает `hookstorm demo`.
 Готовые примеры повторов, дубликатов, порядка событий, таймаутов, fault injection и подписей
 собраны в [каталоге сценариев](docs/scenario-catalog.ru.md).
+
+Для reusable [GitHub Action](docs/github-action.md), [pytest-интеграции](docs/pytest-integration.md) и [публикации демо на GitHub Pages](docs/demo-pages.md) смотрите руководства по интеграциям.
 
 Полная демонстрация от локального receiver до MCP-расследования: [пошаговый сценарий](docs/demo-walkthrough.md).
 Инструкция по локальному интерфейсу в браузере: [Local Web UI](docs/local-web-ui.ru.md).

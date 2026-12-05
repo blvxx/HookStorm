@@ -17,7 +17,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Run HookStorm
-        uses: blvxx/HookStorm@<reviewed-40-character-commit-sha>
+        uses: blvxx/HookStorm@273e5db9b3e4957c75c26db021f03aefede5e777
         with:
           version: "<published-version>"
           scenario: scenarios/payment.yaml
@@ -34,8 +34,9 @@ jobs:
           path: test-results/hookstorm.xml
 ```
 
-Pin the action itself to a reviewed full commit SHA in production workflows, rather
-than `@main` as shown in the abbreviated example. Pin the HookStorm `version` input
+The example pins the action to the reviewed commit that introduced the composite action.
+For production, keep this immutable SHA pin and update it deliberately when adopting a
+new reviewed action revision. Pin the HookStorm `version` input
 to a published version for reproducible builds. The PyPI distribution must exist
 before this action can install it; creating the GitHub Action does not publish the
 package.

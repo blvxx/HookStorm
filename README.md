@@ -1,5 +1,9 @@
 # HookStorm
 
+<!-- PROFILE_CARD_START -->
+<!-- Shared personal card will be added after the final image is supplied. Planned path: assets/profile-card.png -->
+<!-- PROFILE_CARD_END -->
+
 [English](README.md) | [Русский](README.ru.md)
 
 **Test webhook reliability before production does.**
@@ -14,7 +18,7 @@ HookStorm is a local-first CLI for testing webhook receivers under controlled fa
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-> **Status: alpha (0.1.0a4).** GitHub pre-releases are available from the Releases page; PyPI publication is not enabled.
+> **Status: alpha (0.1.0a5).** GitHub pre-releases are available from the Releases page; PyPI publication is not enabled yet.
 
 ## Why HookStorm?
 
@@ -40,7 +44,7 @@ The lifecycle is executed against controlled test receivers and deterministic fa
 |---|---|
 | Delivery behavior | Retries, exponential backoff, duplicate events, reverse ordering, bounded concurrency (up to 50 events), scheduled event offsets |
 | Failure simulation | Per-attempt connection errors before send; simulated acknowledgement loss after the receiver has processed a request |
-| Signatures | Generic HMAC, Stripe, GitHub, Shopify, and Standard Webhooks v1 |
+| Signatures | Generic HMAC, Stripe, GitHub, Shopify, Slack v0, Telegram shared-secret header, and Standard Webhooks v1 |
 | Assertions | Expected HTTP status, nested JSON subset matching, separate expectations for duplicate deliveries |
 | Business state | Optional read-only GET probe after all deliveries, with optional environment-backed Bearer or API-key authentication |
 | Diagnostics | Preflight checks for scenario, endpoint, signing secret, verification credentials, and optional DNS/TCP/TLS connectivity |
@@ -70,7 +74,7 @@ To run only the built-in demo without creating a scenario, use `hookstorm demo`.
 [scenario catalog](docs/scenario-catalog.md) for ready-made retry, duplicate, ordering, timeout,
 fault-injection, and signature examples.
 
-For the reusable PyPI-based GitHub Action, see the [GitHub Action guide](docs/github-action.md). For the full receiver-log-to-MCP-investigation demonstration, see the [end-to-end demo walkthrough](docs/demo-walkthrough.md).
+For the reusable PyPI-based [GitHub Action](docs/github-action.md), [pytest integration](docs/pytest-integration.md), and [hosted demo setup](docs/demo-pages.md), see the integration guides. For the full receiver-log-to-MCP-investigation demonstration, see the [end-to-end demo walkthrough](docs/demo-walkthrough.md).
 For the browser-based local console, see the [Local Web UI guide](docs/local-web-ui.md) and the [onboarding guide](docs/onboarding.md).
 For the planned installable desktop application and staged implementation, see the [desktop app roadmap](docs/desktop-app-roadmap.md).
 
