@@ -1,7 +1,7 @@
 # HookStorm
 
 <!-- PROFILE_CARD_START -->
-<!-- Shared personal card will be added after the final image is supplied. Planned path: assets/profile-card.png -->
+<!-- Approved original 400x400 visual card. Add at assets/profile-card.webp without cropping or resizing. -->
 <!-- PROFILE_CARD_END -->
 
 [English](README.md) | [Русский](README.ru.md)
