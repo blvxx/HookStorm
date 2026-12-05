@@ -6,11 +6,21 @@
 
 HookStorm — локальная CLI-утилита для проверки обработчиков вебхуков в контролируемых условиях сбоев. Она отправляет реальные HTTP-запросы на выбранный вами endpoint, воспроизводит повторные и нестандартные доставки и проверяет ответы получателя, а при необходимости — состояние его бизнес-данных.
 
+<!-- PROFILE_CARD_START -->
+<!-- Approved original 400x400 visual card. Add at assets/profile-card.webp without cropping or resizing. -->
+<!-- PROFILE_CARD_END -->
+
 [![CI](https://github.com/blvxx/HookStorm/actions/workflows/ci.yml/badge.svg)](https://github.com/blvxx/HookStorm/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB)](https://www.python.org/)
 [![Лицензия: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 > **Статус: alpha (0.1.0a4).** GitHub pre-release доступны в разделе Releases; публикация в PyPI пока отключена.
+
+## Схема цикла тестирования
+
+![Цикл тестирования вебхуков](./docs/webhook-test-lifecycle.svg)
+
+Сценарии выполняются против контролируемых тестовых получателей и детерминированных условий отказа.
 
 ## Зачем нужен HookStorm
 
