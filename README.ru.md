@@ -1,9 +1,5 @@
 # HookStorm
 
-<!-- PROFILE_CARD_START -->
-<!-- Shared personal card will be added after the final image is supplied. Planned path: assets/profile-card.png -->
-<!-- PROFILE_CARD_END -->
-
 [English](README.md) | [Русский](README.ru.md)
 
 **Проверяйте надёжность вебхуков до того, как ошибки попадут в production.**
