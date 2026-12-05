@@ -4,7 +4,7 @@
 
 **Test webhook reliability before production does.**
 
-HookStorm is a local-first CLI for testing webhook receivers under controlled failure conditions. It sends real HTTP requests to an endpoint you choose, exercises retries and delivery edge cases, and checks the receiver's responses and (optionally) its resulting business state.
+HookStorm is a local-first CLI for testing webhook receivers under controlled failure conditions. It sends real HTTP requests to an endpoint you choose, exercises retries and delivery edge cases, and checks the receiver's responses and (optionally) its resulting business state. Read the [HookStorm engineering case study](https://blvxx.github.io/portfolio/case-studies.html#hookstorm) for architecture, implementation links, CI evidence and explicit boundaries.
 
 <!-- PROFILE_CARD_START -->
 <!-- Approved original 400x400 visual card. Add at assets/profile-card.webp without cropping or resizing. -->
