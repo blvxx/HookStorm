@@ -6,6 +6,8 @@
 
 HookStorm — локальная CLI-утилита для проверки обработчиков вебхуков в контролируемых условиях сбоев. Она отправляет реальные HTTP-запросы на выбранный вами endpoint, воспроизводит повторные и нестандартные доставки и проверяет ответы получателя, а при необходимости — состояние его бизнес-данных.
 
+Смотрите [инженерный разбор HookStorm](https://blvxx.github.io/portfolio/case-studies.html#hookstorm): архитектура, ключевые модули, CI и ограничения проекта.
+
 <!-- PROFILE_CARD_START -->
 <!-- Approved original 400x400 visual card. Add at assets/profile-card.webp without cropping or resizing. -->
 <!-- PROFILE_CARD_END -->
