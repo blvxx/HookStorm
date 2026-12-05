@@ -28,6 +28,12 @@ A webhook integration can pass a happy-path test and still fail when:
 
 HookStorm helps reproduce these cases with repeatable YAML scenarios. It is a **test tool**, not a webhook relay, inbox, queue, or production delivery service.
 
+## Test lifecycle
+
+![HookStorm webhook test lifecycle](./docs/webhook-test-lifecycle.svg)
+
+The lifecycle is executed against controlled test receivers and deterministic fault scenarios.
+
 ## What it can test
 
 | Area | Capabilities |
