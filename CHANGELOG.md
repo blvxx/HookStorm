@@ -8,6 +8,7 @@ _No changes yet._
 
 - Retain the guided `hookstorm quickstart` first-run flow, which runs a local retry/duplicate self-test, saves an HTML report, and creates a starter scenario without contacting external endpoints.
 - Preserve the bilingual onboarding updates and scenario catalog introduced in 0.1.0a4.
+- Validate the release package with wheel/source-distribution smoke tests in the CI matrix.
 - Add a reusable composite GitHub Action that installs an exact published HookStorm version and runs a scenario with HTML, JSON, or JUnit output.
 - Add a pytest plugin with an auto-discovered `hookstorm` fixture, environment-backed target/secret configuration, and safe remote-target opt-ins.
 - Add Slack v0 request signing and Telegram Bot API shared-secret header support; Telegram is explicitly a secret-token header, not an HMAC signature.
