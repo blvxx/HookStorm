@@ -293,4 +293,12 @@ A task is done only when the applicable items are satisfied:
 - Webhook integration run [47695341473](https://github.com/blvxx/HookStorm/actions/runs/47695341473) passed.
 - All Phase 1 acceptance criteria are met. Further changes now belong to Phase 2 rather than indefinite hardening/refactoring.
 
-**Phase 2 — Guided local workflow is active.** The existing guided form, local preflight, scenario validation/save, run history and reports are retained as the foundation. The next increments integrate all seven starter templates from the existing single source, add non-mutating validation/preview, protect YAML round-tripping from field loss, improve beginner/advanced guidance and clarify the run progress timeline. Plan: [docs/PHASE-2-PLAN.md](PHASE-2-PLAN.md).
+**Phase 2 — Guided local workflow is active.** The guided builder, seven starter templates, non-mutating preview, beginner/advanced authoring, safe YAML import/editor, completed-attempt timeline, first-run recovery states and category-based next-step guidance are implemented and merged in PRs #156–#161. Live per-attempt progress is now implemented on branch `phase-2/live-run-progress` and awaits CI validation. Plan: [docs/PHASE-2-PLAN.md](PHASE-2-PLAN.md).
+
+
+### 7 December 2026 — live run progress
+
+- PR #161 merged after all seven CI jobs and the webhook integration workflow passed. Merge commit: [74e78570](https://github.com/blvxx/HookStorm/commit/74e78570a9d7ab71853390663dd812fa588d0bcc).
+- Branch `phase-2/live-run-progress` adds a per-attempt callback to the Python runner and a read-only loopback progress endpoint. The existing synchronous `POST /api/runs` contract and run lock remain unchanged.
+- The browser console polls and renders recent attempt status, latency, elapsed time, retry classification and completed-delivery count. Progress snapshots exclude payloads, response bodies, headers, credentials and raw error text, and retain at most 100 attempts in memory.
+- Runner and UI integration tests cover callback metadata and observing a retry before run completion. Do not mark the slice complete until CI and webhook integration pass.
