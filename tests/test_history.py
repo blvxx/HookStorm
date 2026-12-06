@@ -639,7 +639,7 @@ def test_existing_history_database_permissions_are_restricted_to_owner(tmp_path)
     database.write_bytes(b"")
     database.chmod(0o666)
 
-    save_run(make_result("run_existing_permissions"), database)
+    save_run(make_result("run_existing_permissi0"), database)
 
     assert stat.S_IMODE(database.stat().st_mode) == 0o600
 
