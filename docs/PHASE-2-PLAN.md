@@ -202,3 +202,11 @@ This is a partial Phase 2 foundation, not a claim that the phase is complete. Ex
 - Explained timestamp offset as a way to test receiver clock-skew tolerance without exposing signing secrets.
 - Clarified that receiver verification is a separate read-only GET, that expected JSON fields are evidence only for the test endpoint, and that credentials belong in process environment variables.
 - Added matching Russian translations and UI regression coverage for the new guidance.
+
+
+### 7 December 2026 — receiver verification failure guidance
+
+- Added deterministic, conservative next-step guidance to completed run details when read-only receiver-state verification fails.
+- Guidance distinguishes authentication rejection, missing route, rate limiting, server errors, timeout/connection errors, unexpected HTTP status and JSON state mismatch.
+- Suggestions are derived only from the verification result's status and existing safe error classification; no root cause or delivery guarantee is inferred.
+- Added matching Russian translations and UI regression coverage. No runner, network, schema or verification semantics changed.

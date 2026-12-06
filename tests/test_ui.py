@@ -625,6 +625,26 @@ def test_local_ui_runs_scenario_through_core_and_reads_sanitized_history(
     assert loaded["deliveries"][0]["event_id"] == "evt_ui_local_001"
 
 
+def test_local_ui_verification_failures_include_conservative_next_steps(ui_server) -> None:
+    _, base_url = ui_server
+
+    with urlopen(base_url + "/", timeout=5) as response:
+        html = response.read().decode("utf-8")
+        assert response.status == 200
+
+    assert "function verificationGuidance(verification)" in html
+    assert "verification.expected_status === false" in html
+    assert "verification.expected_json === false" in html
+    assert "status === 401 || status === 403" in html
+    assert "status === 404" in html
+    assert "status === 429" in html
+    assert "error.includes(\"timed out\")" in html
+    assert "if (!verify.passed)" in html
+    assert "Endpoint проверки не найден." in html
+    assert "Ответ не совпал с ожидаемым состоянием приёмника." in html
+    assert "Проверка выполняется только для чтения и не меняет состояние приёмника." in html
+
+
 def test_local_ui_first_run_lifecycle_preview_save_preflight_run_history_report(
     ui_server, tmp_path, receiver
 ) -> None:

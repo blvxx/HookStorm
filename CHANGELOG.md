@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add conservative bilingual next-step guidance when read-only receiver-state verification fails.
+
 - Require a fresh successful YAML preview for the exact current source and copy filename before enabling save; edits invalidate the preview, including edits made while validation is pending.
 
 - Add concise English and Russian explanations to common scenario-builder fields, including event identity, expected status codes, sample payloads and response assertions.

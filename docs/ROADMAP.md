@@ -319,3 +319,5 @@ A task is done only when the applicable items are satisfied:
 - PR #163 merged at [825b234e](https://github.com/blvxx/HookStorm/commit/825b234e96f519c251e55d7394407ca188793f28) after the full CI matrix, webhook scenario tests and Windows desktop installer build passed.
 - The YAML editor now supports a user-selected safe filename for a separate copy; explicit collisions return HTTP 409 and never overwrite an existing scenario.
 - Follow-up Phase 2 work adds keyboard focus visibility, language-toggle state and responsive layout regression coverage.
+
+- [x] Add conservative next-step guidance for failed read-only receiver verification, covering authentication, missing route, rate limiting, server errors, timeout/connection, unexpected status and JSON mismatch.

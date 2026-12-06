@@ -1324,6 +1324,15 @@
       "Verification statuses must be HTTP codes from 100 to 599.": "Коды проверки должны быть HTTP-кодами от 100 до 599.",
       "Expected receiver state": "Ожидаемое состояние приёмника",
       "Enter the environment variable name for verification credentials.": "Укажите имя переменной окружения с данными для проверки.",
+      "The verification endpoint rejected authentication. Check its access policy and the environment variable configured for verification credentials.": "Endpoint проверки отклонил аутентификацию. Проверьте правила доступа и переменную окружения с учётными данными.",
+      "The verification endpoint was not found. Check the read-only GET path and confirm the route is available on the local receiver.": "Endpoint проверки не найден. Проверьте путь GET-запроса только для чтения и доступность маршрута на локальном приёмнике.",
+      "The verification endpoint is rate-limiting requests. Check its limits and avoid running overlapping checks.": "Endpoint проверки ограничивает частоту запросов. Проверьте его лимиты и не запускайте пересекающиеся проверки.",
+      "The verification endpoint or a downstream service returned a server error. Inspect the local receiver logs and its dependencies.": "Endpoint проверки или зависимый сервис вернул серверную ошибку. Изучите логи локального приёмника и его зависимости.",
+      "The verification request exceeded its timeout. Check that the local endpoint responds promptly, then adjust the verification timeout only if the endpoint is expected to need longer.": "Время ожидания проверки истекло. Убедитесь, что локальный endpoint отвечает быстро; увеличивайте тайм-аут только если ему действительно требуется больше времени.",
+      "HookStorm could not complete the verification connection. Check that the local receiver is running and that the verification URL and port are correct.": "HookStorm не удалось завершить соединение для проверки. Убедитесь, что локальный приёмник запущен, а URL и порт указаны верно.",
+      "The endpoint responded, but its HTTP status was not expected. Check the configured expected status codes and the endpoint's GET behavior.": "Endpoint ответил, но HTTP-статус не совпал с ожидаемым. Проверьте настроенные коды ответа и поведение GET-маршрута.",
+      "The response did not match the expected receiver state. Compare the configured JSON fields with the state your receiver exposes for this run.": "Ответ не совпал с ожидаемым состоянием приёмника. Сравните настроенные поля JSON с состоянием, которое приёмник возвращает для этого запуска.",
+      "Review the local verification endpoint and its expected response. This check is read-only and does not change receiver state.": "Проверьте локальный endpoint и ожидаемый ответ. Проверка выполняется только для чтения и не меняет состояние приёмника.",
       "Findings": "Наблюдения",
       "No findings were reported.": "Наблюдений нет.",
       "Limitations and proof boundaries": "Ограничения и границы доказательств",
@@ -1881,6 +1890,37 @@
       return null;
     }
 
+    function verificationGuidance(verification) {
+      if (!verification || verification.passed) return null;
+      const status = Number(verification.status_code);
+      const error = typeof verification.error === "string" ? verification.error.toLowerCase() : "";
+      if (status === 401 || status === 403) {
+        return "The verification endpoint rejected authentication. Check its access policy and the environment variable configured for verification credentials.";
+      }
+      if (status === 404) {
+        return "The verification endpoint was not found. Check the read-only GET path and confirm the route is available on the local receiver.";
+      }
+      if (status === 429) {
+        return "The verification endpoint is rate-limiting requests. Check its limits and avoid running overlapping checks.";
+      }
+      if (Number.isFinite(status) && status >= 500) {
+        return "The verification endpoint or a downstream service returned a server error. Inspect the local receiver logs and its dependencies.";
+      }
+      if (error.includes("timed out")) {
+        return "The verification request exceeded its timeout. Check that the local endpoint responds promptly, then adjust the verification timeout only if the endpoint is expected to need longer.";
+      }
+      if (error.startsWith("verification request error:")) {
+        return "HookStorm could not complete the verification connection. Check that the local receiver is running and that the verification URL and port are correct.";
+      }
+      if (verification.expected_status === false && Number.isFinite(status) && status > 0) {
+        return "The endpoint responded, but its HTTP status was not expected. Check the configured expected status codes and the endpoint's GET behavior.";
+      }
+      if (verification.expected_json === false) {
+        return "The response did not match the expected receiver state. Compare the configured JSON fields with the state your receiver exposes for this run.";
+      }
+      return "Review the local verification endpoint and its expected response. This check is read-only and does not change receiver state.";
+    }
+
     function renderRun(run) {
       detailBox.hidden = false;
       detailBox.replaceChildren();
@@ -1963,6 +2003,15 @@
       if (run.verification) {
         const verify = run.verification;
         detailBox.appendChild(node("div", "verify", "Business-state verification: " + (verify.passed ? "PASS" : "FAIL") + " · HTTP " + (verify.status_code == null ? "ERR" : verify.status_code)));
+        if (!verify.passed) {
+          const guidance = verificationGuidance(verify);
+          if (guidance) {
+            const nextStep = node("div", "next-step");
+            nextStep.appendChild(node("strong", "", "Suggested next step"));
+            nextStep.appendChild(node("p", "", guidance));
+            detailBox.appendChild(nextStep);
+          }
+        }
       }
     }
 
