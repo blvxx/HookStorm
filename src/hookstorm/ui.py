@@ -33,6 +33,7 @@ from hookstorm.history import (
 )
 from hookstorm.report import render_html, render_json, render_junit
 from hookstorm.runner import run_scenario
+from hookstorm.scaffold import template_defaults
 from hookstorm.ui_html import _INDEX_HTML
 from hookstorm.ui_models import _investigation_view
 
@@ -145,6 +146,17 @@ def create_server(
                 return
             if path == "/api/health":
                 self._json(200, {"ok": True, "version": __version__, "loopback_only": True})
+                return
+            if path == "/api/templates":
+                template_names = (
+                    "generic", "stripe", "github", "shopify",
+                    "standard-webhooks", "slack", "telegram",
+                )
+                templates = [
+                    {"id": name, **template_defaults(name)}
+                    for name in template_names
+                ]
+                self._json(200, {"templates": templates})
                 return
             if path == "/api/scenarios":
                 items = []
@@ -425,7 +437,7 @@ def create_server(
                 self._json(403, {"error": "Request origin was not accepted."})
                 return
             request_path = urlsplit(self.path).path
-            if request_path not in {"/api/runs", "/api/scenarios", "/api/investigations", "/api/investigations/compare", "/api/preflight"}:
+            if request_path not in {"/api/runs", "/api/scenarios", "/api/scenarios/preview", "/api/investigations", "/api/investigations/compare", "/api/preflight"}:
                 self._json(404, {"error": "Not found."})
                 return
             media_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
@@ -449,7 +461,7 @@ def create_server(
                 self._json(400, {"error": "Request body must be a JSON object."})
                 return
 
-            if request_path == "/api/scenarios":
+            if request_path in {"/api/scenarios", "/api/scenarios/preview"}:
                 try:
                     name = payload.get("name")
                     description = payload.get("description", "")
@@ -503,6 +515,14 @@ def create_server(
                     scenario_file = scenario_root / f"{slug}.yaml"
                 except (TypeError, ValueError, yaml.YAMLError) as exc:
                     self._json(400, {"error": str(exc)[:400]})
+                    return
+                if request_path == "/api/scenarios/preview":
+                    self._json(200, {
+                        "valid": True,
+                        "name": validated["name"],
+                        "events": len(validated["events"]),
+                        "yaml": serialized,
+                    })
                     return
                 created_file = False
                 try:
