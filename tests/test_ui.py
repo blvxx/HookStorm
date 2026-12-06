@@ -1334,5 +1334,6 @@ def test_local_ui_dynamic_status_regions_are_announced(ui_server) -> None:
         html = response.read().decode("utf-8")
 
     assert 'role="status" aria-live="polite"' in html
-    assert 'role="alert"' in html
+    assert 'toast.setAttribute("role",isError?"alert":"status")' in html
+    assert 'toast.setAttribute("aria-live",isError?"assertive":"polite")' in html
     assert 'aria-relevant="additions"' in html
