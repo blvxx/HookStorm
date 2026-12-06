@@ -25,6 +25,7 @@ from hookstorm.history import (
     result_metrics,
     save_run,
     update_replay_attempt,
+    update_run,
 )
 
 
@@ -1401,3 +1402,33 @@ def test_oversized_baseline_export_preserves_existing_destination(
         export_history_run("run_preserve_export0", destination, database)
 
     assert destination.read_bytes() == original
+
+
+
+def test_update_run_allows_verification_enrichment_without_changing_execution(
+    tmp_path,
+) -> None:
+    database = tmp_path / "history.sqlite3"
+    original = make_result("run_update_verify0")
+    save_run(original, database)
+    enriched = get_run("run_update_verify0", database)
+    enriched["summary"]["success"] = False
+    enriched["verification"] = {"passed": True, "method": "state_probe"}
+
+    assert update_run(enriched, database) == "run_update_verify0"
+    stored = get_run("run_update_verify0", database)
+    assert stored["summary"]["success"] is False
+    assert stored["verification"]["passed"] is True
+
+
+def test_update_run_rejects_changes_to_execution_evidence(tmp_path) -> None:
+    database = tmp_path / "history.sqlite3"
+    original = make_result("run_update_immutable0")
+    save_run(original, database)
+    changed = get_run("run_update_immutable0", database)
+    changed["deliveries"][0]["passed"] = False
+
+    with pytest.raises(HistoryError, match="execution identity"):
+        update_run(changed, database)
+
+    assert get_run("run_update_immutable0", database)["deliveries"] == original["deliveries"]
