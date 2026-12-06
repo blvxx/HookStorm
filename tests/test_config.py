@@ -532,6 +532,11 @@ def test_default_run_timeout_preserves_legacy_fingerprint_shape() -> None:
         key: scenario.get(key)
         for key in ("version", "delivery", "retry", "events", "verify")
     }
+    # Recreate the normalized retry shape used before the extended retry policy.
+    legacy_behavior["retry"] = {
+        key: scenario["retry"][key]
+        for key in ("max_attempts", "backoff_ms", "retry_on")
+    }
     canonical = json.dumps(
         legacy_behavior,
         sort_keys=True,
