@@ -94,7 +94,7 @@
     .status.info { color: #b7d2ff; background: rgba(68,125,208,.12); border: 1px solid rgba(112,167,255,.22); }
     .status.success { color: #9cebd0; background: rgba(32,132,103,.12); border: 1px solid rgba(66,214,164,.2); }
     .status.error { color: #ffc0c3; background: rgba(172,59,68,.12); border: 1px solid rgba(255,123,131,.2); }
-    .live-run-progress { margin-top: 12px; padding: 13px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+    .live-run-progress { margin-top: 12px; padding: 13px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
     .live-progress-heading { color: var(--text); font-size: 12px; font-weight: 750; }
     .live-progress-summary { display: flex; flex-wrap: wrap; gap: 7px 14px; margin-top: 7px; color: var(--muted); font-size: 10px; }
     .live-progress-list { display: grid; gap: 6px; margin-top: 10px; }
@@ -1346,6 +1346,10 @@
         if (match) translated = "Причина: " + match[1];
         match = trimmed.match(/^Next attempt in (\d+) ms · (.+)$/);
         if (match) translated = "Следующая попытка через " + match[1] + " мс · " + match[2];
+        match = trimmed.match(/^Retry in (\d+) ms$/);
+        if (match) translated = "Повтор через " + match[1] + " мс";
+        match = trimmed.match(/^Event ID: (.+) · Duplicate (\d+)$/);
+        if (match) translated = "ID события: " + match[1] + " · Дубликат " + match[2];
         match = trimmed.match(/^Found (\d+) valid scenario\(s\) in the configured directory\.$/);
         if (match) {
           const n = Number(match[1]);
