@@ -1352,6 +1352,21 @@ def test_save_run_rejects_oversized_sanitized_result_before_opening_database(
     assert not database.exists()
 
 
+def test_save_run_rejects_duplicate_run_id_without_replacing_existing_record(
+    tmp_path,
+) -> None:
+    database = tmp_path / "history.sqlite3"
+    original = make_result("run_duplicate0", scenario="original")
+    replacement = make_result("run_duplicate0", scenario="replacement")
+    save_run(original, database)
+
+    with pytest.raises(HistoryError, match="already exists|UNIQUE constraint"):
+        save_run(replacement, database)
+
+    stored = get_run("run_duplicate0", database)
+    assert stored["scenario"] == "original"
+
+
 def test_export_history_run_rejects_baseline_that_exceeds_import_limit(
     tmp_path, monkeypatch
 ) -> None:
