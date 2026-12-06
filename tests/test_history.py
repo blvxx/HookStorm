@@ -525,10 +525,10 @@ def test_load_history_export_rejects_oversized_file_before_json_parsing(
     import hookstorm.history as history
 
     baseline_file = tmp_path / "oversized-baseline.json"
-    monkeypatch.setattr(history, "_MAX_BASELINE_FILE_BYTES", 32)
-    baseline_file.write_bytes(b"{" + (b" " * 32))
+    monkeypatch.setattr(history, "_MAX_BASELINE_FILE_BYTES", 1024 * 1024)
+    baseline_file.write_bytes(b"{" + (b" " * (1024 * 1024)))
 
-    with pytest.raises(HistoryError, match="exceeds the 0 MiB import limit"):
+    with pytest.raises(HistoryError, match="exceeds the 1 MiB import limit"):
         load_history_export(baseline_file)
 
 
