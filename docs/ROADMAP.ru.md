@@ -91,7 +91,7 @@ CLI, локальная Web UI, desktop shell, pytest-плагин, GitHub Actio
 
 - [x] Scenario Builder: формы для event, target, signature, retry, duplicate, order и verification.
 - [x] Встроенные шаблоны для generic, Stripe, GitHub, Shopify, Standard Webhooks, Slack и Telegram.
-- [x] Локальный YAML-редактор: загрузка существующего сценария, редактирование, проверка/предпросмотр и сохранение отдельной копии; неподдерживаемые поля отклоняются, а не теряются.
+- [x] Локальный YAML-редактор: загрузка существующего сценария, редактирование, проверка/предпросмотр и сохранение отдельной копии; неподдерживаемые поля отклоняются, а не теряются. Сохранение доступно только после свежего preview текущего YAML и имени файла; любые изменения сбрасывают preview.
 - [x] Ясно обозначить loopback-only browser UI; проверка authorized staging остаётся отдельным CLI workflow с явным opt-in.
 - [x] Разделить простой и расширенный режимы Scenario Builder; редкие параметры доставки, retries, подписи и verification скрыты в Advanced options.
 - [x] Хронология результата и live progress: событие, попытка, HTTP status, время, категория ошибки и параметры retry (PR #162).
