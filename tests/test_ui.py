@@ -1063,7 +1063,7 @@ def test_local_ui_loads_yaml_and_imports_validated_copy_without_overwriting(ui_s
     source = """version: 1
 name: Imported advanced scenario
 description: Keep all supported options
-run_timeout_ms: 45000
+run_timeout_ms: 180000
 delivery:
   order: reverse
   duplicate_count: 2
@@ -1117,7 +1117,16 @@ def test_local_ui_yaml_import_rejects_unknown_fields_and_path_traversal(ui_serve
 def test_local_ui_yaml_import_rejects_oversized_source(ui_server) -> None:
     server, base_url = ui_server
     origin = f"http://127.0.0.1:{server.server_port}"
-    request = _scenario_request(base_url, origin, "/api/scenarios/import/preview", {"yaml": "x" * (256 * 1024 + 1)})
+    request = Request(
+        base_url + "/api/scenarios/import/preview",
+        data=b"{}",
+        headers={
+            "Origin": origin,
+            "Content-Type": "application/json",
+            "X-HookStorm-Request": "1",
+            "Content-Length": str(256 * 1024 + 1),
+        },
+    )
     with pytest.raises(HTTPError) as error:
         urlopen(request, timeout=5)
     assert error.value.code == 413
