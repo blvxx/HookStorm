@@ -7,6 +7,7 @@
 - Preserve legacy retry behavior and scenario fingerprints when new retry options are omitted.
 - Move the local browser console HTML into the packaged `hookstorm/web/index.html` resource; verify it is present in installed wheel and source distributions.
 - Version the SQLite history schema with `PRAGMA user_version`; upgrade legacy unversioned databases transactionally and reject databases created by newer schema versions without mutation.
+- Extract bounded sanitized delivery-history search from the MCP server into a focused helper module, preserving the public tool name, arguments, result shape, and filtering behavior.
 
 
 ## 0.1.0a5 — CI integrations and provider signatures (2026-12-04)
