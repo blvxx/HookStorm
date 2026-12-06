@@ -23,7 +23,7 @@ This is a partial Phase 2 foundation, not a claim that the phase is complete. Ex
 3. **Beginner and advanced paths — implemented; polish remains.** Common event authoring stays visible, while delivery, retry, signature and verification controls are grouped under a collapsed Advanced disclosure. Keep all supported fields available and never silently discard unsupported YAML fields.
 4. **Scenario authoring guidance — in progress.** The shortest template → event → preview → save path is present. Accessible field-level validation feedback for common builder errors is implemented and merged in PR #165 (field association, focus movement and screen-reader announcements). Further plain-language field guidance and coverage of less-common validation errors remain.
 5. **Run progress and result clarity — implemented and merged in PR #162; PR #164 adds accessibility and responsive refinements.** Each delivery renders its completed attempt timeline. During execution, the local UI polls a loopback-only progress endpoint and shows per-attempt status, latency, elapsed time, retry classification and completed-delivery count. Failed deliveries receive conservative next-step guidance mapped only from stable error categories and HTTP status; unknown causes remain unclassified. Progress metadata excludes payloads, response bodies, headers, credentials and raw error text.
-6. **Import/edit compatibility — safe YAML editor and explicit copy filename implemented and merged in PR #163.** Load existing YAML, validate and preview through the canonical schema, reject unknown fields, and save a separate copy without overwriting the source. Continue with editor ergonomics, syntax feedback and round-trip UX.
+6. **Import/edit compatibility — safe YAML editor and explicit copy filename implemented and merged in PR #163.** Load existing YAML, validate and preview through the canonical schema, reject unknown fields, and save a separate copy without overwriting the source. The current slice requires a fresh successful preview before saving, invalidates it when source or filename changes, and binds it to the exact submitted snapshot. Further editor ergonomics and round-trip UX remain.
 
 ## 3. Implementation sequence
 
@@ -185,3 +185,12 @@ This is a partial Phase 2 foundation, not a claim that the phase is complete. Ex
 - Added matching Russian translations so the language toggle does not leave the new hints in English.
 - Added a UI regression test for the six explanations, their translations and dynamically generated event cards.
 - Advanced verification/retry guidance and manual usability review remain outstanding.
+
+
+### 7 December 2026 — YAML preview freshness gate
+
+- The YAML editor's save-as action is disabled until the current source and destination filename have passed the canonical preview endpoint.
+- Editing either the YAML source or copy filename invalidates the previous preview and disables saving until validation is repeated.
+- The preview snapshot is captured from the exact submitted request; edits made while a preview request is in flight cannot accidentally authorize a stale save.
+- YAML editor errors are announced assertively, while informational and success messages remain polite. The freshness message is translated into Russian.
+- Added a UI regression test for the save gate, snapshot comparison, invalidation and announcement contract.
