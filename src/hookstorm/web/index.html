@@ -683,20 +683,23 @@
             <div class="field-help">Templates use synthetic sample data. Review and edit the event before saving.</div>
             <label for="scenario-builder-name">Scenario name</label>
             <input id="scenario-builder-name" type="text" maxlength="120" placeholder="Order webhook smoke test" required>
+            <div class="field-help">Give this scenario a recognizable name. It will be saved as a YAML file.</div>
             <div class="subsection-title">Events</div>
             <div id="scenario-builder-events" class="scenario-events">
               <section class="builder-event" data-event-card>
                 <div class="form-grid">
-                  <div><label>Event type</label><input data-field="event-type" type="text" maxlength="256" value="order.created" required></div>
-                  <div><label>Event ID</label><input data-field="event-id" type="text" maxlength="256" value="evt_order_created_001" required></div>
-                  <div><label>Expected HTTP status codes</label><input data-field="expect-status" type="text" value="200" placeholder="200 or 200, 201" required></div>
+                  <div><label>Event type</label><input data-field="event-type" type="text" maxlength="256" value="order.created" required><div class="field-help">Use the event name your receiver expects, for example order.created.</div></div>
+                  <div><label>Event ID</label><input data-field="event-id" type="text" maxlength="256" value="evt_order_created_001" required><div class="field-help">Use a unique ID. Retries and duplicate deliveries keep this same ID.</div></div>
+                  <div><label>Expected HTTP status codes</label><input data-field="expect-status" type="text" value="200" placeholder="200 or 200, 201" required><div class="field-help">Responses counted as successful, usually 200 or 204.</div></div>
                 </div>
                 <label>JSON payload</label>
                 <textarea data-field="payload" rows="5" spellcheck="false" required>{"order_id":"order_demo_001","amount":4990,"currency":"USD"}</textarea>
+                <div class="field-help">The sample event body sent to your receiver. Use test values, not real customer data.</div>
                 <label>Additional event headers (JSON object, optional)</label>
                 <textarea data-field="headers" rows="3" spellcheck="false" placeholder='{"X-Example-Event":"created"}'></textarea>
                 <label>Expected JSON fields (optional)</label>
                 <textarea data-field="expect-json" rows="3" spellcheck="false" placeholder='{"accepted":true}'></textarea>
+                <div class="field-help">Optional checks against fields in the JSON response returned by your receiver.</div>
                 <div class="event-actions"><span class="field-help">Event IDs must be unique within this scenario.</span><button class="secondary remove-event" type="button" disabled>Remove event</button></div>
               </section>
             </div>
@@ -1120,13 +1123,19 @@
       "Choose a scenario from the configured directory.": "Выберите сценарий из настроенной папки.",
       "Create a scenario with a simple form": "Создать сценарий с помощью формы",
       "Scenario name": "Название сценария",
+      "Give this scenario a recognizable name. It will be saved as a YAML file.": "Дайте сценарию понятное название. Он будет сохранён в YAML-файл.",
       "Order webhook smoke test": "Быстрая проверка вебхука заказа",
       "Events": "События",
       "Event type": "Тип события",
+      "Use the event name your receiver expects, for example order.created.": "Укажите название события, которое ожидает приёмник, например order.created.",
       "Event ID": "ID события",
+      "Use a unique ID. Retries and duplicate deliveries keep this same ID.": "Укажите уникальный ID. При повторах и дублирующих доставках он остаётся прежним.",
       "Expected HTTP status codes": "Ожидаемые HTTP-коды ответа",
+      "Responses counted as successful, usually 200 or 204.": "Коды ответа, которые считаются успешными, обычно 200 или 204.",
       "JSON payload": "JSON-данные",
+      "The sample event body sent to your receiver. Use test values, not real customer data.": "Тело события, которое отправляется приёмнику. Используйте тестовые значения, а не данные реальных клиентов.",
       "Expected JSON fields (optional)": "Ожидаемые поля JSON (необязательно)",
+      "Optional checks against fields in the JSON response returned by your receiver.": "Необязательная проверка полей в JSON-ответе приёмника.",
       "Event IDs must be unique within this scenario.": "ID событий в сценарии не должны повторяться.",
       "Remove event": "Удалить событие",
       "+ Add another event": "+ Добавить событие",
@@ -2859,6 +2868,15 @@
       addInput("Event type", "event-type", data.id || "order.updated");
       addInput("Event ID", "event-id", data.event_id || ("evt_order_updated_" + nextScenarioEventNumber++));
       addInput("Expected HTTP status codes", "expect-status", (data.expect_status || [200]).join(", "));
+      const fieldHints = [
+        ["event-type", "Use the event name your receiver expects, for example order.created."],
+        ["event-id", "Use a unique ID. Retries and duplicate deliveries keep this same ID."],
+        ["expect-status", "Responses counted as successful, usually 200 or 204."]
+      ];
+      for (const [field, message] of fieldHints) {
+        const hint = node("div", "field-help", message);
+        grid.querySelector('[data-field="' + field + '"]').parentElement.appendChild(hint);
+      }
       card.appendChild(grid);
       const payloadLabel = node("label", "", "JSON payload");
       const payload = node("textarea");
@@ -2867,7 +2885,7 @@
       payload.required = true;
       payload.dataset.field = "payload";
       payload.value = JSON.stringify(data.payload || {order_id:"order_demo_002",status:"updated"}, null, 2);
-      card.append(payloadLabel, payload);
+      card.append(payloadLabel, payload, node("div", "field-help", "The sample event body sent to your receiver. Use test values, not real customer data."));
       const headersLabel = node("label", "", "Additional event headers (JSON object, optional)");
       const headers = node("textarea");
       headers.rows = 3;
@@ -2883,7 +2901,7 @@
       expected.dataset.field = "expect-json";
       expected.placeholder = '{"accepted":true}';
       expected.value = data.expect_json ? JSON.stringify(data.expect_json, null, 2) : "";
-      card.append(expectedLabel, expected);
+      card.append(expectedLabel, expected, node("div", "field-help", "Optional checks against fields in the JSON response returned by your receiver."));
       const actions = node("div", "event-actions");
       actions.appendChild(node("span", "field-help", "Event IDs must be unique."));
       const remove = node("button", "secondary", "Remove event");

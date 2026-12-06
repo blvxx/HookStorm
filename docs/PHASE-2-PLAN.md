@@ -176,3 +176,12 @@ This is a partial Phase 2 foundation, not a claim that the phase is complete. Ex
 - PR #165 merged to `main` as `6ab10ce3eb8b16a742681fcbae6910adf84727c9` after all seven CI jobs and webhook integration passed.
 - Common scenario-builder validation failures now map to their relevant form fields, associate inline messages through `aria-describedby`, set `aria-invalid`, move focus to the field and announce errors assertively.
 - Editing a field clears its inline error. Unmapped validation messages remain visible in the form-level error region rather than being assigned to a guessed field.
+
+
+### 7 December 2026 — bilingual scenario authoring guidance
+
+- Added short explanations for scenario names, event types, stable event IDs, expected HTTP responses, JSON payloads and optional response assertions.
+- Applied the same guidance to the first event card and dynamically added event cards.
+- Added matching Russian translations so the language toggle does not leave the new hints in English.
+- Added a UI regression test for the six explanations, their translations and dynamically generated event cards.
+- Advanced verification/retry guidance and manual usability review remain outstanding.
