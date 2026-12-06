@@ -355,6 +355,28 @@ def test_local_ui_scenario_builder_explains_common_fields_in_both_languages(ui_s
     assert "parentElement.appendChild(hint)" in html
 
 
+
+def test_local_ui_advanced_delivery_and_verification_guidance_is_bilingual(ui_server) -> None:
+    _, base_url = ui_server
+
+    with urlopen(base_url + "/", timeout=5) as response:
+        html = response.read().decode("utf-8")
+        assert response.status == 200
+
+    guidance = [
+        "Maximum attempts includes the first delivery.",
+        "Timestamp offset changes the signed timestamp",
+        "This sends a separate read-only GET after delivery.",
+        "Expected state checks matching JSON fields.",
+        "Enter an environment variable name, not a credential.",
+    ]
+    for message in guidance:
+        assert message in html
+    assert "Максимум попыток включает первую доставку." in html
+    assert "Смещение меняет время в подписи" in html
+    assert "После доставки выполняется отдельный GET-запрос только для чтения." in html
+    assert "Укажите имя переменной окружения, а не само значение секрета." in html
+
 def test_local_ui_shows_actionable_empty_scenario_state(ui_server) -> None:
     _, base_url = ui_server
 
