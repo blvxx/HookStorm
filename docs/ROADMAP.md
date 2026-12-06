@@ -268,3 +268,10 @@ A task is done only when the applicable items are satisfied:
 - **Under review in PR #150:** move the read-only Shopify app-log MCP tool into `mcp_shopify_tools.py`, retaining filters, local-run correlation, output metadata, and CLI-backed read-only behavior. CI must pass before merge.
 
 **Phase 1 remains active.** The MCP server is being decomposed in small behavior-preserving increments. Continue the retry/concurrency/cancellation, SQLite, packaging, security, and interface audits; do not mark the phase complete until every acceptance criterion has evidence.
+
+### 6 December 2026 — receiver evidence MCP extraction (PR pending)
+
+- **Implemented on the PR branch; CI validation pending:** move the four read-only JSONL, OpenTelemetry OTLP JSON, Loki, and Datadog receiver-evidence MCP registrations into `mcp_receiver_tools.py`.
+- Preserve the public tool names, argument defaults, bounded evidence queries, pagination metadata, privacy limitations, and optional correlation with a local run and scenario. The unified `hookstorm_investigate_delivery` flow remains in `mcp_server.py` and continues to use its existing evidence-source dependencies.
+- Existing compatibility imports in `mcp_server.py` remain in place; this is a registration-boundary refactor, not a change to evidence semantics.
+- Do not mark the extraction complete until MCP regression tests, the full CI matrix, package smoke tests, and webhook integration workflow pass.
