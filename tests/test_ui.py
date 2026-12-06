@@ -127,6 +127,9 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         assert '<option value="slack">Slack</option>' in html
         assert '<option value="telegram">Telegram</option>' in html
         assert "scenario-builder-signature-mode" in html
+        assert '<details class="scenario-builder-options">' in html
+        assert "Advanced options — delivery, signatures and verification" in html
+        assert html.index("scenario-builder-options") < html.index("scenario-builder-signature-provider")
         assert 'id="scenario-preview"' in html
         assert 'id="scenario-preview-output"' in html
         assert '"/api/scenarios/preview"' in html
