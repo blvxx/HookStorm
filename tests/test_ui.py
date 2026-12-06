@@ -663,6 +663,8 @@ def test_local_ui_preflight_failures_include_contextual_next_steps(ui_server) ->
     assert 'label === "Network" && status === "WARN"' in html
     assert 'label === "Network" && status === "INFO"' in html
     assert "preflightGuidance(check)" in html
+    assert 'return "Review the environment variable named in this check and confirm it contains a valid secret for the selected signing provider.' in html
+    assert 'return "Review the verification auth type, transport requirements and environment variable named in this check.' in html
     assert "preflight-next-step" in html
     assert "Suggested next step" in html
     assert "Следующий шаг" in html
