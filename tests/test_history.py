@@ -539,13 +539,13 @@ def test_load_history_export_accepts_file_at_configured_size_limit(
 
     database = tmp_path / "history.sqlite3"
     baseline_file = tmp_path / "baseline.json"
-    save_run(make_result("run_exact_limit"), database)
+    save_run(make_result("run_exact_limi1"), database)
     export_history_run("latest", baseline_file, database)
     encoded = baseline_file.read_bytes()
     monkeypatch.setattr(history, "_MAX_BASELINE_FILE_BYTES", len(encoded))
 
     loaded = load_history_export(baseline_file)
-    assert loaded["run_id"] == "run_exact_limit"
+    assert loaded["run_id"] == "run_exact_limi1"
 
 def test_load_history_export_rejects_private_fields_by_whitelisting(tmp_path) -> None:
     database = tmp_path / "history.sqlite3"
