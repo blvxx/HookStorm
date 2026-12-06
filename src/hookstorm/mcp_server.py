@@ -52,6 +52,7 @@ from hookstorm.mcp_diagnostics import (
     _scenario_event_context,
     _scenario_summary,
 )
+from hookstorm.mcp_provider_tools import register_provider_tools
 from hookstorm.mcp_replay import (
     _prepare_replay,
     _prepare_replay_batch,
@@ -62,7 +63,6 @@ from hookstorm.mcp_scenarios import (
     _resolve_scenario_path,  # noqa: F401 - compatibility re-export
     _scenario_root,
 )
-from hookstorm.mcp_provider_tools import register_provider_tools
 from hookstorm.mcp_search import find_deliveries
 from hookstorm.mcp_selection import (
     _auto_select_provider_source,
