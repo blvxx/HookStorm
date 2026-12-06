@@ -326,6 +326,34 @@ def test_local_ui_scenario_validation_errors_are_inline_and_announced(ui_server)
 
 
 
+def test_local_ui_scenario_builder_explains_common_fields_in_both_languages(ui_server) -> None:
+    _, base_url = ui_server
+
+    with urlopen(base_url + "/", timeout=5) as response:
+        html = response.read().decode("utf-8")
+        assert response.status == 200
+
+    guidance = (
+        "Give this scenario a recognizable name.",
+        "Use the event name your receiver expects",
+        "Use a unique ID. Retries and duplicate deliveries keep this same ID.",
+        "Responses counted as successful, usually 200 or 204.",
+        "The sample event body sent to your receiver.",
+        "Optional checks against fields in the JSON response returned by your receiver.",
+    )
+    for phrase in guidance:
+        assert phrase in html
+    assert "Дайте сценарию понятное название." in html
+    assert "Укажите название события, которое ожидает приёмник" in html
+    assert "Укажите уникальный ID." in html
+    assert "Коды ответа, которые считаются успешными" in html
+    assert "Используйте тестовые значения, а не данные реальных клиентов." in html
+    assert "Необязательная проверка полей в JSON-ответе приёмника." in html
+    # Dynamically added event cards must receive the same explanations as the first card.
+    assert "const fieldHints = [" in html
+    assert "grid.querySelector('[data-field="' + field + '"]')" in html
+
+
 def test_local_ui_shows_actionable_empty_scenario_state(ui_server) -> None:
     _, base_url = ui_server
 
