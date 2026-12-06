@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a local YAML editor to load existing scenarios, validate and preview imports through the canonical schema, and save safe copies without overwriting source files. Preserve supported advanced options and reject unknown fields.
+
 - Simplify the guided scenario builder with a beginner-first path and a collapsed Advanced options section for delivery behavior, retries, signatures and receiver verification.
 - Keep all existing scenario controls and generated YAML fields available while reducing the initial visual complexity.
 

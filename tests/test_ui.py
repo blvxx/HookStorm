@@ -1041,3 +1041,134 @@ def test_local_ui_downloads_sanitized_run_reports(ui_server, tmp_path) -> None:
     with pytest.raises(HTTPError) as error:
         urlopen(base_url + "/api/runs/missing_run/report.html", timeout=5)
     assert error.value.code == 404
+
+
+def _scenario_request(base_url: str, origin: str, path: str, payload: dict):
+    return Request(
+        base_url + path,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Origin": origin, "Content-Type": "application/json", "X-HookStorm-Request": "1"},
+    )
+
+
+def test_local_ui_loads_yaml_and_imports_validated_copy_without_overwriting(ui_server, tmp_path) -> None:
+    _write_scenario(tmp_path, "original.yaml")
+    server, base_url = ui_server
+    origin = f"http://127.0.0.1:{server.server_port}"
+    with urlopen(base_url + "/api/scenarios/original.yaml", timeout=5) as response:
+        loaded = json.loads(response.read().decode("utf-8"))
+    assert loaded["file"] == "original.yaml"
+    assert "name: UI local scenario" in loaded["yaml"]
+
+    source = """version: 1
+name: Imported advanced scenario
+description: Keep all supported options
+run_timeout_ms: 180000
+delivery:
+  order: reverse
+  duplicate_count: 2
+  delay_ms: 25
+  concurrency: 3
+retry:
+  max_attempts: 4
+  backoff_ms: 250
+  jitter: full
+  jitter_seed: 17
+verify:
+  url: http://127.0.0.1:8000/state
+  expect_status: [200]
+  expect_json: {status: ready}
+events:
+  - id: order.updated
+    event_id: evt_import_001
+    payload: {order_id: demo}
+    expect_status: [200, 202]
+"""
+    preview_request = _scenario_request(base_url, origin, "/api/scenarios/import/preview", {"yaml": source})
+    with urlopen(preview_request, timeout=5) as response:
+        preview = json.loads(response.read().decode("utf-8"))
+    assert preview["valid"] is True
+    assert "jitter_seed: 17" in preview["yaml"]
+    assert "duplicate_count: 2" in preview["yaml"]
+    assert sorted(p.name for p in tmp_path.glob("*.yaml")) == ["original.yaml"]
+
+    save_request = _scenario_request(base_url, origin, "/api/scenarios/import", {"yaml": source})
+    with urlopen(save_request, timeout=5) as response:
+        saved = json.loads(response.read().decode("utf-8"))
+        assert response.status == 201
+    assert saved["scenario"]["file"] == "imported-advanced-scenario-copy.yaml"
+    assert load_scenario(tmp_path / "imported-advanced-scenario-copy.yaml")["retry"]["jitter_seed"] == 17
+    assert load_scenario(tmp_path / "original.yaml")["name"] == "UI local scenario"
+
+
+def test_local_ui_yaml_import_rejects_unknown_fields_and_path_traversal(ui_server, tmp_path) -> None:
+    server, base_url = ui_server
+    origin = f"http://127.0.0.1:{server.server_port}"
+    bad = "version: 1\nname: Invalid\nevents: []\nunknown_option: true\n"
+    request = _scenario_request(base_url, origin, "/api/scenarios/import/preview", {"yaml": bad})
+    with pytest.raises(HTTPError) as error:
+        urlopen(request, timeout=5)
+    assert error.value.code == 400
+    with pytest.raises(HTTPError) as error:
+        urlopen(base_url + "/api/scenarios/../outside.yaml", timeout=5)
+    assert error.value.code in {400, 404}
+
+
+def test_local_ui_yaml_import_rejects_oversized_source(ui_server) -> None:
+    server, base_url = ui_server
+    origin = f"http://127.0.0.1:{server.server_port}"
+    request = Request(
+        base_url + "/api/scenarios/import/preview",
+        data=b"{}",
+        headers={
+            "Origin": origin,
+            "Content-Type": "application/json",
+            "X-HookStorm-Request": "1",
+            "Content-Length": str(256 * 1024 + 1),
+        },
+    )
+    with pytest.raises(HTTPError) as error:
+        urlopen(request, timeout=5)
+    assert error.value.code == 413
+
+
+
+def test_local_ui_yaml_import_rejects_remote_verification_url(ui_server) -> None:
+    server, base_url = ui_server
+    origin = f"http://127.0.0.1:{server.server_port}"
+    source = """version: 1
+name: Remote verification blocked
+verify:
+  url: https://example.com/state
+  expect_status: [200]
+  expect_json: {status: ready}
+events:
+  - id: ping
+    event_id: evt_remote_verify
+    payload: {ok: true}
+    expect_status: [200]
+"""
+    request = _scenario_request(base_url, origin, "/api/scenarios/import/preview", {"yaml": source})
+    with pytest.raises(HTTPError) as error:
+        urlopen(request, timeout=5)
+    assert error.value.code == 400
+
+
+
+def test_local_ui_yaml_import_rejects_duplicate_mapping_keys(ui_server) -> None:
+    server, base_url = ui_server
+    origin = f"http://127.0.0.1:{server.server_port}"
+    source = """version: 1
+name: Duplicate key scenario
+name: Overridden name
+events:
+  - id: ping
+    event_id: evt_duplicate_key
+    payload: {ok: true}
+    expect_status: [200]
+"""
+    request = _scenario_request(base_url, origin, "/api/scenarios/import/preview", {"yaml": source})
+    with pytest.raises(HTTPError) as error:
+        urlopen(request, timeout=5)
+    assert error.value.code == 400
+
