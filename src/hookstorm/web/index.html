@@ -2494,7 +2494,7 @@
       try {
         const loaded = await api("/api/scenarios/" + encodeURIComponent(scenarioSelect.value));
         $("yaml-editor-source").value = loaded.yaml;
-        $("yaml-editor-filename").value = loaded.file.replace(/\\.(?:yaml|yml)$/i, "") + "-copy.yaml";
+        $("yaml-editor-filename").value = loaded.file.replace(/\.(?:yaml|yml)$/i, "") + "-copy.yaml";
         $("yaml-editor-normalized").hidden = true;
         yamlEditorStatus("Loaded " + loaded.file + ". The original file has not been changed.", "success");
       } catch (error) { yamlEditorStatus(error.message, "error"); }
