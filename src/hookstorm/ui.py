@@ -500,7 +500,7 @@ def create_server(
                     )
                     slug = re.sub(r"[^a-z0-9]+", "-", validated["name"].lower()).strip("-")[:48].strip("-") or "scenario"
                     scenario_file = scenario_root / f"{slug}-copy.yaml"
-                except (TypeError, ValueError, yaml.YAMLError) as exc:
+                except (TypeError, ValueError, yaml.YAMLError, RecursionError) as exc:
                     self._json(400, {"error": str(exc)[:400]})
                     return
                 if request_path.endswith("/preview"):
