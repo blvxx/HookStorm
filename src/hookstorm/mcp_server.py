@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from hookstorm import __version__
-from hookstorm.config import load_scenario, scenario_fingerprint
+from hookstorm.config import scenario_fingerprint
 from hookstorm.evidence_sources import (
     DatadogEvidenceSource,
     EvidenceQuery,
