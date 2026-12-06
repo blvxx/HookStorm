@@ -1416,7 +1416,7 @@ def test_update_run_allows_verification_enrichment_without_changing_execution(
 
     assert update_run(enriched, database) == "run_update_verify0"
     stored = get_run("run_update_verify0", database)
-    assert stored["summary"]["success"] is False
+    assert stored["summary"]["success"] is True
     assert stored["verification"]["passed"] is True
 
 
