@@ -6,7 +6,6 @@
 - Add UI regression checks for language state, focus styling, live status regions and responsive breakpoints.
 
 
-## Unreleased
 
 - Allow users to choose a safe filename when saving an edited YAML scenario copy; reject path traversal and filename collisions without overwriting existing files.
 
