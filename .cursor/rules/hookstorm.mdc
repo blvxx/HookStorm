@@ -1,0 +1,14 @@
+---
+description: HookStorm repository-wide engineering rules and roadmap entry point
+alwaysApply: true
+---
+
+Before planning or editing, read `AGENTS.md`, `docs/ROADMAP.md`, `docs/architecture.md`, and the relevant tests.
+
+- `AGENTS.md` and `docs/ROADMAP.md` are authoritative. Do not create a parallel roadmap or skip the active phase.
+- Current phase: **Phase 1 — Core hardening**.
+- Keep one Python execution core; UI, desktop and MCP must not implement parallel delivery/retry engines.
+- Preserve local-first network safety, explicit remote opt-ins, DNS pinning, bounded retries, replay safeguards, and privacy filtering.
+- Preserve deterministic behavior and backward compatibility for YAML, fingerprints, reports, history and CLI interfaces.
+- Add focused tests, run relevant lint/test/package gates, update docs, and report exact verification status.
+- Never claim production readiness, independent adoption or release publication without direct evidence.
