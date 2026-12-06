@@ -42,6 +42,12 @@ Stop the server with Ctrl+C.
 
 The run detail panel provides direct downloads for sanitized HTML, JSON, and JUnit XML reports. Use the CLI to compare baselines or access advanced options that are not exposed in the UI.
 
+## Edit and save a scenario copy
+
+The **Edit an existing scenario** workspace loads a YAML file from the configured scenario directory. You can edit the source, validate and preview its normalized form, then choose a filename for a separate copy. Filenames may contain ASCII letters, numbers, dots, dashes, and underscores and must end in `.yaml` or `.yml`. The UI rejects path components and refuses to overwrite an existing file; choose another name if the destination already exists. The original scenario remains unchanged.
+
+Validation uses HookStorm's canonical scenario validator. Unknown fields, duplicate YAML keys, unsupported options, and non-loopback verification URLs are rejected rather than silently removed. Imported YAML is limited to 256 KiB. Preview does not write a file; saving is a separate, explicit action.
+
 ## Unified delivery investigation
 
 The investigation panel reuses HookStorm's existing MCP `hookstorm_investigate_delivery` tool. The ordinary scenario runner and run-history panel work without MCP; the unified investigation panel requires the optional MCP extra:
@@ -107,7 +113,7 @@ The console is deliberately local-only:
 - Scenario selection is restricted to regular YAML files directly inside the configured directory; path traversal and symlink scenarios are rejected.
 - The UI can run only loopback targets. Remote targets and remote verification URLs remain blocked by HookStorm's existing target-safety checks.
 - Runs are serialized so the browser cannot start overlapping UI runs.
-- Request bodies are limited to 16 KiB. Standard browser security headers and a restrictive Content Security Policy are sent.
+- Ordinary UI API request bodies are limited to 16 KiB; YAML import and preview requests are limited to 256 KiB. Standard browser security headers and a restrictive Content Security Policy are sent.
 - The UI never accepts or displays secrets. Signing and verification credentials continue to come from environment variables, such as **HOOKSTORM_SECRET**.
 - Run results are read back from HookStorm's sanitized local history store.
 
