@@ -667,6 +667,9 @@
             <textarea id="scenario-builder-verify-json" rows="4" spellcheck="false" placeholder='{"processed_events":1}'></textarea>
             <div class="field-help">The endpoint must expose read-only state for the current run. HookStorm sends X-HookStorm-Run. Credentials are read from environment variables, never from this form. This local console accepts loopback verification URLs only; use the CLI with its explicit remote-target options for remote HTTPS checks.</div>
             <div class="field-help">Use synthetic test data only. Do not put credentials, API keys, or real customer data into a scenario file.</div>
+            <button class="secondary" id="scenario-preview" type="button">Preview YAML</button>
+            <label for="scenario-preview-output">Normalized YAML preview</label>
+            <textarea id="scenario-preview-output" rows="12" spellcheck="false" readonly hidden></textarea>
             <button class="primary" id="scenario-create-submit" type="submit">Validate and save scenario</button>
             <div class="status" id="scenario-create-status" role="status" aria-live="polite"></div>
           </form>
@@ -913,6 +916,10 @@
       "Useful local commands":"Полезные локальные команды",
       "Copy a command when you need to prepare the local test environment.":"Скопируйте команду, когда нужно подготовить локальное тестовое окружение.",
       "Copy":"Копировать",
+      "Preview YAML":"Предпросмотр YAML",
+      "Normalized YAML preview":"Предпросмотр нормализованного YAML",
+      "Previewing and validating the scenario…":"Предпросмотр и проверка сценария…",
+      "Scenario is valid. Preview only — no file was saved.":"Сценарий корректен. Это только предпросмотр — файл не сохранён.",
       "Starter template":"Стартовый шаблон",
       "Start from a blank scenario":"Начать с пустого сценария",
       "Generic webhook":"Универсальный вебхук",
@@ -2511,49 +2518,75 @@
       }
       addScenarioEventCard();
     });
-    $("scenario-create-form").addEventListener("submit", async (event) => {
+        function collectScenarioPayload() {
+      const body = {
+        name: $("scenario-builder-name").value.trim(),
+        events: collectScenarioEvents(),
+        delivery: {
+          order: $("scenario-builder-order").value,
+          duplicate_count: Number($("scenario-builder-duplicates").value),
+          delay_ms: timeValueMs("scenario-builder-delay"),
+          timeout_ms: timeValueMs("scenario-builder-timeout"),
+          concurrency: Number($("scenario-builder-concurrency").value)
+        },
+        max_attempts: Number($("scenario-builder-attempts").value),
+        backoff_ms: timeValueMs("scenario-builder-backoff")
+      };
+      body.delivery.signature_provider = $("scenario-builder-signature-provider").value;
+      body.delivery.signature = $("scenario-builder-signature-mode").value;
+      body.delivery.signature_timestamp_offset_seconds = Number($("scenario-builder-signature-offset").value);
+      if ($("scenario-builder-verify-enabled").checked) {
+        const verifyStatus = $("scenario-builder-verify-status").value.split(",").map((value) => Number(value.trim()));
+        if (!verifyStatus.length || verifyStatus.some((value) => !Number.isInteger(value) || value < 100 || value > 599)) {
+          throw new Error("Verification statuses must be HTTP codes from 100 to 599.");
+        }
+        const verify = {
+          url: $("scenario-builder-verify-url").value.trim(),
+          expect_status: verifyStatus,
+          expect_json: parseJsonObject($("scenario-builder-verify-json").value, "Expected receiver state", false),
+          timeout_ms: timeValueMs("scenario-builder-verify-timeout")
+        };
+        const authType = $("scenario-builder-verify-auth").value;
+        const envName = $("scenario-builder-verify-env").value.trim();
+        if (authType !== "none") {
+          if (!envName) throw new Error("Enter the environment variable name for verification credentials.");
+          verify.auth = authType === "bearer"
+            ? {type: "bearer", token_env: envName}
+            : {type: "api_key", key_env: envName, header: $("scenario-builder-verify-header").value.trim() || "X-API-Key"};
+        }
+        body.verify = verify;
+      }
+      return body;
+    }
+
+    $("scenario-preview").addEventListener("click", async () => {
+      const button = $("scenario-preview");
+      button.disabled = true;
+      scenarioCreateStatus("Previewing and validating the scenario…", "info");
+      try {
+        const preview = await api("/api/scenarios/preview", {
+          method: "POST",
+          headers: {"Content-Type": "application/json", "X-HookStorm-Request": "1"},
+          body: JSON.stringify(collectScenarioPayload())
+        });
+        const output = $("scenario-preview-output");
+        output.value = preview.yaml;
+        output.hidden = false;
+        scenarioCreateStatus("Scenario is valid. Preview only — no file was saved.", "success");
+      } catch (error) {
+        scenarioCreateStatus(error.message, "error");
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+$("scenario-create-form").addEventListener("submit", async (event) => {
       event.preventDefault();
       const submit = $("scenario-create-submit");
       submit.disabled = true;
       scenarioCreateStatus("Validating events and delivery behavior…", "info");
       try {
-        const body = {
-          name: $("scenario-builder-name").value.trim(),
-          events: collectScenarioEvents(),
-          delivery: {
-            order: $("scenario-builder-order").value,
-            duplicate_count: Number($("scenario-builder-duplicates").value),
-            delay_ms: timeValueMs("scenario-builder-delay"),
-            timeout_ms: timeValueMs("scenario-builder-timeout"),
-            concurrency: Number($("scenario-builder-concurrency").value)
-          },
-          max_attempts: Number($("scenario-builder-attempts").value),
-          backoff_ms: timeValueMs("scenario-builder-backoff")
-        };
-        body.delivery.signature_provider = $("scenario-builder-signature-provider").value;
-        body.delivery.signature = $("scenario-builder-signature-mode").value;
-        body.delivery.signature_timestamp_offset_seconds = Number($("scenario-builder-signature-offset").value);
-        if ($("scenario-builder-verify-enabled").checked) {
-          const verifyStatus = $("scenario-builder-verify-status").value.split(",").map((value) => Number(value.trim()));
-          if (!verifyStatus.length || verifyStatus.some((value) => !Number.isInteger(value) || value < 100 || value > 599)) {
-            throw new Error("Verification statuses must be HTTP codes from 100 to 599.");
-          }
-          const verify = {
-            url: $("scenario-builder-verify-url").value.trim(),
-            expect_status: verifyStatus,
-            expect_json: parseJsonObject($("scenario-builder-verify-json").value, "Expected receiver state", false),
-            timeout_ms: timeValueMs("scenario-builder-verify-timeout")
-          };
-          const authType = $("scenario-builder-verify-auth").value;
-          const envName = $("scenario-builder-verify-env").value.trim();
-          if (authType !== "none") {
-            if (!envName) throw new Error("Enter the environment variable name for verification credentials.");
-            verify.auth = authType === "bearer"
-              ? {type: "bearer", token_env: envName}
-              : {type: "api_key", key_env: envName, header: $("scenario-builder-verify-header").value.trim() || "X-API-Key"};
-          }
-          body.verify = verify;
-        }
+        const body = collectScenarioPayload();
         const created = await api("/api/scenarios", {
           method: "POST",
           headers: {"Content-Type": "application/json", "X-HookStorm-Request": "1"},
