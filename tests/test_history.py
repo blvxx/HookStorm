@@ -632,6 +632,29 @@ def test_explicit_history_database_file_is_owner_only(tmp_path) -> None:
 
 
 
+@pytest.mark.skipif(os.name != "posix", reason="POSIX file modes are not portable to Windows")
+def test_existing_history_database_permissions_are_restricted_to_owner(tmp_path) -> None:
+    database = tmp_path / "existing" / "history.sqlite3"
+    database.parent.mkdir()
+    database.write_bytes(b"")
+    database.chmod(0o666)
+
+    save_run(make_result("run_existing_permissi0"), database)
+
+    assert stat.S_IMODE(database.stat().st_mode) == 0o600
+
+
+def test_history_reports_physical_sqlite_corruption_without_overwriting_file(tmp_path) -> None:
+    database = tmp_path / "corrupt.sqlite3"
+    corrupt_bytes = b"this is not a SQLite database"
+    database.write_bytes(corrupt_bytes)
+
+    with pytest.raises(HistoryError, match="Cannot read HookStorm history"):
+        list_runs(database)
+
+    assert database.read_bytes() == corrupt_bytes
+
+
 @pytest.mark.parametrize(
     "duplicate_index",
     [True, -1, 101, 1.0, "1", None],
