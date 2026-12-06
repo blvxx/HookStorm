@@ -54,6 +54,7 @@ from hookstorm.mcp_diagnostics import (
 from hookstorm.mcp_replay import (
     _prepare_replay,
     _prepare_replay_batch,
+    _probe_summary,
 )
 from hookstorm.mcp_scenarios import (
     _load_scenario,
@@ -1928,25 +1929,6 @@ def create_server(
             raise ValueError(
                 "The expected unprocessed and processed states must be different"
             )
-
-        probe_fields = (
-            "performed",
-            "method",
-            "target",
-            "status_code",
-            "latency_ms",
-            "expected_status",
-            "expected_json",
-            "passed",
-            "error",
-            "state",
-            "event_id",
-            "event_type",
-            "correlation_run_id",
-        )
-
-        def _probe_summary(value: dict[str, Any]) -> dict[str, Any]:
-            return {key: value[key] for key in probe_fields if key in value}
 
         preview = {
             "executed": False,
