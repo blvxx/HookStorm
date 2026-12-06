@@ -100,7 +100,6 @@ Implementation plan and baseline audit: [PHASE-2-PLAN.md](PHASE-2-PLAN.md).
 - [x] Accessible inline field errors with field association, focus movement and screen-reader announcements (PR #165).
 - [x] Plain-language guidance for common scenario name/event/ID/status/payload/response fields in English and Russian.
 - [x] Bilingual guidance for advanced retry and verification settings, including attempts, Retry-After, concurrency, clock skew, read-only state checks and environment-based credentials.
-- [x] Add conservative next-step guidance for failed read-only receiver verification, covering authentication, missing route, rate limiting, server errors, timeout/connection, unexpected status and JSON mismatch.
 - [ ] Complete remaining contextual next-step hints and first-run UI acceptance gate across startup, scenario selection, preflight, execution, history, downloads, accessibility and narrow-screen behavior. A single loopback API integration test covers preview → save → preflight → run → history → HTML report; manual browser/assistive-technology checks remain outstanding.
 - [x] Preserve all schema-supported advanced YAML fields through the source editor; reject unknown fields through the canonical validator.
 - [ ] Complete first-run UI acceptance gate across startup, scenario selection, preflight, execution, history, downloads, accessibility and narrow-screen behavior. A single loopback API integration test now covers preview → save → preflight → run → history → HTML report; manual browser/assistive-technology checks remain outstanding.
@@ -320,3 +319,5 @@ A task is done only when the applicable items are satisfied:
 - PR #163 merged at [825b234e](https://github.com/blvxx/HookStorm/commit/825b234e96f519c251e55d7394407ca188793f28) after the full CI matrix, webhook scenario tests and Windows desktop installer build passed.
 - The YAML editor now supports a user-selected safe filename for a separate copy; explicit collisions return HTTP 409 and never overwrite an existing scenario.
 - Follow-up Phase 2 work adds keyboard focus visibility, language-toggle state and responsive layout regression coverage.
+
+- [x] Add conservative next-step guidance for failed read-only receiver verification, covering authentication, missing route, rate limiting, server errors, timeout/connection, unexpected status and JSON mismatch.
