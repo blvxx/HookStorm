@@ -1,0 +1,7 @@
+# Windsurf rules for HookStorm
+
+Before making changes, read `AGENTS.md`, `docs/ROADMAP.md`, `docs/architecture.md`, and the relevant tests.
+
+`AGENTS.md` and `docs/ROADMAP.md` are authoritative. Current phase: **Phase 1 — Core hardening**. Do not create a parallel roadmap or skip the active phase.
+
+Preserve the single Python execution core, local-first network safety, deterministic retry behavior, replay safeguards, privacy filtering and backwards compatibility. Add tests for changed behavior, run relevant lint/test/build gates, update the roadmap execution log only with evidence, and distinguish planned, implemented, tested, CI-verified and released work.
