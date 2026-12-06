@@ -255,4 +255,11 @@ A task is done only when the applicable items are satisfied:
 ### 6 December 2026 — runner cancellation and packaged UI
 
 - **CI-verified and merged:** [PR #145](https://github.com/blvxx/HookStorm/pull/145) adds explicit caller-cancellation coverage for two concurrent response workers. The test verifies both workers run cancellation cleanup before `run_scenario` propagates cancellation. All seven CI jobs passed; merge commit: [`1936a06a`](https://github.com/blvxx/HookStorm/commit/1936a06aa5bbbd7d4efbdb02a97f495776ecaa65).
-- **Under review in [PR #146](https://github.com/blvxx/HookStorm/pull/146):** move the current console HTML into a package resource loaded with `importlib.resources`; include it in wheel/sdist and verify the installed artifact. This replaces stale PR #126 without reverting current UI or API changes.
+- **CI-verified and merged:** [PR #146](https://github.com/blvxx/HookStorm/pull/146) moves the current console HTML into a package resource loaded with `importlib.resources`; wheel/sdist and installed-artifact smoke checks passed. This replaces stale PR #126 without reverting current UI or API changes. Merge commit: [`143b1666`](https://github.com/blvxx/HookStorm/commit/143b1666336fcf0ca5c7207c9a3d508e765e081d).
+
+### 6 December 2026 — SQLite schema versioning (PR in progress)
+
+- The next Phase 1 increment adds an explicit SQLite `PRAGMA user_version` schema marker.
+- Existing unversioned databases are treated as schema version 0 and upgraded in a single `BEGIN IMMEDIATE` transaction without rewriting existing run rows.
+- Databases created by a newer HookStorm schema are rejected before any schema mutation, preventing an older app version from silently modifying a newer database.
+- Regression tests cover legacy database migration, unversioned database upgrade, and non-mutation when a future schema version is encountered. CI verification is pending.
