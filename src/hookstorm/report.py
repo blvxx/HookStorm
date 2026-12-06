@@ -22,11 +22,31 @@ def _render_attempt(attempt: dict[str, Any], index: int, *, final: bool, passed:
     error = html.escape(str(attempt.get("error") or ""))
     injected_fault = attempt.get("injected_fault")
     state = "pass" if final and passed else "fail" if final else "retry"
+    retry_delay_ms = attempt.get("retry_delay_ms")
+    retry_suffix = (
+        f"; next retry in {int(retry_delay_ms)} ms"
+        if retry_delay_ms is not None
+        else ""
+    )
     title = html.escape(
-        f"Attempt {index}: HTTP {status_label}; {latency:.2f} ms; +{elapsed:.2f} ms",
+        f"Attempt {index}: HTTP {status_label}; {latency:.2f} ms; +{elapsed:.2f} ms{retry_suffix}",
         quote=True,
     )
     error_markup = f"<em>{error}</em>" if error else ""
+    error_category = attempt.get("error_category")
+    category_markup = (
+        f"<span class='fault-chip'>{html.escape(str(error_category))}</span>"
+        if error_category
+        else ""
+    )
+    retry_delay_ms = attempt.get("retry_delay_ms")
+    retry_source = attempt.get("retry_delay_source")
+    retry_markup = (
+        f"<small>Next retry in {int(retry_delay_ms)} ms · "
+        f"{html.escape(str(retry_source or 'backoff'))}</small>"
+        if retry_delay_ms is not None
+        else ""
+    )
     fault_label = (
         "Connect fault"
         if injected_fault == "connect_error"
@@ -44,6 +64,8 @@ def _render_attempt(attempt: dict[str, Any], index: int, *, final: bool, passed:
         f"<span>{latency:.2f} ms</span>"
         f"<small>+{elapsed:.0f} ms</small>"
         f"{fault_markup}"
+        f"{category_markup}"
+        f"{retry_markup}"
         f"{error_markup}"
         "</li>"
     )
@@ -502,6 +524,9 @@ def render_junit(result: dict[str, Any]) -> str:
 
         status_code = final.get("status_code")
         detail = str(final.get("error") or "")
+        category = final.get("error_category")
+        if category:
+            detail = f"{detail} [category: {category}]" if detail else f"category: {category}"
         attempts_text = f" after {len(attempts)} attempt(s)" if attempts else ""
         if status_code is None:
             message = detail or "No HTTP response was received"
