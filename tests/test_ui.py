@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import threading
+from importlib.resources import files as package_files
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -43,6 +44,14 @@ events:
 """,
         encoding="utf-8",
     )
+
+
+def test_local_ui_html_is_a_packaged_resource() -> None:
+    resource = package_files("hookstorm").joinpath("web", "index.html")
+    assert resource.is_file()
+    html = resource.read_text(encoding="utf-8")
+    assert "HookStorm" in html
+    assert "Local Console" in html
 
 
 def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path) -> None:
