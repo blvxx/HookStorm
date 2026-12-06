@@ -1138,3 +1138,39 @@ def test_save_investigation_enforces_storage_limit(tmp_path) -> None:
     result["oversized"] = "x" * (1024 * 1024)
     with pytest.raises(HistoryError, match="1 MiB"):
         history_module.save_investigation(result, tmp_path / "history.sqlite3")
+
+
+
+def test_history_persists_retry_metadata_and_drops_raw_retry_after_header(tmp_path) -> None:
+    result = make_result("run_retry0")
+    result["deliveries"][0]["attempts"][0].update({
+        "error_category": "http_status",
+        "retry_delay_ms": 2_000,
+        "retry_delay_source": "retry_after",
+        "retry_after_header": "Bearer do-not-store",
+    })
+    database = tmp_path / "retry-history.sqlite3"
+
+    save_run(result, database)
+    loaded = get_run("run_retry0", database)
+    attempt = loaded["deliveries"][0]["attempts"][0]
+
+    assert attempt["error_category"] == "http_status"
+    assert attempt["retry_delay_ms"] == 2_000
+    assert attempt["retry_delay_source"] == "retry_after"
+    assert "retry_after_header" not in attempt
+    assert "Bearer do-not-store" not in json.dumps(loaded)
+
+
+def test_history_rejects_unknown_error_category(tmp_path) -> None:
+    result = make_result("run_retry1")
+    result["deliveries"][0]["attempts"][0]["error_category"] = "made_up"
+    with pytest.raises(HistoryError, match="error_category"):
+        save_run(result, tmp_path / "invalid-category.sqlite3")
+
+
+def test_history_rejects_out_of_range_retry_delay(tmp_path) -> None:
+    result = make_result("run_retry2")
+    result["deliveries"][0]["attempts"][0]["retry_delay_ms"] = 300_001
+    with pytest.raises(HistoryError, match="retry_delay_ms"):
+        save_run(result, tmp_path / "invalid-retry-delay.sqlite3")
