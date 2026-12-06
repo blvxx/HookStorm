@@ -89,16 +89,16 @@ CLI, локальная Web UI, desktop shell, pytest-плагин, GitHub Actio
 
 **Цель:** сделать первый успешный тест понятным без знания YAML и командной строки.
 
-- [ ] Scenario Builder: формы для event, target, signature, retry, duplicate, order и verification.
+- [x] Scenario Builder: формы для event, target, signature, retry, duplicate, order и verification.
 - [x] Встроенные шаблоны для generic, Stripe, GitHub, Shopify, Standard Webhooks, Slack и Telegram.
 - [x] Локальный YAML-редактор: загрузка существующего сценария, редактирование, проверка/предпросмотр и сохранение отдельной копии; неподдерживаемые поля отклоняются, а не теряются.
 - [x] Ясно обозначить loopback-only browser UI; проверка authorized staging остаётся отдельным CLI workflow с явным opt-in.
 - [x] Разделить простой и расширенный режимы Scenario Builder; редкие параметры доставки, retries, подписи и verification скрыты в Advanced options.
-- [x] Хронология результата: событие, попытка, HTTP status, время, категория ошибки и параметры retry.
+- [x] Хронология результата и live progress: событие, попытка, HTTP status, время, категория ошибки и параметры retry (PR #162).
 - [x] Пустая история и ошибки загрузки истории имеют отдельные состояния и понятное восстановление.
 - [x] Контекстные подсказки следующего шага для известных транспортных, HTTP- и response-категорий; неизвестные причины не классифицируются.
 - [x] Сохранять все поддерживаемые схемой расширенные YAML-поля через исходный редактор; неизвестные поля отклоняются каноническим валидатором.
-- [ ] Полные UI tests для startup, scenario selection, preflight, run, history и downloads.
+- [ ] Полный acceptance gate UI: startup, scenario selection, preflight, run, history, downloads, accessibility и narrow-screen behavior.
 
 **Критерии завершения:**
 
