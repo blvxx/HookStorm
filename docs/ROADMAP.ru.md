@@ -323,7 +323,7 @@ CLI, локальная Web UI, desktop shell, pytest-плагин, GitHub Actio
 - Webhook integration run [47695341473](https://github.com/blvxx/HookStorm/actions/runs/47695341473) завершился успешно.
 - Все критерии приёмки Phase 1 выполнены. Дальнейшие изменения относятся к Phase 2, а не к бесконечному hardening/refactoring.
 
-**Phase 2 активна: Guided local workflow.** Базовый guided flow, семь starter templates, безопасный preview, beginner/advanced builder, YAML import/editor, завершённая delivery-attempt timeline, понятные состояния истории и рекомендации по следующим шагам реализованы и объединены в PR #156–#161. Live progress во время исполнения объединён в PR #162 после успешных CI matrix, webhook integration и Windows desktop build; post-merge CI на main выполняется. План: [docs/PHASE-2-PLAN.md](PHASE-2-PLAN.md).
+**Phase 2 активна: Guided local workflow.** Базовый guided flow, семь starter templates, безопасный preview, beginner/advanced builder, YAML import/editor, завершённая delivery-attempt timeline, понятные состояния истории и рекомендации по следующим шагам реализованы и объединены в PR #156–#161. Live progress объединён в PR #162. Выбор имени YAML-копии добавлен в PR #163 после успешных семи CI jobs, webhook integration и сборки Windows installer. План: [docs/PHASE-2-PLAN.md](PHASE-2-PLAN.md).
 
 
 ### 7 декабря 2026 — live progress во время запуска
@@ -339,3 +339,10 @@ CLI, локальная Web UI, desktop shell, pytest-плагин, GitHub Actio
 - PR #162 объединён в [da557ceb](https://github.com/blvxx/HookStorm/commit/da557ceb2584634bb706187a7f082d44d9e3f918) после успешных семи CI jobs, webhook integration tests и Windows desktop build на PR head.
 - Добавлены allowlisted per-attempt callback, read-only loopback progress endpoint и компактная live timeline в браузере. Синхронный run API и local-only security boundaries сохранены.
 - Post-merge CI и webhook scenario workflows на main ещё выполняются; зафиксировать итоговый статус после завершения.
+
+
+### 7 декабря 2026 — безопасное имя YAML-копии подтверждено
+
+- PR #163 объединён в [825b234e](https://github.com/blvxx/HookStorm/commit/825b234e96f519c251e55d7394407ca188793f28) после успешной полной CI-матрицы, webhook scenario tests и сборки Windows installer.
+- YAML-редактор позволяет задать безопасное имя отдельной копии; конфликт имени возвращает HTTP 409, существующий сценарий не перезаписывается.
+- Следующий инкремент Phase 2 улучшает клавиатурный фокус, состояние переключателя языка и адаптивную компоновку, добавляя регрессионные проверки.
