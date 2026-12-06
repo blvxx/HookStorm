@@ -44,22 +44,22 @@ CLI, локальная Web UI, desktop shell, pytest-плагин, GitHub Actio
 
 ## 4. Приоритеты и фазы
 
-### Phase 1 — Core hardening (текущий фокус)
+### Phase 1 — Core hardening (завершена 6 декабря 2026)
 
 **Цель:** укрепить существующее ядро и подготовить кодовую базу к безопасному расширению.
 
 Объём работ:
 
-- [ ] Аудит retry, timeout, cancellation, concurrency, response handling и fault injection.
+- [x] Аудит retry, timeout, cancellation, concurrency, response handling и fault injection.
 - [x] Добавить управляемую retry policy: ограниченный exponential backoff, поддержка HTTP `Retry-After`, настраиваемый jitter с воспроизводимым seed.
 - [x] Проверять и фиксировать вычисленную задержку повтора, её источник и факт ограничения верхним пределом.
 - [x] Классифицировать сетевые и прикладные ошибки без записи чувствительных данных.
 - [x] Проверить абсолютные deadline для delivery, verification и всего run.
 - [x] Усилить тесты на повторные попытки, concurrency, отмену задач, медленные/бесконечные ответы, некорректные заголовки и крайние случаи.
 - [x] Провести аудит fingerprint и совместимости сценариев при добавлении новых retry-параметров.
-- [ ] Провести аудит SQLite history: schema/versioning, старые базы, атомарные обновления и приватные права файлов.
-- [ ] Разделить крупные UI/MCP-модули на логические части без изменения публичного поведения; делать это отдельными небольшими шагами.
-- [ ] Проверить, что CI подтверждает тесты, lint, wheel/sdist build и clean-install smoke test.
+- [x] Провести аудит SQLite history: schema/versioning, старые базы, атомарные обновления и приватные права файлов.
+- [x] Разделить крупные UI/MCP-модули на логические части без изменения публичного поведения; делать это отдельными небольшими шагами.
+- [x] Проверить, что CI подтверждает тесты, lint, wheel/sdist build и clean-install smoke test.
 
 **Правила retry policy:**
 
@@ -83,7 +83,9 @@ CLI, локальная Web UI, desktop shell, pytest-плагин, GitHub Actio
 - крупные рефакторинги не меняют внешнее поведение и сопровождаются регрессионными тестами;
 - документация описывает точную семантику задержек, deadline и error categories.
 
-### Phase 2 — Guided local workflow
+### Phase 2 — Guided local workflow (текущий фокус)
+
+План реализации и аудит существующей UI-базы: [PHASE-2-PLAN.md](PHASE-2-PLAN.md).
 
 **Цель:** сделать первый успешный тест понятным без знания YAML и командной строки.
 
@@ -304,3 +306,19 @@ CLI, локальная Web UI, desktop shell, pytest-плагин, GitHub Actio
 - Сохранены публичные имена инструментов, аргументы и значения по умолчанию, ограничения запросов к evidence, метаданные пагинации, privacy-ограничения и опциональная корреляция с локальным запуском и сценарием. Общий `hookstorm_investigate_delivery` остаётся в `mcp_server.py` и продолжает использовать существующие зависимости источников доказательств.
 - Совместимые импорты в `mcp_server.py` оставлены: это рефакторинг границы регистрации инструментов, а не изменение семантики evidence.
 - Не отмечать этап завершённым до успешных MCP regression tests, полной CI-матрицы, package smoke tests и webhook integration workflow.
+
+
+### 6 декабря 2026 — Phase 1 завершена; переход к Phase 2
+
+**Phase 1 закрыта на commit [bedba3f4](https://github.com/blvxx/HookStorm/commit/bedba3f42954995408f2f11ac726f2f9e8a8bacd).**
+
+- Завершён аудит retry policy, `Retry-After`, backoff/jitter, стабильных error categories, deadlines, response limits, fault injection, event identity и scenario fingerprints. Проверки находятся в `tests/test_retry.py`, `tests/test_runner.py` и `tests/test_config.py`.
+- Подтверждены cancellation/concurrency границы: общий deadline и внешняя отмена отменяют и дожидаются завершения параллельных response workers.
+- Завершён аудит SQLite history: legacy DB compatibility, `PRAGMA user_version`, отказ от будущей схемы без мутаций, atomic state transitions, immutable run records, безопасное обогащение verification, ограничение размеров, sanitization, owner-only permissions и диагностика corruption. Регрессии находятся в `tests/test_history.py`.
+- Основные UI/MCP границы декомпозированы небольшими behavior-preserving изменениями. PR #148–#151 merged; receiver evidence tools вынесены в отдельный модуль.
+- PR #151 merged: [bedba3f4](https://github.com/blvxx/HookStorm/commit/bedba3f42954995408f2f11ac726f2f9e8a8bacd).
+- Main CI run [47695341411](https://github.com/blvxx/HookStorm/actions/runs/47695341411) завершился успешно: все 7 jobs — MCP, Linux/Python 3.11–3.14, Windows/Python 3.12 и macOS/Python 3.12. Проверены lint, тесты, wheel/sdist, metadata и clean-install smoke tests.
+- Webhook integration run [47695341473](https://github.com/blvxx/HookStorm/actions/runs/47695341473) завершился успешно.
+- Все критерии приёмки Phase 1 выполнены. Дальнейшие изменения относятся к Phase 2, а не к бесконечному hardening/refactoring.
+
+**Phase 2 начата: Guided local workflow.** Существующий guided form, local preflight, scenario validation/save, run history и отчёты сохраняются как фундамент. Следующие инкременты: интеграция семи starter templates из единого источника, не меняющий файлы preview/validation, безопасное редактирование YAML без потери неизвестных полей, beginner/advanced flow и более ясный progress timeline. План: [docs/PHASE-2-PLAN.md](PHASE-2-PLAN.md).
