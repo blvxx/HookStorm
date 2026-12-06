@@ -55,6 +55,11 @@ from hookstorm.mcp_replay import (
     _prepare_replay,
     _prepare_replay_batch,
 )
+from hookstorm.mcp_timeline import (
+    _receiver_timeline,
+    _timeline_sort_key,
+    _within_receiver_window,
+)
 from hookstorm.mcp_scenarios import (
     _load_scenario,
     _resolve_scenario_path,  # noqa: F401 - compatibility re-export
@@ -1474,16 +1479,7 @@ def create_server(
                 )
 
         def _within_receiver_window(timestamp: Any) -> bool | None:
-            if not isinstance(timestamp, str):
-                return None
-            try:
-                timestamp_ns = parse_rfc3339_timestamp_ns(
-                    timestamp,
-                    "provider timeline timestamp",
-                )
-            except ReceiverEvidenceError:
-                return None
-            return start_ns <= timestamp_ns < end_ns
+            return _within_receiver_window(timestamp, start_ns=start_ns, end_ns=end_ns)
 
         provider_evidence: dict[str, Any] | None = None
         provider_timeline: list[dict[str, Any]] = []
@@ -1747,39 +1743,8 @@ def create_server(
                     "records": [],
                 }
 
-        receiver_timeline = [
-            {
-                "timestamp": record.get("timestamp"),
-                "timestamp_basis": "receiver_log_timestamp",
-                "kind": "receiver_log",
-                "source": source,
-                "provider": record.get("provider"),
-                "provider_delivery_id": record.get("provider_delivery_id"),
-                "event_id": record.get("event_id"),
-                "event_type": record.get("event_type"),
-                "request_id": record.get("request_id"),
-                "trace_id": record.get("trace_id"),
-                "span_id": record.get("span_id"),
-                "component": record.get("component"),
-                "severity": record.get("severity"),
-                "outcome": record.get("outcome"),
-                "error_code": record.get("error_code"),
-            }
-            for source, record in source_records
-        ]
+        receiver_timeline = _receiver_timeline(source_records)
         timeline = receiver_timeline + timeline + provider_timeline
-
-        def _timeline_sort_key(item: dict[str, Any]) -> tuple[int, str, str]:
-            raw_timestamp = item.get("timestamp")
-            try:
-                timestamp_ns = (
-                    parse_rfc3339_timestamp_ns(raw_timestamp, "timeline timestamp")
-                    if isinstance(raw_timestamp, str)
-                    else 2**63
-                )
-            except ReceiverEvidenceError:
-                timestamp_ns = 2**63
-            return timestamp_ns, item["kind"], item.get("run_id", "")
 
         timeline.sort(key=_timeline_sort_key)
         timeline_truncated = len(timeline) > 400
