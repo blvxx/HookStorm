@@ -100,9 +100,8 @@ CLI, локальная Web UI, desktop shell, pytest-плагин, GitHub Actio
 - [x] Контекстные подсказки следующего шага для известных транспортных, HTTP- и response-категорий; неизвестные причины не классифицируются.
 - [x] Добавлены короткие пояснения на русском и английском для названия сценария, event type/ID, ожидаемых HTTP-кодов, payload и проверки JSON-ответа.
 - [x] Добавлены двуязычные пояснения расширенных настроек retry и verification: число попыток, Retry-After, параллельность, смещение времени, read-only проверка состояния и учётные данные через переменные окружения.
-- [ ] Завершить контекстные подсказки следующих шагов и полную приёмку первого запуска: startup, выбор сценария, preflight, выполнение, история, экспорт, доступность и узкие экраны. Сквозной loopback API-тест покрывает preview → save → preflight → run → history → HTML report; ручные проверки браузера и assistive technology ещё не выполнены.
+- [ ] Завершить оставшиеся контекстные подсказки следующих шагов и ручную приёмку первого запуска: startup, выбор сценария, preflight, выполнение, история, экспорт, доступность и узкие экраны. Сквозной loopback API-тест покрывает preview → save → preflight → run → history → HTML report; проверка в реальном браузере и assistive technology ещё не выполнена.
 - [x] Сохранять все поддерживаемые схемой расширенные YAML-поля через исходный редактор; неизвестные поля отклоняются каноническим валидатором.
-- [ ] Полный acceptance gate UI: startup, scenario selection, preflight, run, history, downloads, accessibility и narrow-screen behavior. Добавлен сквозной API integration test preview → save → preflight → run → history → HTML report; ручная browser/assistive-tech проверка остаётся отдельным пунктом.
 
 **Критерии завершения:**
 
