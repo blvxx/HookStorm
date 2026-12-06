@@ -98,7 +98,8 @@ Implementation plan and baseline audit: [PHASE-2-PLAN.md](PHASE-2-PLAN.md).
 - [x] Clearly label the browser UI as loopback-only; authorized staging tests remain an explicit CLI workflow with opt-in.
 - [x] Execution progress: event, attempt, HTTP status, latency and retry reason (live progress merged in PR #162).
 - [x] Accessible inline field errors with field association, focus movement and screen-reader announcements (PR #165).
-- [ ] Plain-language scenario authoring guidance and remaining next-step hints; existing empty states and category-based run hints are implemented.
+- [x] Plain-language guidance for common scenario name/event/ID/status/payload/response fields in English and Russian.
+- [ ] Guidance for advanced verification/retry settings and remaining next-step hints; existing empty states and category-based run hints are implemented.
 - [x] Preserve all schema-supported advanced YAML fields through the source editor; reject unknown fields through the canonical validator.
 - [ ] Complete first-run UI acceptance gate across startup, scenario selection, preflight, execution, history, downloads, accessibility and narrow-screen behavior. A single loopback API integration test now covers preview → save → preflight → run → history → HTML report; manual browser/assistive-technology checks remain outstanding.
 
