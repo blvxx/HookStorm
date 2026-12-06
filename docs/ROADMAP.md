@@ -100,9 +100,8 @@ Implementation plan and baseline audit: [PHASE-2-PLAN.md](PHASE-2-PLAN.md).
 - [x] Accessible inline field errors with field association, focus movement and screen-reader announcements (PR #165).
 - [x] Plain-language guidance for common scenario name/event/ID/status/payload/response fields in English and Russian.
 - [x] Bilingual guidance for advanced retry and verification settings, including attempts, Retry-After, concurrency, clock skew, read-only state checks and environment-based credentials.
-- [ ] Complete remaining contextual next-step hints and first-run UI acceptance gate across startup, scenario selection, preflight, execution, history, downloads, accessibility and narrow-screen behavior. A single loopback API integration test covers preview → save → preflight → run → history → HTML report; manual browser/assistive-technology checks remain outstanding.
+- [ ] Complete the remaining contextual next-step hints and manual first-run acceptance gate across startup, scenario selection, preflight, execution, history, downloads, accessibility and narrow-screen behavior. The loopback API integration test covers preview → save → preflight → run → history → HTML report; real-browser and assistive-technology checks remain outstanding.
 - [x] Preserve all schema-supported advanced YAML fields through the source editor; reject unknown fields through the canonical validator.
-- [ ] Complete first-run UI acceptance gate across startup, scenario selection, preflight, execution, history, downloads, accessibility and narrow-screen behavior. A single loopback API integration test now covers preview → save → preflight → run → history → HTML report; manual browser/assistive-technology checks remain outstanding.
 
 **Acceptance:** a new user completes quickstart without manually editing YAML; advanced YAML remains available; UI has no second execution engine; local server remains loopback-only and validates Host/Origin; tests cover first-run and security behavior.
 

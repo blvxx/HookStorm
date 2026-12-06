@@ -88,7 +88,20 @@ This is a partial Phase 2 foundation, not a claim that the phase is complete. Ex
 - Local-only security, privacy, history and packaging tests remain green.
 - The advanced YAML/CLI workflow remains available.
 
-## 6. Out of scope
+## 6. Manual first-run acceptance (not yet verified)
+
+The automated loopback API integration test is a backend workflow gate, not a substitute for these hands-on checks. Keep each item open until it has been exercised against the actual browser UI and recorded with browser/OS, viewport or assistive technology, date, and outcome.
+
+- [ ] Complete the first-run flow in a real supported browser from startup through template selection, preflight, preview, save and run.
+- [ ] Exercise empty, loading, success and failure states for scenario selection, run history, investigation views and report downloads; verify recovery actions.
+- [ ] Complete the main workflow using keyboard only; verify logical tab order, visible focus, focus restoration and that no action requires a pointer.
+- [ ] Inspect dynamic validation errors, run progress, completion and failure announcements with at least one screen reader; verify labels, roles, names and announcement timing.
+- [ ] Check narrow viewport and touch behavior on a real browser/device; confirm primary actions remain reachable without unintended horizontal scrolling.
+- [ ] Verify report downloads and saved-file behavior on supported operating systems, including useful feedback for blocked or failed downloads.
+
+Do not mark this gate complete from source-level assertions or CI alone. Record any manual findings and fixes in the work log.
+
+## 7. Out of scope
 
 - Remote production targets from the browser UI.
 - A second execution/retry engine in JavaScript.
@@ -96,7 +109,7 @@ This is a partial Phase 2 foundation, not a claim that the phase is complete. Ex
 - Desktop packaging work (Phase 4).
 - Unvalidated AI diagnosis or automatic replay.
 
-## 7. Work log
+## 8. Work log
 
 ### 6 December 2026 — baseline and implementation plan
 
