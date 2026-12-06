@@ -1336,7 +1336,62 @@ def test_reads_legacy_sqlite_history_without_retry_metadata(tmp_path) -> None:
     assert len(listed) == 1
     assert listed[0]["run_id"] == "run_legacy0"
     assert listed[0]["success"] is True
+    connection = sqlite3.connect(database)
+    try:
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == 1
+    finally:
+        connection.close()
 
+
+def test_history_rejects_a_database_from_a_newer_schema_without_mutating_it(
+    tmp_path,
+) -> None:
+    database = tmp_path / "future-history.sqlite3"
+    connection = sqlite3.connect(database)
+    try:
+        connection.execute("PRAGMA user_version = 77")
+        connection.commit()
+    finally:
+        connection.close()
+
+    with pytest.raises(HistoryError, match="schema version 77 is newer than supported"):
+        save_run(make_result("run_future_schema"), database)
+
+    connection = sqlite3.connect(database)
+    try:
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == 77
+        tables = connection.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table'"
+        ).fetchall()
+        assert tables == []
+    finally:
+        connection.close()
+
+
+def test_history_marks_an_existing_database_with_the_current_schema_version(
+    tmp_path,
+) -> None:
+    database = tmp_path / "unversioned-history.sqlite3"
+    save_run(make_result("run_unversioned0"), database)
+
+    connection = sqlite3.connect(database)
+    try:
+        connection.execute("PRAGMA user_version = 0")
+        connection.commit()
+    finally:
+        connection.close()
+
+    save_run(make_result("run_unversioned1"), database)
+
+    assert [item["run_id"] for item in list_runs(database)] == [
+        "run_unversioned1",
+        "run_unversioned0",
+    ]
+    connection = sqlite3.connect(database)
+    try:
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == 1
+    finally:
+        connection.close()
 
 
 def test_save_run_rejects_oversized_sanitized_result_before_opening_database(
