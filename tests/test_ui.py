@@ -76,6 +76,9 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         assert "attempt.retry_delay_ms" in html
         assert "attempt.retry_delay_source" in html
         assert "attempt.error_category" in html
+        assert "function renderLiveRunProgress(progress)" in html
+        assert 'api("/api/run-progress")' in html
+        assert "Live progress" in html
         assert "function attemptGuidance(attempt)" in html
         assert '"http_status"' in html
         assert '"response_validation"' in html
