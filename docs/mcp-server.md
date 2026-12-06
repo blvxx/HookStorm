@@ -75,6 +75,8 @@ Scenario paths must resolve inside HOOKSTORM_MCP_SCENARIO_ROOT. The server accep
 | hookstorm_search_datadog_receiver_evidence | Search Datadog receiver logs for an exact event in a bounded time window with optional local-run correlation |
 | hookstorm_investigate_delivery | Combine selected receiver evidence sources, optional provider records, local HookStorm runs, correlated replays, and saved idempotency checks into one event timeline |
 
+Run and delivery attempt summaries include safe retry metadata when available: `error_category`, `retry_delay_ms`, and `retry_delay_source`. The raw `Retry-After` response header, request/response bodies, authorization values, and payload contents are not returned.
+
 ### Unified delivery investigation
 
 Use `hookstorm_investigate_delivery(event_id, start, end, sources, ...)` when an agent should assemble one event investigation rather than call the receiver-source tools separately.
