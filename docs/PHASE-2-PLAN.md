@@ -18,8 +18,8 @@ This is a partial Phase 2 foundation, not a claim that the phase is complete. Ex
 
 ## 2. Gaps to close
 
-1. **Starter templates are not integrated into the browser builder.** Add a template picker backed by the existing scaffold defaults. The UI currently exposes only a subset of signature providers in its builder even though the core supports Generic, Stripe, GitHub, Shopify, Standard Webhooks, Slack and Telegram.
-2. **No safe preview-before-save flow.** Add a non-mutating preview/validation operation that uses the same canonical `validate_scenario()` path as saving. It must not create files, touch history, or send requests.
+1. **Starter templates — implemented.** The browser builder now uses a read-only API backed by `template_defaults()` and exposes all seven supported providers.
+2. **Safe preview-before-save — implemented.** The preview endpoint uses the same canonical validator and serializer as save; regression tests prove it does not create files.
 3. **Beginner and advanced paths need a clearer separation.** Keep common choices visible; place less common delivery, retry and fault-injection controls behind an advanced disclosure. Never silently discard unsupported YAML fields.
 4. **Scenario authoring needs clearer progressive guidance.** Explain target, event ID, retries, duplicates, signatures and verification in plain language; show safe defaults and inline field errors.
 5. **The existing progress/result view needs a focused first-run review.** Preserve attempt details and reports while ensuring event, attempt, status, elapsed time and retry reason are easy to scan.
@@ -102,3 +102,12 @@ This is a partial Phase 2 foundation, not a claim that the phase is complete. Ex
 - Identified template integration, non-mutating preview, beginner/advanced progressive disclosure, YAML round-trip safety and first-run progress clarity as the next implementation gaps.
 - Phase 1 is complete: all seven main-branch CI jobs and the webhook integration workflow passed on the merge commit. See [ROADMAP.md](ROADMAP.md) and [ROADMAP.ru.md](ROADMAP.ru.md).
 - Phase 2 implementation is active. Individual slices will be marked complete only after implementation, tests and CI evidence.
+
+
+### 6 December 2026 — beginner/advanced authoring pass
+
+- Reduced the default builder path to the template, scenario name and event authoring controls.
+- Grouped delivery ordering, duplicates, delay, timeout, concurrency, retries, signatures and receiver verification under a separate, collapsed Advanced options disclosure.
+- Kept the controls in the same form and payload collection path; no scenario fields or execution behavior were removed.
+- Added a UI regression assertion for the disclosure and retained controls.
+- Next: raw YAML load/edit/validate/save-as with safe round-trip behavior, followed by progress timeline clarity.
