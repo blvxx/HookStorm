@@ -245,3 +245,9 @@ A task is done only when the applicable items are satisfied:
 - **CI-verified and merged:** [PR #142](https://github.com/blvxx/HookStorm/pull/142) caps newly saved sanitized run records and exported baselines at 10 MiB, matching the importer limit. Oversized records are rejected before the database is opened; oversized exports are rejected before the destination is written.
 - **CI-verified and merged:** [PR #143](https://github.com/blvxx/HookStorm/pull/143) verifies that an oversized baseline export leaves an existing destination file byte-for-byte unchanged.
 - **Under review in PR #144:** reject duplicate `run_id` values in `save_run`; introduce explicit `update_run` for verification enrichment only, requiring execution and delivery evidence to remain unchanged.
+
+### 6 December 2026 — immutable run history (PR #144)
+
+- **CI-verified and merged:** [PR #144](https://github.com/blvxx/HookStorm/pull/144) replaces destructive INSERT OR REPLACE with an insert that rejects duplicate run IDs, preserving the original execution record. A separate update_run operation permits verification metadata enrichment only when execution identity and delivery evidence are unchanged.
+- The regression suite verifies duplicate-ID rejection, preservation of the original record, safe verification enrichment, and rejection of changed delivery evidence. The CI and webhook-scenario workflow runs passed on PR head [0a5c5b73](https://github.com/blvxx/HookStorm/commit/0a5c5b738e9ebc1db822867fc3bf914620f4eb46); merge commit: [1fb2fb36](https://github.com/blvxx/HookStorm/commit/1fb2fb364e0e7084228df3bc806db59087f80022).
+- **Phase 1 remains active.** The next audit increment adds explicit caller-cancellation coverage for concurrent response workers; this complements the existing run-deadline cancellation test and does not change runtime behavior.
