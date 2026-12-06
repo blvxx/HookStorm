@@ -158,6 +158,9 @@
     .form-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
     .form-grid label { margin-top: 12px; }
     .field-help { color: #8190a8; font-size: 10px; line-height: 1.45; margin-top: 5px; }
+    .scenario-field-error { color: #ffc0c3; font-size: 11px; line-height: 1.45; margin-top: 5px; }
+    [aria-invalid="true"] { border-color: var(--red) !important; box-shadow: 0 0 0 2px rgba(255,123,131,.14); }
+    body[data-appearance="light"] .scenario-field-error { color: #a23f4a; }
     .source-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 9px; }
     .source-chip { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; margin: 0; font-size: 11px; color: #b8c7dc; border: 1px solid #34435d; border-radius: 8px; padding: 8px 10px; background: #101a2d; }
     .source-chip input { width: auto; min-height: 0; margin: 0; accent-color: var(--blue); }
@@ -1638,6 +1641,73 @@
       const box = $("scenario-create-status");
       setLocalizedText(box, message);
       box.className = "status visible " + kind;
+      box.setAttribute("role", kind === "error" ? "alert" : "status");
+      box.setAttribute("aria-live", kind === "error" ? "assertive" : "polite");
+    }
+
+    function clearScenarioFieldError(field) {
+      if (!field) return;
+      const errorId = field.dataset.errorId;
+      if (errorId) {
+        const error = document.getElementById(errorId);
+        if (error) error.remove();
+        const describedBy = (field.getAttribute("aria-describedby") || "")
+          .split(/\s+/).filter((value) => value && value !== errorId);
+        if (describedBy.length) field.setAttribute("aria-describedby", describedBy.join(" "));
+        else field.removeAttribute("aria-describedby");
+        delete field.dataset.errorId;
+      }
+      field.removeAttribute("aria-invalid");
+    }
+
+    function clearScenarioFieldErrors() {
+      const form = $("scenario-create-form");
+      form.querySelectorAll('[aria-invalid="true"]').forEach(clearScenarioFieldError);
+    }
+
+    function showScenarioFieldError(message) {
+      clearScenarioFieldErrors();
+      const text = String(message || "");
+      let field = null;
+      let match = text.match(/^Event (\d+): expected statuses/i);
+      if (match) {
+        const card = $("scenario-builder-events").querySelectorAll("[data-event-card]")[Number(match[1]) - 1];
+        field = card && card.querySelector('[data-field="expect-status"]');
+      }
+      if (!field) {
+        match = text.match(/^Event (\d+) (payload|headers|expected JSON)/i);
+        if (match) {
+          const card = $("scenario-builder-events").querySelectorAll("[data-event-card]")[Number(match[1]) - 1];
+          const key = match[2].toLowerCase() === "expected json" ? "expect-json" : match[2].toLowerCase();
+          field = card && card.querySelector('[data-field="' + key + '"]');
+        }
+      }
+      if (!field && /verification statuses/i.test(text)) field = $("scenario-builder-verify-status");
+      if (!field && /expected receiver state/i.test(text)) field = $("scenario-builder-verify-json");
+      if (!field && /environment variable name for verification credentials/i.test(text)) field = $("scenario-builder-verify-env");
+      if (!field && /scenario name/i.test(text)) field = $("scenario-builder-name");
+      if (!field) {
+        match = text.match(/events?\[(\d+)\]\.(event_id|id|payload|headers|expect_status|expect_json)/i);
+        if (match) {
+          const card = $("scenario-builder-events").querySelectorAll("[data-event-card]")[Number(match[1])];
+          const key = match[2] === "event_id" ? "event-id" : match[2] === "id" ? "event-type" : match[2] === "expect_status" ? "expect-status" : match[2] === "expect_json" ? "expect-json" : match[2];
+          field = card && card.querySelector('[data-field="' + key + '"]');
+        }
+      }
+      if (!field) return false;
+      const errorId = "scenario-field-error-" + (field.id || field.dataset.field || "input").replace(/[^a-zA-Z0-9_-]/g, "-") + "-" + Array.from($("scenario-create-form").querySelectorAll("input,textarea,select")).indexOf(field);
+      const error = node("div", "scenario-field-error", text);
+      error.id = errorId;
+      error.setAttribute("role", "alert");
+      field.dataset.errorId = errorId;
+      field.setAttribute("aria-invalid", "true");
+      const describedBy = (field.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+      if (!describedBy.includes(errorId)) describedBy.push(errorId);
+      field.setAttribute("aria-describedby", describedBy.join(" "));
+      field.insertAdjacentElement("afterend", error);
+      field.focus();
+      field.scrollIntoView({behavior: "smooth", block: "center"});
+      return true;
     }
 
     function renderScenarios(items) {
@@ -2948,6 +3018,7 @@
     $("scenario-preview").addEventListener("click", async () => {
       const button = $("scenario-preview");
       button.disabled = true;
+      clearScenarioFieldErrors();
       scenarioCreateStatus("Previewing and validating the scenario…", "info");
       try {
         const preview = await api("/api/scenarios/preview", {
@@ -2961,6 +3032,7 @@
         scenarioCreateStatus("Scenario is valid. Preview only — no file was saved.", "success");
       } catch (error) {
         scenarioCreateStatus(error.message, "error");
+        showScenarioFieldError(error.message);
       } finally {
         button.disabled = false;
       }
@@ -2970,6 +3042,7 @@ $("scenario-create-form").addEventListener("submit", async (event) => {
       event.preventDefault();
       const submit = $("scenario-create-submit");
       submit.disabled = true;
+      clearScenarioFieldErrors();
       scenarioCreateStatus("Validating events and delivery behavior…", "info");
       try {
         const body = collectScenarioPayload();
@@ -2984,8 +3057,15 @@ $("scenario-create-form").addEventListener("submit", async (event) => {
         updateRunButton();
       } catch (error) {
         scenarioCreateStatus(error.message, "error");
+        showScenarioFieldError(error.message);
       } finally {
         submit.disabled = false;
+      }
+    });
+
+    $("scenario-create-form").addEventListener("input", (event) => {
+      if (event.target && event.target.getAttribute("aria-invalid") === "true") {
+        clearScenarioFieldError(event.target);
       }
     });
 

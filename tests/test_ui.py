@@ -307,6 +307,25 @@ def test_local_ui_exposes_app_sections_and_local_preferences(ui_server) -> None:
     assert 'data-copy-value="hookstorm ui --scenarios-dir examples"' in html
 
 
+def test_local_ui_scenario_validation_errors_are_inline_and_announced(ui_server) -> None:
+    _, base_url = ui_server
+
+    with urlopen(base_url + "/", timeout=5) as response:
+        html = response.read().decode("utf-8")
+        assert response.status == 200
+
+    assert ".scenario-field-error" in html
+    assert '[aria-invalid="true"]' in html
+    assert 'box.setAttribute("role", kind === "error" ? "alert" : "status")' in html
+    assert 'box.setAttribute("aria-live", kind === "error" ? "assertive" : "polite")' in html
+    assert "function clearScenarioFieldErrors()" in html
+    assert "function showScenarioFieldError(message)" in html
+    assert "field.setAttribute(\"aria-describedby\", describedBy.join(\" \"))" in html
+    assert "field.focus()" in html
+    assert "showScenarioFieldError(error.message)" in html
+
+
+
 def test_local_ui_shows_actionable_empty_scenario_state(ui_server) -> None:
     _, base_url = ui_server
 

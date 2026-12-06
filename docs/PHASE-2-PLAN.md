@@ -20,10 +20,10 @@ This is a partial Phase 2 foundation, not a claim that the phase is complete. Ex
 
 1. **Starter templates — implemented.** The browser builder now uses a read-only API backed by `template_defaults()` and exposes all seven supported providers.
 2. **Safe preview-before-save — implemented.** The preview endpoint uses the same canonical validator and serializer as save; regression tests prove it does not create files.
-3. **Beginner and advanced paths need a clearer separation.** Keep common choices visible; place less common delivery, retry and fault-injection controls behind an advanced disclosure. Never silently discard unsupported YAML fields.
-4. **Scenario authoring needs clearer progressive guidance.** Explain target, event ID, retries, duplicates, signatures and verification in plain language; show safe defaults and inline field errors.
-5. **Run progress and result clarity — implemented; PR validation passed, post-merge main CI running.** Each delivery renders its completed attempt timeline. During execution, the local UI polls a loopback-only progress endpoint and shows per-attempt status, latency, elapsed time, retry classification and completed-delivery count. Failed deliveries receive conservative next-step guidance mapped only from stable error categories and HTTP status; unknown causes remain unclassified. Progress metadata excludes payloads, response bodies, headers, credentials and raw error text.
-6. **Import/edit compatibility — safe YAML editor foundation implemented; explicit copy filename is in review.** Load existing YAML, validate and preview through the canonical schema, reject unknown fields, and save a separate copy without overwriting the source. Continue with editor ergonomics, syntax feedback and round-trip UX.
+3. **Beginner and advanced paths — implemented; polish remains.** Common event authoring stays visible, while delivery, retry, signature and verification controls are grouped under a collapsed Advanced disclosure. Keep all supported fields available and never silently discard unsupported YAML fields.
+4. **Scenario authoring guidance — in progress.** The shortest template → event → preview → save path is present. This slice adds field-level validation feedback, focus movement and screen-reader announcements for known builder errors; further plain-language guidance and coverage remain.
+5. **Run progress and result clarity — implemented and merged in PR #162; PR #164 adds accessibility and responsive refinements.** Each delivery renders its completed attempt timeline. During execution, the local UI polls a loopback-only progress endpoint and shows per-attempt status, latency, elapsed time, retry classification and completed-delivery count. Failed deliveries receive conservative next-step guidance mapped only from stable error categories and HTTP status; unknown causes remain unclassified. Progress metadata excludes payloads, response bodies, headers, credentials and raw error text.
+6. **Import/edit compatibility — safe YAML editor and explicit copy filename implemented and merged in PR #163.** Load existing YAML, validate and preview through the canonical schema, reject unknown fields, and save a separate copy without overwriting the source. Continue with editor ergonomics, syntax feedback and round-trip UX.
 
 ## 3. Implementation sequence
 
@@ -147,3 +147,17 @@ This is a partial Phase 2 foundation, not a claim that the phase is complete. Ex
 - Improved wrapping and spacing for header actions, panel headings, downloads and investigation controls at tablet/mobile widths, with a tighter small-screen layout.
 - Added UI regression checks for document language updates, language-toggle state, focus styling, live status/alert regions and responsive breakpoints.
 - This is a source-level accessibility regression gate; manual assistive-technology and real-device testing remains part of final acceptance.
+
+
+### 7 December 2026 — accessibility and responsive acceptance pass
+
+- PR #164 merged as `0684a10c2bcc97d90a49883b87b5fc56029b1b8d` after all seven CI jobs (including Windows/Python 3.12) and webhook integration passed on the PR head. A separate Windows desktop packaging workflow was not part of this PR's reported checks.
+- Added visible keyboard focus, language-toggle state exposure, narrow-screen wrapping and source-level accessibility regression checks. Manual screen-reader and real-device checks remain outstanding.
+- Main-branch CI and webhook integration were triggered after merge; their results are tracked before treating the merge as fully verified.
+
+### 7 December 2026 — inline scenario validation feedback
+
+- Added a field-error presentation layer for common builder validation failures (event status codes, JSON payload/headers/expectations, verification settings and scenario name).
+- Inline errors set `aria-invalid`, extend `aria-describedby`, receive an assertive alert announcement and move focus to the relevant field. Editing the field clears its own error.
+- The general scenario status region now switches between polite status and assertive alert semantics according to message type.
+- Added UI source-contract regression coverage. Full behavior and CI validation are pending.

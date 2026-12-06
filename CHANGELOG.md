@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add accessible inline validation feedback to the guided scenario builder, including field association, focus movement and assertive error announcements.
+
 - Improve keyboard focus visibility, announce the selected UI language to assistive technology, and strengthen narrow-screen layout behavior.
 - Add UI regression checks for language state, focus styling, live status regions and responsive breakpoints.
 
