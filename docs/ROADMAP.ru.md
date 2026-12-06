@@ -323,4 +323,12 @@ CLI, локальная Web UI, desktop shell, pytest-плагин, GitHub Actio
 - Webhook integration run [47695341473](https://github.com/blvxx/HookStorm/actions/runs/47695341473) завершился успешно.
 - Все критерии приёмки Phase 1 выполнены. Дальнейшие изменения относятся к Phase 2, а не к бесконечному hardening/refactoring.
 
-**Phase 2 начата: Guided local workflow.** Существующий guided form, local preflight, scenario validation/save, run history и отчёты сохраняются как фундамент. Следующие инкременты: интеграция семи starter templates из единого источника, не меняющий файлы preview/validation, безопасное редактирование YAML без потери неизвестных полей, beginner/advanced flow и более ясный progress timeline. План: [docs/PHASE-2-PLAN.md](PHASE-2-PLAN.md).
+**Phase 2 активна: Guided local workflow.** Базовый guided flow, семь starter templates, безопасный preview, beginner/advanced builder, YAML import/editor, завершённая delivery-attempt timeline, понятные состояния истории и рекомендации по следующим шагам реализованы и объединены в PR #156–#161. Следующий инкремент — live progress во время исполнения; реализация находится в PR-ветке и ожидает CI. План: [docs/PHASE-2-PLAN.md](PHASE-2-PLAN.md).
+
+
+### 7 декабря 2026 — live progress во время запуска
+
+- PR #161 объединён после успешной полной CI-матрицы из семи jobs и webhook integration workflow. Commit: [74e78570](https://github.com/blvxx/HookStorm/commit/74e78570a9d7ab71853390663dd812fa588d0bcc).
+- В ветке `phase-2/live-run-progress` добавлен per-attempt callback Python runner и read-only `GET /api/run-progress` для локальной консоли. Существующий синхронный `POST /api/runs` и блокировка параллельных запусков сохранены.
+- Browser UI показывает последние попытки, HTTP status, latency, elapsed time, retry state и completed-delivery count во время выполнения. В progress snapshot нет payload, response body, headers, credentials или raw error text; история попыток в памяти ограничена.
+- Добавлены runner и UI integration tests, включая наблюдение retry до завершения запуска. Не считать slice завершённым до прохождения CI и webhook workflow.
