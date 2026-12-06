@@ -72,7 +72,7 @@ _ALLOWED_DELIVERY = {
     "order", "duplicate_count", "delay_ms", "timeout_ms", "signature", "concurrency",
     "signature_provider", "signature_timestamp_offset_seconds", "fault_injection",
 }
-_ALLOWED_RETRY = {"max_attempts", "backoff_ms", "retry_on"}
+_ALLOWED_RETRY = {\n    "max_attempts", "backoff_ms", "retry_on", "max_backoff_ms",\n    "respect_retry_after", "max_retry_after_ms", "jitter", "jitter_seed",\n}
 _ALLOWED_EVENT = {
     "id", "event_id", "payload", "headers", "delivery",
     "expect_status", "expect_json", "expect_duplicate_json", "schedule_after_ms",
@@ -102,7 +102,15 @@ def _estimate_worst_case_duration_ms(
     concurrency = delivery.get("concurrency", 1)
     attempts = retry["max_attempts"]
     retry_wait_ms = sum(
-        min(retry["backoff_ms"] * (2**index), 60_000)
+        max(
+            min(
+                retry["backoff_ms"] * (2**index),
+                retry.get("max_backoff_ms", 60_000),
+            ),
+            retry.get("max_retry_after_ms", 60_000)
+            if retry.get("respect_retry_after", False)
+            else 0,
+        )
         for index in range(attempts - 1)
     )
     event_work: list[int] = []
@@ -219,8 +227,9 @@ def _validate_delivery(value: Any, where: str, *, allow_order: bool = True) -> d
 
 
 def _validate_retry(value: Any) -> dict[str, Any]:
+    """Validate a bounded retry policy while preserving legacy defaults."""
     if value is None:
-        return {"max_attempts": 1, "backoff_ms": 0, "retry_on": [408, 429, 500, 502, 503, 504]}
+        value = {}
     if not isinstance(value, dict):
         raise ScenarioError("retry must be a mapping")
     _unknown_keys(value, _ALLOWED_RETRY, "retry")
@@ -231,8 +240,44 @@ def _validate_retry(value: Any) -> dict[str, Any]:
         raise ScenarioError("retry.retry_on must be a non-empty list of HTTP status codes")
     if any(isinstance(code, bool) or not isinstance(code, int) or not 100 <= code <= 599 for code in retry_on):
         raise ScenarioError("retry.retry_on entries must be HTTP status codes from 100 to 599")
-    return {"max_attempts": max_attempts, "backoff_ms": backoff_ms, "retry_on": sorted(set(retry_on))}
 
+    max_backoff_ms = _integer(
+        value.get("max_backoff_ms", 60_000),
+        "retry.max_backoff_ms",
+        minimum=0,
+        maximum=300_000,
+    )
+    respect_retry_after = value.get("respect_retry_after", False)
+    if not isinstance(respect_retry_after, bool):
+        raise ScenarioError("retry.respect_retry_after must be a boolean")
+    max_retry_after_ms = _integer(
+        value.get("max_retry_after_ms", 60_000),
+        "retry.max_retry_after_ms",
+        minimum=1,
+        maximum=300_000,
+    )
+    jitter = value.get("jitter", "none")
+    if jitter not in {"none", "full"}:
+        raise ScenarioError("retry.jitter must be 'none' or 'full'")
+    jitter_seed = _integer(
+        value.get("jitter_seed", 0),
+        "retry.jitter_seed",
+        minimum=0,
+        maximum=2_147_483_647,
+    )
+    if jitter == "none" and jitter_seed != 0:
+        raise ScenarioError("retry.jitter_seed requires retry.jitter: full")
+
+    return {
+        "max_attempts": max_attempts,
+        "backoff_ms": backoff_ms,
+        "retry_on": sorted(set(retry_on)),
+        "max_backoff_ms": max_backoff_ms,
+        "respect_retry_after": respect_retry_after,
+        "max_retry_after_ms": max_retry_after_ms,
+        "jitter": jitter,
+        "jitter_seed": jitter_seed,
+    }
 
 
 def _validate_verify_auth(value: Any) -> dict[str, str] | None:
@@ -582,6 +627,21 @@ def scenario_fingerprint(scenario: dict[str, Any]) -> str:
         key: scenario.get(key)
         for key in ("version", "delivery", "retry", "events", "verify")
     }
+
+    # Omit new retry-policy defaults from fingerprints so legacy scenarios retain
+    # their existing baseline identity. Non-default behavior remains fingerprinted.
+    retry_behavior = dict(behavior.get("retry") or {})
+    retry_defaults = {
+        "max_backoff_ms": 60_000,
+        "respect_retry_after": False,
+        "max_retry_after_ms": 60_000,
+        "jitter": "none",
+        "jitter_seed": 0,
+    }
+    for key, default in retry_defaults.items():
+        if retry_behavior.get(key, default) == default:
+            retry_behavior.pop(key, None)
+    behavior["retry"] = retry_behavior
     # Preserve fingerprints created before run_timeout_ms was introduced when the
     # effective budget is unchanged; explicit non-default budgets remain behavior-defining.
     run_timeout_ms = scenario.get("run_timeout_ms", _DEFAULT_RUN_TIMEOUT_MS)
