@@ -487,6 +487,14 @@ def create_server(
                 try:
                     parsed = yaml.safe_load(source)
                     validated = validate_scenario(parsed)
+                    if validated.get("verify"):
+                        verify_host = urlsplit(validated["verify"]["url"]).hostname
+                        try:
+                            verify_loopback = bool(verify_host) and ipaddress.ip_address(verify_host).is_loopback
+                        except ValueError:
+                            verify_loopback = verify_host is not None and verify_host.lower() == "localhost"
+                        if not verify_loopback:
+                            raise ValueError("The local UI accepts verification URLs on localhost or loopback IP addresses only.")
                     serialized = yaml.safe_dump(
                         validated, allow_unicode=True, sort_keys=False, default_flow_style=False
                     )
@@ -499,15 +507,19 @@ def create_server(
                     self._json(200, {"valid": True, "name": validated["name"], "events": len(validated["events"]), "yaml": serialized})
                     return
                 candidate = scenario_file
-                suffix = 2
-                while candidate.exists():
-                    candidate = scenario_root / f"{slug}-copy-{suffix}.yaml"
-                    suffix += 1
                 created = False
                 try:
-                    with candidate.open("x", encoding="utf-8", newline="\\n") as stream:
-                        created = True
-                        stream.write(serialized)
+                    for suffix in range(2, 10_002):
+                        try:
+                            with candidate.open("x", encoding="utf-8", newline="\\n") as stream:
+                                created = True
+                                stream.write(serialized)
+                            break
+                        except FileExistsError:
+                            candidate = scenario_root / f"{slug}-copy-{suffix}.yaml"
+                    else:
+                        self._json(409, {"error": "Could not allocate a unique scenario copy name."})
+                        return
                     saved = load_scenario(candidate)
                 except OSError:
                     if created:
