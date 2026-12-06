@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Improve keyboard focus visibility, announce the selected UI language to assistive technology, and strengthen narrow-screen layout behavior.
+- Add UI regression checks for language state, focus styling, live status regions and responsive breakpoints.
+
+
+## Unreleased
+
 - Allow users to choose a safe filename when saving an edited YAML scenario copy; reject path traversal and filename collisions without overwriting existing files.
 
 - Add live local run progress in the browser console, including per-attempt HTTP status, latency, elapsed time, retry classification and completed-delivery count.
