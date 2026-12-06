@@ -51,15 +51,15 @@ from hookstorm.mcp_diagnostics import (
     _scenario_event_context,
     _scenario_summary,
 )
+from hookstorm.mcp_scenarios import (
+    _load_scenario,
+    _resolve_scenario_path,  # noqa: F401 - compatibility re-export
+    _scenario_root,
+)
 from hookstorm.mcp_selection import (
     _auto_select_provider_source,
     _auto_select_receiver_sources,
     _enabled,
-)
-from hookstorm.mcp_scenarios import (
-    _load_scenario,
-    _resolve_scenario_path,
-    _scenario_root,
 )
 from hookstorm.providers import (
     GitHubWebhookAdapter,
