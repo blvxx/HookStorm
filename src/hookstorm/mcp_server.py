@@ -68,7 +68,7 @@ from hookstorm.mcp_selection import (
 from hookstorm.mcp_timeline import (
     _receiver_timeline,
     _timeline_sort_key,
-    _within_receiver_window as _is_within_receiver_window,
+    _within_receiver_window,
 )
 from hookstorm.providers import (
     GitHubWebhookAdapter,
@@ -1478,8 +1478,8 @@ def create_server(
                     }
                 )
 
-        def _within_receiver_window(timestamp: Any) -> bool | None:
-            return _is_within_receiver_window(timestamp, start_ns=start_ns, end_ns=end_ns)
+        def _provider_timestamp_within_window(timestamp: Any) -> bool | None:
+            return _within_receiver_window(timestamp, start_ns=start_ns, end_ns=end_ns)
 
         provider_evidence: dict[str, Any] | None = None
         provider_timeline: list[dict[str, Any]] = []
@@ -1541,7 +1541,7 @@ def create_server(
                         {
                             "timestamp": external.get("delivered_at"),
                             "timestamp_basis": "github_delivered_at",
-                            "within_receiver_query_window": _within_receiver_window(
+                            "within_receiver_query_window": _provider_timestamp_within_window(
                                 external.get("delivered_at")
                             ),
                             "kind": "provider_delivery_attempt",
@@ -1633,7 +1633,7 @@ def create_server(
                         {
                             "timestamp": created_at,
                             "timestamp_basis": "stripe_event_created_epoch_seconds",
-                            "within_receiver_query_window": _within_receiver_window(created_at),
+                            "within_receiver_query_window": _provider_timestamp_within_window(created_at),
                             "kind": "provider_event_created",
                             "source": "stripe_events_api",
                             "provider": "stripe",
@@ -1712,7 +1712,7 @@ def create_server(
                             {
                                 "timestamp": record.get("timestamp"),
                                 "timestamp_basis": "shopify_delivery_timestamp",
-                                "within_receiver_query_window": _within_receiver_window(
+                                "within_receiver_query_window": _provider_timestamp_within_window(
                                     record.get("timestamp")
                                 ),
                                 "kind": "provider_delivery_attempt",
