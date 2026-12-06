@@ -8,7 +8,8 @@ import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
-from typing import Any, Mapping
+from collections.abc import Mapping
+from typing import Any
 
 import httpx
 
@@ -57,7 +58,7 @@ def _full_jitter_ms(
     upper_bound_ms: int, *, seed: int, event_id: str, duplicate_index: int, attempt: int
 ) -> int:
     """Derive stable jitter from event identity, not task scheduling order."""
-    material = f"{seed}\0{event_id}\0{duplicate_index}\0{attempt}".encode("utf-8")
+    material = f"{seed}\0{event_id}\0{duplicate_index}\0{attempt}".encode()
     value = int.from_bytes(hashlib.sha256(material).digest()[:8], "big")
     return (value * (upper_bound_ms + 1)) // (1 << 64)
 
