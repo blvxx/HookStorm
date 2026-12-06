@@ -994,6 +994,45 @@ def test_replay_attempt_reservation_is_atomic_and_never_released(tmp_path) -> No
         )
 
 
+def test_replay_attempt_state_transitions_are_serialized(tmp_path) -> None:
+    db = tmp_path / "history.sqlite3"
+    claimed, attempt = claim_replay_attempt(
+        "run_source_transition_race",
+        "evt_transition_race",
+        "attempt_transition_race",
+        db,
+    )
+    assert claimed is True
+
+    def transition(state: str):
+        try:
+            return update_replay_attempt(
+                "run_source_transition_race",
+                "evt_transition_race",
+                attempt["attempt_id"],
+                state=state,
+                path=db,
+            )
+        except HistoryError as exc:
+            return exc
+
+    # Both transitions are individually valid from in_progress, but only one
+    # may win. The second caller must observe the committed terminal state.
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(transition, ("verified", "outcome_unknown")))
+
+    successes = [item for item in results if isinstance(item, dict)]
+    failures = [item for item in results if isinstance(item, HistoryError)]
+    assert len(successes) == 1
+    assert len(failures) == 1
+    assert "cannot move backwards" in str(failures[0])
+    final = get_replay_attempt(
+        "run_source_transition_race", "evt_transition_race", db
+    )
+    assert final["state"] in {"verified", "outcome_unknown"}
+
+
+
 def test_history_finds_legacy_linked_replay_runs(tmp_path) -> None:
     db = tmp_path / "history.sqlite3"
     source = make_result("run_source_legacy1")
