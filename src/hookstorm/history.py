@@ -693,6 +693,97 @@ def save_run(result: dict[str, Any], path: str | Path | None = None) -> str:
     return str(result["run_id"])
 
 
+def update_run(result: dict[str, Any], path: str | Path | None = None) -> str:
+    """Update verification metadata for an existing run without changing its execution."""
+    required = ("run_id", "scenario", "started_at", "target", "summary", "deliveries")
+    missing = [key for key in required if key not in result]
+    if missing:
+        raise HistoryError(
+            f"Cannot update incomplete run result; missing: {', '.join(missing)}"
+        )
+
+    _validate_run_result(result, "Run")
+    safe_result = _sanitize_result(result)
+    metrics = result_metrics(safe_result)
+    try:
+        encoded = json.dumps(
+            safe_result, ensure_ascii=False, separators=(",", ":"), allow_nan=False
+        )
+        encoded_bytes = encoded.encode("utf-8")
+    except (TypeError, ValueError, UnicodeEncodeError) as exc:
+        raise HistoryError(f"Cannot serialize run result for history: {exc}") from exc
+    if len(encoded_bytes) > _MAX_HISTORY_RECORD_BYTES:
+        raise HistoryError("Run result exceeds the 10 MiB local history record limit")
+
+    connection = _connect(path)
+    try:
+        _initialize(connection)
+        connection.execute("BEGIN IMMEDIATE")
+        row = connection.execute(
+            "SELECT result_json FROM runs WHERE run_id = ?",
+            (str(result["run_id"]),),
+        ).fetchone()
+        if row is None:
+            raise HistoryError(
+                f"Cannot update run '{result['run_id']}': no matching history record"
+            )
+        try:
+            existing = json.loads(row["result_json"])
+        except (TypeError, ValueError) as exc:
+            raise HistoryError("Cannot update run: stored history result is invalid JSON") from exc
+        if not isinstance(existing, dict):
+            raise HistoryError("Cannot update run: stored history result is not an object")
+
+        def execution_identity(value: dict[str, Any]) -> dict[str, Any]:
+            identity = dict(value)
+            identity.pop("verification", None)
+            identity.pop("idempotency_guard", None)
+            summary = identity.get("summary")
+            if isinstance(summary, dict):
+                summary = dict(summary)
+                summary.pop("success", None)
+                identity["summary"] = summary
+            return identity
+
+        if execution_identity(existing) != execution_identity(safe_result):
+            raise HistoryError(
+                "Cannot update run: execution identity and delivery evidence must remain unchanged"
+            )
+
+        connection.execute(
+            """
+            UPDATE runs SET
+                scenario = ?, started_at = ?, target = ?, success = ?,
+                total_deliveries = ?, passed = ?, failed = ?, attempts = ?,
+                duration_ms = ?, result_json = ?
+            WHERE run_id = ?
+            """,
+            (
+                str(result["scenario"]),
+                str(result["started_at"]),
+                str(result["target"]),
+                int(bool(result["summary"].get("success"))),
+                metrics["total_deliveries"],
+                metrics["passed"],
+                metrics["failed"],
+                metrics["attempts"],
+                metrics["duration_ms"],
+                encoded,
+                str(result["run_id"]),
+            ),
+        )
+        connection.commit()
+    except HistoryError:
+        connection.rollback()
+        raise
+    except sqlite3.Error as exc:
+        connection.rollback()
+        raise HistoryError(f"Cannot update run in HookStorm history: {exc}") from exc
+    finally:
+        connection.close()
+    return str(result["run_id"])
+
+
 def list_runs(
     path: str | Path | None = None,
     *,
