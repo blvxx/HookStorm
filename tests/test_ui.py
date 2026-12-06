@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from importlib.resources import files as package_files
 import threading
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -10,6 +11,15 @@ import pytest
 from hookstorm.config import load_scenario, scenario_fingerprint
 from hookstorm.history import save_investigation, save_run
 from hookstorm.ui import create_server
+
+
+def test_local_ui_html_is_a_packaged_resource() -> None:
+    resource = package_files("hookstorm").joinpath("web", "index.html")
+    assert resource.is_file()
+    html = resource.read_text(encoding="utf-8")
+    assert "HookStorm" in html
+    assert "Local Console" in html
+    assert "Minimal, airy light interface" in html
 
 
 @pytest.fixture
