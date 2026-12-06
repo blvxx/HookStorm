@@ -38,6 +38,7 @@ from hookstorm.ui_html import _INDEX_HTML
 from hookstorm.ui_models import _investigation_view
 
 _MAX_REQUEST_BYTES = 16 * 1024
+_MAX_SCENARIO_IMPORT_BYTES = 256 * 1024
 _RUN_ID_PATTERN = re.compile(r"[A-Za-z0-9_-]{1,128}\Z")
 _SCENARIO_SUFFIXES = {".yaml", ".yml"}
 
@@ -157,6 +158,19 @@ def create_server(
                     for name in template_names
                 ]
                 self._json(200, {"templates": templates})
+                return
+            if path.startswith("/api/scenarios/"):
+                selected = unquote(path[len("/api/scenarios/"):])
+                try:
+                    scenario_file = self._scenario_path(selected)
+                    if scenario_file.stat().st_size > _MAX_SCENARIO_IMPORT_BYTES:
+                        self._json(413, {"error": "Scenario file exceeds the 256 KiB local editor limit."})
+                        return
+                    source = scenario_file.read_text(encoding="utf-8")
+                except (OSError, UnicodeDecodeError, ValueError) as exc:
+                    self._json(404, {"error": str(exc)[:400] or "Scenario file is not available."})
+                    return
+                self._json(200, {"file": scenario_file.name, "yaml": source})
                 return
             if path == "/api/scenarios":
                 items = []
@@ -437,7 +451,7 @@ def create_server(
                 self._json(403, {"error": "Request origin was not accepted."})
                 return
             request_path = urlsplit(self.path).path
-            if request_path not in {"/api/runs", "/api/scenarios", "/api/scenarios/preview", "/api/investigations", "/api/investigations/compare", "/api/preflight"}:
+            if request_path not in {"/api/runs", "/api/scenarios", "/api/scenarios/preview", "/api/scenarios/import/preview", "/api/scenarios/import", "/api/investigations", "/api/investigations/compare", "/api/preflight"}:
                 self._json(404, {"error": "Not found."})
                 return
             media_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
@@ -449,8 +463,9 @@ def create_server(
             except ValueError:
                 self._json(400, {"error": "A valid Content-Length header is required."})
                 return
-            if length <= 0 or length > _MAX_REQUEST_BYTES:
-                self._json(413, {"error": "Request body must be between 1 byte and 16 KiB."})
+            max_request_bytes = _MAX_SCENARIO_IMPORT_BYTES if request_path in {"/api/scenarios/import/preview", "/api/scenarios/import"} else _MAX_REQUEST_BYTES
+            if length <= 0 or length > max_request_bytes:
+                self._json(413, {"error": "Scenario YAML requests are limited to 256 KiB." if max_request_bytes == _MAX_SCENARIO_IMPORT_BYTES else "Request body must be between 1 byte and 16 KiB."})
                 return
             try:
                 payload = json.loads(self.rfile.read(length).decode("utf-8"))
@@ -459,6 +474,53 @@ def create_server(
                 return
             if not isinstance(payload, dict):
                 self._json(400, {"error": "Request body must be a JSON object."})
+                return
+
+            if request_path in {"/api/scenarios/import/preview", "/api/scenarios/import"}:
+                source = payload.get("yaml")
+                if not isinstance(source, str) or not source.strip():
+                    self._json(400, {"error": "Provide YAML scenario text."})
+                    return
+                if len(source.encode("utf-8")) > _MAX_SCENARIO_IMPORT_BYTES:
+                    self._json(413, {"error": "Scenario YAML is limited to 256 KiB."})
+                    return
+                try:
+                    parsed = yaml.safe_load(source)
+                    validated = validate_scenario(parsed)
+                    serialized = yaml.safe_dump(
+                        validated, allow_unicode=True, sort_keys=False, default_flow_style=False
+                    )
+                    slug = re.sub(r"[^a-z0-9]+", "-", validated["name"].lower()).strip("-")[:48].strip("-") or "scenario"
+                    scenario_file = scenario_root / f"{slug}-copy.yaml"
+                except (TypeError, ValueError, yaml.YAMLError) as exc:
+                    self._json(400, {"error": str(exc)[:400]})
+                    return
+                if request_path.endswith("/preview"):
+                    self._json(200, {"valid": True, "name": validated["name"], "events": len(validated["events"]), "yaml": serialized})
+                    return
+                candidate = scenario_file
+                suffix = 2
+                while candidate.exists():
+                    candidate = scenario_root / f"{slug}-copy-{suffix}.yaml"
+                    suffix += 1
+                created = False
+                try:
+                    with candidate.open("x", encoding="utf-8", newline="\\n") as stream:
+                        created = True
+                        stream.write(serialized)
+                    saved = load_scenario(candidate)
+                except OSError:
+                    if created:
+                        candidate.unlink(missing_ok=True)
+                    self._json(500, {"error": "HookStorm could not save the imported scenario copy."})
+                    return
+                except Exception:
+                    if created:
+                        candidate.unlink(missing_ok=True)
+                    logging.getLogger(__name__).exception("Imported scenario failed post-write validation")
+                    self._json(500, {"error": "Imported scenario could not be reloaded safely; no file was kept."})
+                    return
+                self._json(201, {"scenario": {"file": candidate.name, "name": saved["name"], "events": len(saved["events"]), "valid": True}})
                 return
 
             if request_path in {"/api/scenarios", "/api/scenarios/preview"}:
