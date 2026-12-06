@@ -1275,7 +1275,7 @@ def test_local_ui_yaml_editor_requires_a_fresh_preview_before_saving(ui_server) 
 
     assert 'id="yaml-editor-save" type="button" disabled' in html
     assert "let lastYamlPreview = null;" in html
-    assert 'addEventListener("input", invalidateYamlPreview)' in html
+    assert html.count('addEventListener("input", invalidateYamlPreview)') == 2
     assert 'yamlEditorRequest("/api/scenarios/import/preview", {preview: true})' in html
     assert 'lastYamlPreview.source !== $("yaml-editor-source").value' in html
     assert 'lastYamlPreview.filename !== $("yaml-editor-filename").value' in html
