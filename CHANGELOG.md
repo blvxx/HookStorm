@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a compact delivery-attempt timeline to the local run detail view, showing elapsed offset, HTTP status, latency, retry/final state, error category, and retry delay/source while retaining investigation and report actions.
+
 - Add a local YAML editor to load existing scenarios, validate and preview imports through the canonical schema, and save safe copies without overwriting source files. Preserve supported advanced options and reject unknown fields.
 
 - Simplify the guided scenario builder with a beginner-first path and a collapsed Advanced options section for delivery behavior, retries, signatures and receiver verification.
