@@ -130,6 +130,9 @@
     .timeline-title { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; color: #dce7f7; font-size: 11px; font-weight: 650; }
     .timeline-meta { color: #91a0b8; font-size: 10px; line-height: 1.55; margin-top: 4px; overflow-wrap: anywhere; }
     .timeline-reason { color: #e6bd83; font-size: 10px; line-height: 1.5; margin-top: 5px; overflow-wrap: anywhere; }
+    .next-step { margin-top: 10px; padding: 11px 12px; border: 1px solid #e8ebf0; border-radius: 9px; background: #fafbfc; }
+    .next-step strong { display: block; color: #344054; font-size: 11px; font-weight: 700; }
+    .next-step p { margin: 5px 0 0; color: #788294; font-size: 11px; line-height: 1.6; }
     .timeline-retry { color: #9dc5ff; font-size: 10px; line-height: 1.5; margin-top: 4px; }
     .timeline-state { border-radius: 999px; padding: 3px 7px; font-size: 9px; font-weight: 750; letter-spacing: .04em; background: rgba(32,132,103,.13); color: #9cebd0; }
     .timeline-state.retry { background: rgba(100,145,210,.14); color: #a9cbff; }
@@ -1186,6 +1189,17 @@
       "Run history could not be loaded": "Не удалось загрузить историю запусков",
       "The local history database may be unavailable. Check that HookStorm is running, then try again.": "Локальная база истории может быть недоступна. Убедитесь, что HookStorm запущен, и повторите попытку.",
       "Try again": "Повторить",
+      "Suggested next step": "Что проверить дальше",
+      "Check the local receiver process and confirm that the configured host and port are correct.": "Проверьте, что локальный приёмник запущен, а адрес и порт указаны верно.",
+      "The receiver took too long to respond. Inspect its handler and downstream dependencies before increasing the timeout.": "Приёмник слишком долго формировал ответ. Проверьте обработчик и его зависимости, прежде чем увеличивать тайм-аут.",
+      "The receiver may be overloaded or not reading the request promptly. Check its request handling and capacity.": "Приёмник может быть перегружен или медленно читать запрос. Проверьте обработку запросов и доступные ресурсы.",
+      "The configured concurrency may exceed the receiver's capacity. Try a lower concurrency value.": "Возможно, параллельность превышает возможности приёмника. Попробуйте уменьшить concurrency.",
+      "Inspect the HTTP server or proxy configuration; the connection did not follow a valid HTTP exchange.": "Проверьте настройки HTTP-сервера или прокси: обмен не завершился корректным HTTP-ответом.",
+      "The receiver returned an unexpected status. Check the endpoint, authentication, rate limits and server logs.": "Приёмник вернул неожиданный статус. Проверьте endpoint, авторизацию, лимиты запросов и логи сервера.",
+      "The response body could not be read completely. Inspect the receiver response and connection stability.": "Не удалось полностью прочитать тело ответа. Проверьте ответ приёмника и стабильность соединения.",
+      "The response did not match the expected JSON fields. Compare the scenario's expect_json with the receiver's response contract.": "Ответ не совпал с ожидаемыми полями JSON. Сравните expect_json в сценарии с контрактом ответа приёмника.",
+      "The server's Retry-After exceeds max_retry_after_ms, so HookStorm skipped the retry. Review the retry limit and provider policy.": "Retry-After от сервера превышает max_retry_after_ms, поэтому HookStorm пропустил повтор. Проверьте лимит ожидания и политику провайдера.",
+      "Inspect the transport, proxy and receiver logs; the connection failed before a valid response was received.": "Проверьте транспорт, прокси и логи приёмника: соединение завершилось до получения корректного ответа.",
       "Unnamed scenario": "Без названия",
       "Run": "Запуск",
       "PASS": "УСПЕХ",
@@ -1666,6 +1680,54 @@
       }
     }
 
+    function attemptGuidance(attempt) {
+      const category = attempt && attempt.error_category;
+      const status = Number(attempt && attempt.status_code);
+      if (category === "connect_timeout" || category === "connect_error") {
+        return "Check the local receiver process and confirm that the configured host and port are correct.";
+      }
+      if (category === "read_timeout" || category === "timeout") {
+        return "The receiver took too long to respond. Inspect its handler and downstream dependencies before increasing the timeout.";
+      }
+      if (category === "write_timeout" || category === "write_error") {
+        return "The receiver may be overloaded or not reading the request promptly. Check its request handling and capacity.";
+      }
+      if (category === "pool_timeout") {
+        return "The configured concurrency may exceed the receiver's capacity. Try a lower concurrency value.";
+      }
+      if (category === "protocol_error" || category === "proxy_error") {
+        return "Inspect the HTTP server or proxy configuration; the connection did not follow a valid HTTP exchange.";
+      }
+      if (category === "http_status" || (!category && attempt && attempt.expected_status === false && Number.isFinite(status) && status > 0)) {
+        if (status === 401 || status === 403) {
+          return "The receiver rejected the request. Check the test receiver's authentication and authorization configuration.";
+        }
+        if (status === 404) {
+          return "The receiver did not find this route. Check the local endpoint path and HTTP method.";
+        }
+        if (status === 429) {
+          return "The receiver is rate-limiting requests. Check its limits and reduce delivery concurrency or adjust retry policy.";
+        }
+        if (status >= 500) {
+          return "The receiver or a downstream service returned a server error. Inspect its logs and dependencies.";
+        }
+        return "The receiver returned an unexpected status. Check the endpoint, authentication, rate limits and server logs.";
+      }
+      if (category === "response_read") {
+        return "The response body could not be read completely. Inspect the receiver response and connection stability.";
+      }
+      if (category === "response_validation") {
+        return "The response did not match the expected JSON fields. Compare the scenario's expect_json with the receiver's response contract.";
+      }
+      if (category === "retry_after_limit") {
+        return "The server's Retry-After exceeds max_retry_after_ms, so HookStorm skipped the retry. Review the retry limit and provider policy.";
+      }
+      if (category && category !== "http_status") {
+        return "Inspect the transport, proxy and receiver logs; the connection failed before a valid response was received.";
+      }
+      return null;
+    }
+
     function renderRun(run) {
       detailBox.hidden = false;
       detailBox.replaceChildren();
@@ -1719,6 +1781,15 @@
         card.appendChild(timeline);
         const latest = (delivery.attempts || []).slice(-1)[0];
         if (latest && latest.error) card.appendChild(node("div", "help", latest.error));
+        if (!delivery.passed && latest) {
+          const nextStepText = attemptGuidance(latest);
+          if (nextStepText) {
+            const nextStep = node("div", "next-step");
+            nextStep.appendChild(node("strong", "", "Suggested next step"));
+            nextStep.appendChild(node("p", "", nextStepText));
+            card.appendChild(nextStep);
+          }
+        }
         const investigateButton = node("button", "secondary", "Investigate this event");
         investigateButton.type = "button";
         investigateButton.style.marginTop = "10px";
