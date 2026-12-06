@@ -666,7 +666,7 @@ def save_run(result: dict[str, Any], path: str | Path | None = None) -> str:
         _initialize(connection)
         connection.execute(
             """
-            INSERT OR REPLACE INTO runs (
+            INSERT INTO runs (
                 run_id, scenario, started_at, target, success,
                 total_deliveries, passed, failed, attempts, duration_ms, result_json
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
