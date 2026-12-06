@@ -9,6 +9,7 @@
 - Version the SQLite history schema with `PRAGMA user_version`; upgrade legacy unversioned databases transactionally and reject databases created by newer schema versions without mutation.
 - Extract bounded sanitized delivery-history search from the MCP server into a focused helper module, preserving the public tool name, arguments, result shape, and filtering behavior.
 - Move read-only GitHub webhook delivery and Stripe Event MCP tool registration into `mcp_provider_tools.py`, keeping provider adapters, correlation callbacks, tool schemas, and result contracts unchanged.
+- Move read-only Shopify app-log MCP tool registration into `mcp_shopify_tools.py`, preserving its filters, local-run correlation, result metadata, and CLI-backed read-only behavior.
 
 
 ## 0.1.0a5 — CI integrations and provider signatures (2026-12-04)
