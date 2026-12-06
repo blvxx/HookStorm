@@ -15,8 +15,8 @@ The roadmap is the single source of truth for priorities. Do not invent a parall
 
 - Product: local-first webhook reliability testing and evidence-bounded incident investigation.
 - Strategic model: **one Python execution core with CLI, browser UI, optional desktop, pytest, GitHub Action, and MCP interfaces**.
-- Current phase: **Phase 1 — Core hardening**.
-- Do not start hosted SaaS, rewrite the engine, or add unrelated feature families while Phase 1 is active.
+- Current phase: **Phase 2 — Guided local workflow**. Phase 1 — Core hardening — is complete; the roadmap is authoritative for the remaining Phase 2 acceptance gates and the transition to Phase 3.
+- Do not start hosted SaaS, rewrite the engine, or add unrelated feature families while Phase 2 is active.
 
 ## Non-negotiable engineering rules
 
