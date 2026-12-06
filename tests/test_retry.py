@@ -10,6 +10,7 @@ from hookstorm.retry import calculate_retry_delay, classify_request_error, parse
 
 def test_parse_retry_after_delta_seconds() -> None:
     assert parse_retry_after("12") == 12_000
+    assert parse_retry_after("99999999999") == 99_999_999_999_000
 
 
 def test_parse_retry_after_http_date() -> None:
