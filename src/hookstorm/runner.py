@@ -21,6 +21,7 @@ import httpx
 from hookstorm import __version__
 from hookstorm.config import scenario_fingerprint
 from hookstorm.json_safety import JSONNestingError, ensure_json_nesting_depth
+from hookstorm.retry import calculate_retry_delay, classify_request_error
 from hookstorm.safety import (
     TargetResolution,
     UnsafeTargetError,
@@ -632,6 +633,7 @@ async def run_scenario(
                         "expected_json": expected_json is None,
                         "passed": False,
                     }
+                    retry_decision = None
                     if injected_fault is not None:
                         outcome["injected_fault"] = injected_fault
                     try:
@@ -685,13 +687,41 @@ async def run_scenario(
                                 outcome["passed"] = (
                                     outcome["expected_status"] and outcome["expected_json"]
                                 )
+                                if not outcome["expected_status"]:
+                                    outcome["error_category"] = "http_status"
+                                elif response_body is None:
+                                    outcome["error_category"] = "response_read"
+                                elif not outcome["expected_json"]:
+                                    outcome["error_category"] = "response_validation"
                                 retryable = response.status_code in retry["retry_on"]
-                    except (httpx.TimeoutException, TimeoutError):
+                                if retryable and attempt < retry["max_attempts"]:
+                                    retry_decision = calculate_retry_delay(
+                                        retry,
+                                        attempt=attempt,
+                                        event_id=event["event_id"],
+                                        duplicate_index=duplicate_index,
+                                        retry_after_header=response.headers.get("Retry-After"),
+                                    )
+                                    if retry_decision.exceeds_limit:
+                                        outcome["error_category"] = "retry_after_limit"
+                                        outcome["error"] = (
+                                            "Retry-After exceeds configured max_retry_after_ms; "
+                                            "retry skipped"
+                                        )
+                                        retryable = False
+                    except (httpx.TimeoutException, TimeoutError) as exc:
                         outcome["latency_ms"] = round(
                             (time.perf_counter() - started_attempt) * 1000, 2
                         )
                         outcome["error"] = "request timed out"
+                        outcome["error_category"] = classify_request_error(exc)
                         retryable = True
+                        retry_decision = calculate_retry_delay(
+                            retry,
+                            attempt=attempt,
+                            event_id=event["event_id"],
+                            duplicate_index=duplicate_index,
+                        )
                     except httpx.RequestError as exc:
                         outcome["latency_ms"] = round(
                             (time.perf_counter() - started_attempt) * 1000, 2
@@ -706,14 +736,22 @@ async def run_scenario(
                             )
                         else:
                             outcome["error"] = f"request error: {type(exc).__name__}"
+                        outcome["error_category"] = classify_request_error(exc)
                         retryable = True
+                        retry_decision = calculate_retry_delay(
+                            retry,
+                            attempt=attempt,
+                            event_id=event["event_id"],
+                            duplicate_index=duplicate_index,
+                        )
+                    if retryable and attempt < retry["max_attempts"] and retry_decision is not None:
+                        outcome["retry_delay_ms"] = retry_decision.delay_ms
+                        outcome["retry_delay_source"] = retry_decision.source
                     attempts.append(outcome)
                     if not retryable or attempt >= retry["max_attempts"]:
                         break
-                    if retry["backoff_ms"]:
-                        await asyncio.sleep(
-                            min(retry["backoff_ms"] * (2 ** (attempt - 1)), 60_000) / 1000
-                        )
+                    if retry_decision is not None and retry_decision.delay_ms:
+                        await asyncio.sleep(retry_decision.delay_ms / 1000)
 
                 last = attempts[-1]
                 delivery_result = {

@@ -66,10 +66,32 @@ For `standard_webhooks`, `HOOKSTORM_SECRET` must use the Standard Webhooks `whse
 | Field | Default | Constraints / behavior |
 |---|---|---|
 | max_attempts | 1 | Total tries per delivery, 1–10 (including the first request). |
-| backoff_ms | 0 | Base exponential backoff, 0–60,000 ms; each actual wait is capped at 60 seconds. |
+| backoff_ms | 0 | Base exponential backoff, 0–60,000 ms. |
+| max_backoff_ms | 60000 | Maximum client-calculated exponential wait, 0–300,000 ms. |
 | retry_on | [408, 429, 500, 502, 503, 504] | HTTP statuses that trigger another attempt. Timeouts and transport errors are retried while attempts remain. |
+| respect_retry_after | false | When true, use a valid response `Retry-After` delta-seconds or HTTP-date when it is longer than the client backoff. Disabled by default to preserve legacy scenario behavior. |
+| max_retry_after_ms | 60000 | Maximum accepted server-requested wait, 1–300,000 ms. A larger `Retry-After` fails closed and the retry is skipped; HookStorm does not retry earlier than the requested interval. |
+| jitter | none | Optional `full` jitter chooses a deterministic delay from zero to the exponential-backoff bound. |
+| jitter_seed | 0 | Integer seed (0–2,147,483,647); may be changed only when `jitter: full`. |
 
-Backoff grows exponentially as backoff_ms * 2^(attempt - 1), capped at 60 seconds per wait. Retries preserve the event ID and request body. `delivery.fault_injection` is an optional deterministic test plan: `connect_error_attempts` fails locally before an HTTP request is sent; `response_loss_attempts` sends the HTTP request to the receiver, lets it process and respond, then discards the response before HookStorm observes it. Each list accepts unique attempt numbers from 1 through `retry.max_attempts`; the two fault types cannot target the same attempt. A per-event `fault_injection` object replaces the global fault plan for that event. This is a client-side simulation for repeatable tests, not a network proxy or proof of a real packet drop; use the `/webhook/commit-then-drop` demo route to exercise a real receiver-side TCP close. The ready-to-run [`examples/deterministic-fault-injection.yaml`](../examples/deterministic-fault-injection.yaml) first injects a pre-send connection error, then suppresses an acknowledgement after the receiver processes the request, and finally verifies one persisted business effect. For timestamped signing formats (Stripe and Standard Webhooks), HookStorm regenerates the timestamp and signature for each attempt. HookStorm rejects scenarios whose worst-case delivery attempts exceed 20,000.
+When enabled, HTTP `Retry-After` accepts delta-seconds and HTTP-date. Invalid values are ignored. If a valid value exceeds `max_retry_after_ms`, the current attempt is classified as `retry_after_limit` and no retry is sent. The raw header is never copied into reports or history.
+
+Backoff grows exponentially as `backoff_ms * 2^(attempt - 1)`, bounded by `max_backoff_ms`. Full jitter is derived from the configured seed, event ID, duplicate index, and attempt number; it is therefore reproducible and independent of concurrent task scheduling. If a valid `Retry-After` is longer than the client delay, the server-requested interval is used. The scenario's worst-case run-time estimate includes the configured maximum accepted retry interval.
+
+Example opt-in policy:
+
+~~~yaml
+retry:
+  max_attempts: 4
+  backoff_ms: 250
+  max_backoff_ms: 10000
+  respect_retry_after: true
+  max_retry_after_ms: 30000
+  jitter: full
+  jitter_seed: 42
+~~~
+
+Existing scenarios that omit these options retain the previous retry behavior and scenario fingerprint. Each retry preserves the event ID and request body. `delivery.fault_injection` is an optional deterministic test plan: `connect_error_attempts` fails locally before an HTTP request is sent; `response_loss_attempts` sends the HTTP request to the receiver, lets it process and respond, then discards the response before HookStorm observes it. Each list accepts unique attempt numbers from 1 through `retry.max_attempts`; the two fault types cannot target the same attempt. A per-event `fault_injection` object replaces the global fault plan for that event. This is a client-side simulation for repeatable tests, not a network proxy or proof of a real packet drop; use the `/webhook/commit-then-drop` demo route to exercise a real receiver-side TCP close. The ready-to-run [`examples/deterministic-fault-injection.yaml`](../examples/deterministic-fault-injection.yaml) first injects a pre-send connection error, then suppresses an acknowledgement after the receiver processes the request, and finally verifies one persisted business effect. For timestamped signing formats (Stripe and Standard Webhooks), HookStorm regenerates the timestamp and signature for each attempt. HookStorm rejects scenarios whose worst-case delivery attempts exceed 20,000.
 
 ## Business-state verification
 

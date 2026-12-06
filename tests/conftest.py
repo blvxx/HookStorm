@@ -127,6 +127,8 @@ def receiver() -> Iterator[tuple[str, dict]]:
                     "ok": True,
                     "metadata": {"delivery": {"accepted": True, "sequence": 7}},
                 }
+            elif self.path == "/retry-after" and state["attempts"][delivery_key] == 1:
+                status, payload = 503, {"retry": True}
             elif self.path == "/flaky" and state["attempts"][delivery_key] == 1:
                 status, payload = 503, {"retry": True}
             elif self.path.startswith("/signature/"):
@@ -227,6 +229,8 @@ def receiver() -> Iterator[tuple[str, dict]]:
             encoded = json.dumps(payload).encode()
             self.send_response(status)
             self.send_header("Content-Type", "application/json")
+            if self.path == "/retry-after" and status == 503:
+                self.send_header("Retry-After", "2")
             self.send_header("Content-Length", str(len(encoded)))
             self.end_headers()
             self.wfile.write(encoded)

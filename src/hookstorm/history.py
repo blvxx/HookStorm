@@ -14,6 +14,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from hookstorm.json_safety import JSONNestingError, ensure_json_nesting_depth
+from hookstorm.retry import ERROR_CATEGORIES, RETRY_DELAY_SOURCES
 
 _DEFAULT_DB = Path.home() / ".hookstorm" / "history.sqlite3"
 _MEMORY_DB_URI = "file:hookstorm_history?mode=memory&cache=shared"
@@ -208,8 +209,9 @@ def _sanitize_result(result: dict[str, Any]) -> dict[str, Any]:
         "signature_provider", "passed"
     )
     attempt_keys = (
-        "attempt", "elapsed_ms", "status_code", "latency_ms", "error",
+        "attempt", "elapsed_ms", "status_code", "latency_ms", "error", "error_category",
         "expected_status", "expected_json", "passed", "injected_fault",
+        "retry_delay_ms", "retry_delay_source",
     )
     sanitized = {
         key: result[key]
@@ -435,6 +437,24 @@ def _validate_run_result(result: dict[str, Any], label: str) -> None:
                 raise HistoryError(
                     f"{attempt_label}.injected_fault must be connect_error or response_loss"
                 )
+            if "error_category" in attempt:
+                if (
+                    not isinstance(attempt["error_category"], str)
+                    or attempt["error_category"] not in ERROR_CATEGORIES
+                ):
+                    raise HistoryError(f"{attempt_label}.error_category is not a supported category")
+            if "retry_delay_ms" in attempt:
+                _require_non_negative_integer(
+                    attempt["retry_delay_ms"],
+                    f"{attempt_label}.retry_delay_ms",
+                    maximum=300_000,
+                )
+            if "retry_delay_source" in attempt:
+                if (
+                    not isinstance(attempt["retry_delay_source"], str)
+                    or attempt["retry_delay_source"] not in RETRY_DELAY_SOURCES
+                ):
+                    raise HistoryError(f"{attempt_label}.retry_delay_source is not supported")
 
         final_attempt_passed = attempts[-1].get("passed")
         if (

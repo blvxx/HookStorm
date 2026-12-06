@@ -1,0 +1,250 @@
+# Дорожная карта HookStorm
+
+**Владелец продукта:** blvxx  
+**Статус продукта:** alpha  
+**Текущая версия исходников на момент фиксации плана:** 0.1.0a5  
+**Дата фиксации плана:** 6 декабря 2026  
+**Главный планируемый путь:** единый Python engine → CLI и локальный интерфейс → desktop-приложение, с профессиональными возможностями расследования и MCP.
+
+> Этот документ — источник истины для приоритетов и фаз развития HookStorm. Он описывает целевое состояние и критерии завершения, а не утверждает, что запланированные возможности уже реализованы. Фактическое состояние каждой задачи должно подтверждаться кодом, тестами, CI и/или опубликованным релизом.
+
+## 1. Видение продукта
+
+**HookStorm — локальная инженерная платформа для проверки надёжности webhook-интеграций, воспроизведения сбоев, проверки идемпотентности и расследования проблем доставки.**
+
+HookStorm должен одинаково хорошо обслуживать два сценария:
+
+1. Разработчик запускает готовый локальный тест, получает понятный результат и не обязан знать YAML или внутреннюю архитектуру HTTP.
+2. Инженер описывает точный YAML-сценарий, подключает HookStorm к pytest/CI или использует MCP для расследования с доказательствами и явными ограничениями.
+
+CLI, локальная Web UI, desktop shell, pytest-плагин, GitHub Action и MCP должны использовать **одно Python-ядро**. Нельзя создавать отдельный движок доставки или параллельно реализовывать retry/validation/security в интерфейсах.
+
+## 2. Продуктовые принципы и неизменяемые границы
+
+1. **Local-first.** Локальный loopback — безопасный путь по умолчанию. Удалённая цель требует явного opt-in. Не ослаблять защиту SSRF/DNS rebinding ради удобства.
+2. **Один execution core.** Валидация сценариев, доставка, повторы, подписи, проверки, история и политика безопасности принадлежат Python core.
+3. **Детерминированность.** Fault injection, задержки, порядок и случайные вариации должны воспроизводиться. Если используется jitter, он должен поддерживать фиксированный seed и явно отражаться в результате.
+4. **Evidence before conclusions.** Наблюдение провайдера, запись receiver и локальный запуск — разные типы свидетельств. Отсутствие записи не доказывает отсутствие действия. Не подтверждать root cause без достаточных, согласованных receiver-side evidence.
+5. **Read-only by default.** Исследование источников не должно менять состояние. Replay — отдельное действие с явным подтверждением, ограничениями цели и проверками бизнес-состояния.
+6. **Privacy by design.** Не сохранять payload, сырые response body, заголовки авторизации или секреты в истории и стандартных отчётах. Новые поля должны проходить whitelist/redaction review.
+7. **No production claims without proof.** Локальное демо, synthetic fixtures и CI не равны production deployment или независимому пользовательскому подтверждению.
+8. **Backward compatibility.** Изменение формата YAML, result JSON, SQLite history или публичных CLI/API команд требует оценки совместимости, миграции/версии схемы и тестов.
+9. **Human-readable UX.** Сложные опции должны иметь безопасные значения по умолчанию, ясные подсказки и actionable errors. Продвинутый YAML/CLI остаётся доступен.
+10. **No feature inflation.** Новые крупные направления не вытесняют текущую фазу без записанного решения и обоснования.
+
+## 3. Архитектурная целевая модель
+
+- **Core:** config/schema validation, safety, runner, retry policy, signing, assertions, history, reports.
+- **Interfaces:** CLI, local HTTP API / browser UI, optional desktop shell, pytest plugin, GitHub Action.
+- **Investigation:** provider adapters, receiver evidence adapters, correlation, consistency analysis, investigation exports.
+- **MCP:** интерфейс над существующими domain operations; никаких скрытых обходов безопасности и отдельной логики исполнения.
+- **Storage:** локальные сценарии, SQLite history и явный экспорт/импорт. Облачная синхронизация не входит в текущую стратегию.
+
+Рефакторинг должен сохранять границы: UI не импортирует внутренности runner напрямую там, где можно использовать application/service API; MCP tools должны быть тонкими адаптерами к проверяемым операциям; доменная логика не должна зависеть от Qt или HTTP handler.
+
+## 4. Приоритеты и фазы
+
+### Phase 1 — Core hardening (текущий фокус)
+
+**Цель:** укрепить существующее ядро и подготовить кодовую базу к безопасному расширению.
+
+Объём работ:
+
+- [ ] Аудит retry, timeout, cancellation, concurrency, response handling и fault injection.
+- [ ] Добавить управляемую retry policy: ограниченный exponential backoff, поддержка HTTP `Retry-After`, настраиваемый jitter с воспроизводимым seed.
+- [ ] Проверять и фиксировать вычисленную задержку повтора, её источник и факт ограничения верхним пределом.
+- [ ] Классифицировать сетевые и прикладные ошибки без записи чувствительных данных.
+- [ ] Проверить абсолютные deadline для delivery, verification и всего run.
+- [ ] Усилить тесты на повторные попытки, concurrency, отмену задач, медленные/бесконечные ответы, некорректные заголовки и крайние случаи.
+- [ ] Провести аудит fingerprint и совместимости сценариев при добавлении новых retry-параметров.
+- [ ] Провести аудит SQLite history: schema/versioning, старые базы, атомарные обновления и приватные права файлов.
+- [ ] Разделить крупные UI/MCP-модули на логические части без изменения публичного поведения; делать это отдельными небольшими шагами.
+- [ ] Проверить, что CI подтверждает тесты, lint, wheel/sdist build и clean-install smoke test.
+
+**Правила retry policy:**
+
+- Сохранить старое поведение при отсутствии новых опций.
+- Не использовать случайность без явного включения.
+- Jitter должен быть воспроизводим при заданном seed, включая параллельные события.
+- `Retry-After` поддерживает delta-seconds и HTTP-date.
+- Соблюдать установленный верхний предел ожидания; если серверный интервал ограничен настройкой, явно сообщать об этом в метаданных попытки и документации.
+- Не делать паузу после последней попытки.
+- Рассчитывать worst-case run duration с учётом допустимых задержек retry.
+- Не менять event ID, payload и идемпотентную идентичность между попытками.
+
+**Критерии завершения Phase 1:**
+
+- все существующие тесты проходят;
+- новые retry policy cases покрыты unit и integration tests;
+- старые YAML сценарии продолжают валидироваться без изменений;
+- новые параметры строго валидируются, неизвестные поля отклоняются;
+- CI green на поддерживаемой матрице;
+- history не сохраняет секреты, payload или сырые response данные;
+- крупные рефакторинги не меняют внешнее поведение и сопровождаются регрессионными тестами;
+- документация описывает точную семантику задержек, deadline и error categories.
+
+### Phase 2 — Guided local workflow
+
+**Цель:** сделать первый успешный тест понятным без знания YAML и командной строки.
+
+- [ ] Scenario Builder: формы для event, target, signature, retry, duplicate, order и verification.
+- [ ] Встроенные шаблоны для generic, Stripe, GitHub, Shopify, Standard Webhooks, Slack и Telegram.
+- [ ] Редактор/предпросмотр YAML с проверкой до сохранения.
+- [ ] Явное разделение безопасной local цели и удалённой authorized staging цели.
+- [ ] Прогресс выполнения: событие, попытка, HTTP status, время, retry reason.
+- [ ] Чёткие пустые состояния, ошибки и подсказки следующего действия.
+- [ ] Импорт существующих YAML-сценариев без потери неизвестных неподдерживаемых UI полей; продвинутые поля сохраняются через advanced YAML editor.
+- [ ] Полные UI tests для startup, scenario selection, preflight, run, history и downloads.
+
+**Критерии завершения:**
+
+- новичок проходит quickstart без ручного редактирования YAML;
+- advanced YAML workflow остаётся доступен;
+- UI не содержит собственного execution/retry engine;
+- local server остаётся loopback-only и проверяет допустимые Host/Origin;
+- тесты подтверждают безопасность и сценарий первого запуска.
+
+### Phase 3 — Investigation 2.0
+
+**Цель:** сделать расследование событий наглядным, объяснимым и основанным на источниках.
+
+- [ ] Единая временная шкала provider, receiver, local run и trace observations.
+- [ ] Correlation graph: event ID, provider delivery ID, request ID, trace ID и local run ID.
+- [ ] Отображение источника, времени, полноты, identity match и ограничений каждого доказательства.
+- [ ] Чёткие состояния: consistent, conflicting, incomplete, insufficient evidence.
+- [ ] Не показывать искусственный confidence score без валидированной методики.
+- [ ] Incident report: facts, contradictions, confirmed receiver error, unknowns, evidence coverage, safe next steps.
+- [ ] Шаблоны расследований для invalid signature, duplicate payment/order, missed acknowledgement, ordering, timeout и downstream failure.
+- [ ] Сравнение инцидентов и повторяющиеся finding IDs с точной ссылкой на источник.
+
+**Критерии завершения:**
+
+- каждый факт в отчёте имеет источник и identity relation;
+- конфликтующие источники блокируют категоричные выводы;
+- provider observations не выдаются за receiver-side root cause;
+- export не содержит payload, secrets, auth headers и raw response bodies;
+- replay не запускается из read-only investigation.
+
+### Phase 4 — Desktop beta
+
+**Цель:** выпустить удобное устанавливаемое приложение без второго движка.
+
+- [ ] Довести текущий PySide6 + Qt WebEngine prototype до надёжного lifecycle.
+- [ ] Проверить запуск/остановку local engine, ephemeral loopback port, ошибки старта и graceful shutdown.
+- [ ] Убедиться, что после закрытия окна не остаётся случайного server process/listener.
+- [ ] Сделать управляемые каталоги scenarios, evidence и history; видимые пути и понятный backup/export.
+- [ ] Показать status/readiness локального engine.
+- [ ] Собрать self-contained Windows build и installer; проверить на чистой Windows VM без глобального Python.
+- [ ] Проверить обновление и удаление, не стирая пользовательские сценарии/историю без явного согласия.
+- [ ] Сравнить PySide6 с Tauri + Python sidecar только на базе измеренной сборки, lifecycle и затрат поддержки.
+- [ ] После Windows beta оценить macOS/Linux packaging.
+
+**Критерии завершения:**
+
+- чистая установка и удаление воспроизводимы;
+- приложение запускается без заранее установленного Python;
+- остановка закрывает принадлежащие приложению процессы;
+- core и CLI продолжают работать независимо от desktop;
+- Qt остаётся optional dependency для CLI пользователей.
+
+### Phase 5 — Developer ecosystem and release quality
+
+**Цель:** сделать HookStorm простым для установки и внедрения в существующие engineering workflows.
+
+- [ ] Синхронизировать версию, CHANGELOG, tag и release assets.
+- [ ] Включить PyPI Trusted Publishing только после настройки и проверки владельца project name, GitHub environment и OIDC.
+- [ ] Укрепить GitHub Action: pin версии, отчёты, примеры и workflow security.
+- [ ] Поддерживать pytest plugin и generated CI templates с обратной совместимостью.
+- [ ] Добавить официальные MCP compatibility smoke tests.
+- [ ] Рассмотреть PR annotations и дополнительные CI форматы только при подтверждённом спросе.
+- [ ] Публиковать SBOM/provenance и подпись артефактов после определения подходящего процесса.
+- [ ] Согласовать Linux/macOS/Windows package matrix.
+
+**Критерии завершения:**
+
+- clean install из опубликованного package работает;
+- release assets соответствуют tag/version/commit;
+- CI action устанавливает точную закреплённую версию;
+- PyPI publish, если включён, использует Trusted Publishing/OIDC и защищённое environment;
+- release notes и known limitations актуальны.
+
+### Phase 6 — Independent validation and expansion
+
+**Цель:** проверить, что HookStorm полезен независимым инженерным командам, прежде чем увеличивать продуктовый масштаб.
+
+- [ ] Провести hands-on тесты с разработчиками Python backend и командами, владеющими webhook receivers.
+- [ ] Зафиксировать проблемы установки и первого запуска.
+- [ ] Получить сценарии из изолированных тестовых или staging окружений.
+- [ ] Измерить, обнаруживает ли HookStorm пробелы в существующих тестах.
+- [ ] Проверить повторное использование: добавлен ли сценарий в CI/предрелизный workflow.
+- [ ] Сформировать приоритеты по наблюдаемой обратной связи, а не по числу идей.
+- [ ] Только после повторяющейся потребности оценивать proxy mode, multi-language SDK, plugins, team collaboration или hosted service.
+
+**Критерии завершения:**
+
+- есть задокументированные независимые hands-on результаты;
+- обратная связь отделена от предположений;
+- известны основные причины отказа от повторного использования;
+- решение о расширении платформы содержит подтверждённое обоснование.
+
+## 5. Отдельный исследовательский backlog (не блокирует текущие фазы)
+
+| Идея | Возможная ценность | Условие рассмотрения |
+|---|---|---|
+| Local traffic replay proxy | Более реалистичные TCP/TLS/connection fault сценарии | После Phase 1; отдельная threat model |
+| OpenAPI / JSON Schema import | Контрактные проверки и генерация сценариев | После базовых assertions и Scenario Builder |
+| PR annotations / SARIF | Удобнее CI feedback | После стабилизации result schema |
+| Plugin architecture | Пользовательские adapters/assertions | После стабилизации extension API |
+| Distributed/load scenarios | Поведение при большом потоке событий | Нужны bounded resource model и отдельные safety controls |
+| Multi-language SDKs | Python, JS, Go, Java receivers | После независимой проверки спроса |
+| Team workspaces / hosted service | Совместная история и отчёты | Не начинать до подтверждения спроса и отдельной security/operations модели |
+
+## 6. Что не входит в текущую стратегию
+
+- превращение HookStorm в webhook relay, inbox, message broker или замену provider delivery infrastructure;
+- обещание exactly-once delivery;
+- автоматическое изменение production систем;
+- автоматический replay production событий;
+- hosted SaaS, облачная синхронизация и хранение клиентских payload до отдельного решения;
+- переписывание существующего Python execution engine на JavaScript/Rust ради desktop UI;
+- AI-generated root cause без источников и проверяемых доказательств.
+
+## 7. Definition of Done для любой задачи
+
+Задача считается завершённой только при выполнении применимых пунктов:
+
+1. Реализация находится в правильном слое архитектуры.
+2. Добавлены unit/integration/regression tests.
+3. Существующее поведение и обратная совместимость проверены.
+4. Ошибки, таймауты и граничные условия имеют определённое поведение.
+5. Секреты, payload и private metadata защищены.
+6. Документация и примеры обновлены.
+7. Lint, тесты, package build и относящиеся к задаче CI проходят.
+8. Статус задокументирован как implemented, tested, released или planned — без подмены одного другим.
+
+## 8. Журнал выполнения
+
+Обновлять этот раздел после каждого существенного этапа. Не отмечать задачу выполненной только потому, что изменён план или написан код — нужна проверка.
+
+### 2026-12-06 — план зафиксирован
+
+- Создана единая шестифазная дорожная карта.
+- Установлен текущий фокус: Phase 1 — Core hardening.
+- План включает retry policy, error classification, history compatibility, UI/MCP modularization и CI quality gates.
+- Фактическая реализация Phase 1 ещё не подтверждена этим документом; её статус обновляется отдельными коммитами и результатами CI.
+
+### 6 декабря 2026 — первый инкремент Phase 1 (PR #123)
+
+**Реализовано в PR-ветке; ещё не выпущено в релиз:**
+
+- Добавлен отдельный модуль retry policy: ограниченный exponential backoff, опциональный разбор `Retry-After` (delta-seconds и HTTP-date) и детерминированный full jitter на основе seed/event/duplicate/attempt.
+- Добавлено ограничение максимального серверного ожидания. Если корректный `Retry-After` превышает лимит, HookStorm пропускает повтор, а не отправляет его раньше запрошенного срока.
+- Сохранено старое поведение повторов и прежние scenario fingerprints, когда новые параметры отсутствуют или имеют значения по умолчанию.
+- Добавлена стабильная классификация транспортных, HTTP- и response-ошибок; метаданные задержки повтора показываются в HTML, JSON history и JUnit.
+- Расширена history-санитизация через строгий allowlist; исходный заголовок Retry-After не сохраняется.
+- Добавлены unit-, runner-, config- и history-тесты; описан новый YAML-формат retry.
+- Добавлены AI entry points для AGENTS, Claude Code, Gemini CLI, GitHub Copilot, Cursor и Windsurf. Все ссылаются на эту дорожную карту и `AGENTS.md`, не создавая отдельных планов.
+
+**Подтверждение проверок:** полная CI-матрица и webhook-scenario workflow успешно прошли на кодовом коммите [`5b9fe016`](https://github.com/blvxx/HookStorm/commit/5b9fe01605c632b4740fce27a988bfa64ffcc9eb): Linux/Python 3.11–3.14, Windows/Python 3.12, macOS/Python 3.12, сборка пакетов, проверка метаданных, clean-install smoke tests, MCP tests и webhook scenarios. Последующая вершина PR добавляет только AI instruction entry points; её отдельный CI указан в [PR #123](https://github.com/blvxx/HookStorm/pull/123).
+
+**Phase 1 остаётся в работе.** Инкремент retry реализован и проверен CI, но ещё не выпущен. Остались явная проверка/тест совместимости со старой SQLite history, постепенная модульная декомпозиция большой local UI и MCP server без изменения поведения, а также дополнительные крайние случаи, которые выявит аудит. Не отмечать Phase 1 завершённой, пока не выполнены все критерии приёмки выше.

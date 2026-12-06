@@ -1135,3 +1135,76 @@ def test_telegram_invalid_secret_token_is_rejected_before_network(receiver, secr
     with pytest.raises(ValueError, match="Telegram secret tokens"):
         asyncio.run(run_scenario(data, base, secret=secret))
     assert state["requests"] == []
+
+
+
+def test_retry_after_header_controls_retry_wait(receiver, monkeypatch) -> None:
+    base, state = receiver
+    sleep_calls: list[float] = []
+
+    async def record_sleep(delay: float) -> None:
+        sleep_calls.append(delay)
+
+    monkeypatch.setattr("hookstorm.runner.asyncio.sleep", record_sleep)
+    result = asyncio.run(
+        run_scenario(
+            scenario(
+                retry={
+                    "max_attempts": 2,
+                    "backoff_ms": 10,
+                    "respect_retry_after": True,
+                    "max_retry_after_ms": 5_000,
+                }
+            ),
+            f"{base}/retry-after",
+        )
+    )
+
+    attempts = result["deliveries"][0]["attempts"]
+    assert result["summary"]["success"] is True
+    assert len(attempts) == 2
+    assert attempts[0]["retry_delay_ms"] == 2_000
+    assert attempts[0]["retry_delay_source"] == "retry_after"
+    assert sleep_calls == [2.0]
+    assert len(state["requests"]) == 2
+
+
+def test_retry_after_above_limit_skips_retry(receiver) -> None:
+    base, state = receiver
+    result = asyncio.run(
+        run_scenario(
+            scenario(
+                retry={
+                    "max_attempts": 2,
+                    "backoff_ms": 10,
+                    "respect_retry_after": True,
+                    "max_retry_after_ms": 1_000,
+                }
+            ),
+            f"{base}/retry-after",
+        )
+    )
+    attempts = result["deliveries"][0]["attempts"]
+    assert result["summary"]["success"] is False
+    assert len(attempts) == 1
+    assert attempts[0]["error_category"] == "retry_after_limit"
+    assert len(state["requests"]) == 1
+
+
+def test_http_status_failure_is_classified(receiver) -> None:
+    base, _state = receiver
+    result = asyncio.run(run_scenario(scenario(retry={"max_attempts": 1}), f"{base}/flaky"))
+    first = result["deliveries"][0]["attempts"][0]
+    assert first["error_category"] == "http_status"
+
+
+def test_timeout_failure_is_classified(receiver) -> None:
+    base, _state = receiver
+    result = asyncio.run(
+        run_scenario(
+            scenario(delivery={"timeout_ms": 20}, retry={"max_attempts": 1}),
+            f"{base}/slow-drip",
+        )
+    )
+    first = result["deliveries"][0]["attempts"][0]
+    assert first["error_category"] in {"read_timeout", "timeout"}

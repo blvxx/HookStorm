@@ -1,0 +1,221 @@
+# HookStorm Product Roadmap
+
+**Product owner:** blvxx  
+**Product status:** Alpha  
+**Source version when this roadmap was recorded:** 0.1.0a5  
+**Recorded:** 6 December 2026  
+**Strategic direction:** one Python execution core with CLI and local UI, followed by a desktop application; evidence-bounded investigation and MCP remain professional capabilities.
+
+> This is the source of truth for HookStorm priorities and phase order. It describes intended work and acceptance criteria, not features that are already implemented. Update the execution log only when code, tests, CI, or a published release provide evidence.
+
+Russian version: [ROADMAP.ru.md](ROADMAP.ru.md). Repository-wide AI instructions: [AGENTS.md](../AGENTS.md).
+
+## 1. Product vision
+
+**HookStorm is a local-first engineering platform for testing webhook reliability, reproducing delivery failures, verifying idempotency, and investigating delivery incidents.**
+
+It must serve two workflows:
+
+1. A developer can run a guided local test, understand the result, and get value without knowing YAML or HTTP internals.
+2. An engineer can author exact YAML scenarios, integrate with pytest/CI, or use MCP to investigate a delivery with explicit evidence and proof boundaries.
+
+The CLI, local browser UI, desktop shell, pytest plugin, GitHub Action, and MCP server must use the **same Python execution core**. Do not build a second delivery engine or duplicate retry, validation, or security logic in an interface.
+
+## 2. Product principles and invariant boundaries
+
+1. **Local-first:** loopback is the safe default. Remote targets require explicit opt-in. Never weaken SSRF or DNS-rebinding protections for convenience.
+2. **One execution core:** scenario validation, delivery, retries, signing, assertions, history, reports, and security policy belong in the Python core.
+3. **Determinism:** fault injection, ordering, timing and random variation must be reproducible. Jitter must be opt-in and support a fixed seed.
+4. **Evidence before conclusions:** provider observations, receiver evidence and local runs are different evidence types. Missing logs do not prove that an action did not happen. Do not confirm a root cause without sufficient, consistent receiver-side evidence.
+5. **Read-only by default:** investigation must not mutate remote state. Replay is a separate, explicitly confirmed operation with target restrictions and required business-state checks.
+6. **Privacy by design:** do not persist payloads, raw response bodies, authorization headers or secrets in history or ordinary reports. Review every schema/result/history change for redaction.
+7. **No claims without proof:** local demos, synthetic fixtures and CI do not prove production deployment or independent user adoption.
+8. **Backward compatibility:** YAML, result JSON, SQLite history, CLI commands and public APIs require explicit compatibility analysis, migration/schema versioning and tests when changed.
+9. **Human-readable UX:** safe defaults, clear help and actionable errors. Advanced YAML/CLI stays available.
+10. **No feature inflation:** new feature families must not displace the active phase without an explicit decision recorded here.
+
+## 3. Target architecture
+
+- **Core:** configuration/schema validation, safety, runner, retry policy, signing, assertions, history and reports.
+- **Interfaces:** CLI, local HTTP API/browser UI, optional desktop shell, pytest plugin and GitHub Action.
+- **Investigation:** provider adapters, receiver evidence adapters, correlation, consistency analysis and investigation exports.
+- **MCP:** adapters over existing domain operations; no hidden security bypasses and no duplicate execution logic.
+- **Storage:** local scenarios, SQLite history and explicit import/export. Cloud sync is outside the current strategy.
+
+Refactoring should preserve these boundaries: UI should use clear application/service operations; MCP tools should be thin adapters; domain logic must not depend on Qt or HTTP handlers.
+
+## 4. Development phases
+
+### Phase 1 — Core hardening (active)
+
+**Goal:** strengthen the existing core and prepare the codebase for safe expansion.
+
+Scope:
+
+- [ ] Audit retry, timeout, cancellation, concurrency, response handling and fault injection.
+- [ ] Add a bounded retry policy: exponential backoff, HTTP `Retry-After`, and configurable jitter with reproducible seed.
+- [ ] Record the computed retry delay, its source, and whether a configured limit capped it.
+- [ ] Classify transport and application errors without recording sensitive data.
+- [ ] Verify absolute deadlines for delivery, verification and the whole run.
+- [ ] Add tests for retries, concurrency, task cancellation, slow/dripping/oversized responses, malformed headers and edge cases.
+- [ ] Audit scenario fingerprints and backwards compatibility for new retry options.
+- [ ] Audit SQLite history schema/versioning, old database compatibility, atomic updates and file permissions.
+- [ ] Split large UI/MCP modules into logical modules incrementally, without changing public behavior.
+- [ ] Confirm CI covers tests, lint, wheel/sdist build and clean-install smoke tests.
+
+Retry policy requirements:
+
+- Existing YAML keeps its current behavior when new options are absent.
+- Random behavior is disabled by default.
+- Jitter must be deterministic with a fixed seed, including across concurrent events.
+- `Retry-After` supports delta-seconds and HTTP-date.
+- Enforce an explicit upper bound on retry waits. If a server delay is capped by configuration, expose this fact in attempt metadata and document it.
+- Never wait after the final attempt.
+- Include maximum retry waits in worst-case run-duration validation.
+- Keep event ID, payload and idempotent identity unchanged across attempts.
+
+**Phase 1 acceptance criteria:**
+
+- all existing tests pass;
+- new retry policy cases have unit and integration coverage;
+- existing YAML scenarios still validate unchanged;
+- new options are strictly validated and unknown keys rejected;
+- supported CI matrix is green;
+- history does not persist secrets, payloads or raw response data;
+- refactors preserve external behavior and are guarded by regression tests;
+- docs specify exact retry delay, deadline and error-category semantics.
+
+### Phase 2 — Guided local workflow
+
+**Goal:** make the first successful test understandable without YAML or command-line knowledge.
+
+- [ ] Scenario Builder forms for event, target, signature, retry, duplicate, ordering and verification.
+- [ ] Built-in templates for generic, Stripe, GitHub, Shopify, Standard Webhooks, Slack and Telegram.
+- [ ] YAML editor/preview with validation before save.
+- [ ] Clear distinction between safe local targets and explicitly authorized staging targets.
+- [ ] Execution progress: event, attempt, HTTP status, latency and retry reason.
+- [ ] Actionable empty states, errors and next-step guidance.
+- [ ] Preserve advanced YAML fields when an existing scenario is opened or edited.
+- [ ] UI tests for startup, scenario selection, preflight, execution, history and downloads.
+
+**Acceptance:** a new user completes quickstart without manually editing YAML; advanced YAML remains available; UI has no second execution engine; local server remains loopback-only and validates Host/Origin; tests cover first-run and security behavior.
+
+### Phase 3 — Investigation 2.0
+
+**Goal:** make event investigation visual, explainable and source-grounded.
+
+- [ ] Unified timeline for provider, receiver, local run and trace observations.
+- [ ] Correlation graph for event ID, provider delivery ID, request ID, trace ID and local run ID.
+- [ ] Show source, timestamp, completeness, identity match and limitations for every evidence item.
+- [ ] Distinguish consistent, conflicting, incomplete and insufficient-evidence states.
+- [ ] Do not invent a confidence score without a validated method.
+- [ ] Incident report with facts, contradictions, confirmed receiver error, unknowns, evidence coverage and safe next steps.
+- [ ] Investigation templates for invalid signature, duplicate payment/order, missed acknowledgement, ordering, timeout and downstream failure.
+- [ ] Compare investigations and recurring finding IDs with exact source links.
+
+**Acceptance:** every report fact has a source and identity relation; contradictions block definitive claims; provider observations are not presented as receiver root causes; exports exclude payloads/secrets/auth headers/raw response bodies; replay is never started by read-only investigation.
+
+### Phase 4 — Desktop beta
+
+**Goal:** deliver an installable application without a second execution engine.
+
+- [ ] Stabilize the existing PySide6 + Qt WebEngine prototype lifecycle.
+- [ ] Verify local engine startup/shutdown, ephemeral loopback binding, startup errors and graceful shutdown.
+- [ ] Ensure closing the window cannot leave an unintended server process/listener.
+- [ ] Provide visible scenario, evidence and history locations with explicit backup/export.
+- [ ] Show local engine status/readiness.
+- [ ] Build a self-contained Windows application and installer; test on a clean Windows VM without global Python.
+- [ ] Test upgrade/uninstall without silently deleting user scenarios/history.
+- [ ] Compare PySide6 with Tauri + Python sidecar only after measuring build size, lifecycle and maintenance cost.
+- [ ] Evaluate macOS/Linux after Windows beta.
+
+**Acceptance:** repeatable clean install/uninstall; application launches without preinstalled Python; owned processes stop on exit; core and CLI work independently of desktop; Qt remains optional for CLI users.
+
+### Phase 5 — Developer ecosystem and release quality
+
+**Goal:** make HookStorm easy to install and integrate into engineering workflows.
+
+- [ ] Synchronize version, changelog, tag and release assets.
+- [ ] Enable PyPI Trusted Publishing only after verifying project ownership, GitHub environment and OIDC setup.
+- [ ] Strengthen GitHub Action: pinned versions, reports, examples and workflow security.
+- [ ] Preserve pytest plugin and generated CI templates with compatibility tests.
+- [ ] Add official MCP compatibility smoke tests.
+- [ ] Consider PR annotations and extra CI formats only when justified.
+- [ ] Consider SBOM/provenance and artifact signing after choosing a maintainable process.
+- [ ] Align Linux/macOS/Windows package matrix.
+
+**Acceptance:** clean install from the published package works; release assets match tag/version/commit; CI Action installs an exact pinned version; optional PyPI publishing uses Trusted Publishing/OIDC and protected environment; release notes and limitations are current.
+
+### Phase 6 — Independent validation and expansion
+
+**Goal:** validate usefulness with independent engineering teams before expanding product scope.
+
+- [ ] Run hands-on tests with Python backend developers and teams that own webhook receivers.
+- [ ] Record installation and first-run friction.
+- [ ] Collect scenarios from isolated test or staging environments.
+- [ ] Measure whether HookStorm finds gaps in existing tests.
+- [ ] Check repeat use: whether a scenario is added to CI or a pre-release workflow.
+- [ ] Prioritize from observed feedback, not idea volume.
+- [ ] Only after repeated demand, evaluate proxy mode, multi-language SDKs, plugins, team collaboration or hosted service.
+
+**Acceptance:** documented independent hands-on results; feedback separated from assumptions; known reasons for non-adoption; any platform expansion has evidence-based justification.
+
+## 5. Research backlog (does not block active phases)
+
+| Idea | Potential value | Entry condition |
+|---|---|---|
+| Local traffic replay proxy | More realistic TCP/TLS/connection faults | After Phase 1; separate threat model |
+| OpenAPI / JSON Schema import | Contract assertions and scenario generation | After assertion fundamentals and Scenario Builder |
+| PR annotations / SARIF | Better CI feedback | After result schema stabilizes |
+| Plugin architecture | User-defined adapters/assertions | After extension API stabilizes |
+| Distributed/load scenarios | High-volume event behavior | Requires bounded resource model and safety controls |
+| Multi-language SDKs | Python, JS, Go, Java receivers | After independent demand validation |
+| Team workspaces / hosted service | Shared reports and history | Separate security/operations model and validated demand |
+
+## 6. Out of scope for the current strategy
+
+- Becoming a webhook relay, inbox, message broker or replacement for provider delivery infrastructure.
+- Guaranteeing exactly-once delivery.
+- Automatically modifying production systems.
+- Automatic replay of production events.
+- Hosted SaaS, cloud sync or customer-payload storage without a separate product/security decision.
+- Rewriting the Python execution engine in JavaScript/Rust for desktop.
+- AI-generated root cause without source-grounded, verifiable evidence.
+
+## 7. Definition of Done
+
+A task is done only when the applicable items are satisfied:
+
+1. Implementation lives in the correct architecture layer.
+2. Unit/integration/regression tests are added.
+3. Existing behavior and backward compatibility are checked.
+4. Failure, timeout and boundary behavior are defined.
+5. Secrets, payloads and private metadata are protected.
+6. Docs and examples are updated.
+7. Lint, tests, package build and relevant CI checks pass.
+8. Status is labelled accurately as implemented, tested, CI-verified, released or planned.
+
+## 8. Execution log
+
+### 6 December 2026 — roadmap recorded
+
+- A six-phase product roadmap was added.
+- Active focus is Phase 1 — Core hardening.
+- Phase 1 scope includes retry policy, error classification, history compatibility, UI/MCP modularization and CI quality gates.
+- This entry records the plan only; implementation must be recorded separately with commits and verification evidence.
+
+### 6 December 2026 — Phase 1 first implementation increment (PR #123)
+
+**Implemented on the PR branch; not yet released:**
+
+- Added a dedicated retry policy module with bounded exponential backoff, opt-in `Retry-After` parsing (delta-seconds and HTTP-date), and deterministic full jitter keyed by seed/event/duplicate/attempt.
+- Added a maximum accepted server-requested wait. If a valid `Retry-After` exceeds that limit, HookStorm skips the retry instead of retrying earlier than requested.
+- Preserved old retry behavior and scenario fingerprints when all new options are omitted/defaulted.
+- Added stable transport/HTTP/response error categories and retry timing metadata in HTML, JSON history and JUnit output.
+- Extended history sanitization with a strict allowlist; raw retry headers are never persisted.
+- Added unit, runner, configuration and history tests; documented the new YAML settings.
+- Added AI entry-point files for AGENTS, Claude Code, Gemini CLI, GitHub Copilot, Cursor and Windsurf. All point to this roadmap and `AGENTS.md`; they do not maintain separate plans.
+
+**Verification evidence:** the full CI matrix and webhook-scenario workflow passed on code commit [`5b9fe016`](https://github.com/blvxx/HookStorm/commit/5b9fe01605c632b4740fce27a988bfa64ffcc9eb): Linux/Python 3.11–3.14, Windows/Python 3.12, macOS/Python 3.12, package build/metadata/clean-install smoke tests, MCP tests and webhook scenarios. The subsequent PR head adds AI instruction entry-point documents only; its own CI run is linked from [PR #123](https://github.com/blvxx/HookStorm/pull/123).
+
+**Phase 1 remains in progress.** The retry increment is implemented and CI-verified, but not released. Remaining Phase 1 work includes the explicit old-SQLite-database compatibility review/test, incremental modularization of the large local UI and MCP server without behavior changes, and any additional edge cases revealed by review. Do not mark Phase 1 complete until all acceptance criteria above are met.
