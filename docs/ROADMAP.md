@@ -228,3 +228,5 @@ A task is done only when the applicable items are satisfied:
 - **History compatibility review:** existing tests construct a pre-retry-metadata SQLite `runs` table and verify that `get_run` and `list_runs` preserve/read its records while initialization adds newer tables. Existing tests also cover owner-only default database permissions and atomic guarded-replay reservation under concurrent calls. No destructive migration or schema rewrite was introduced.
 
 **Phase 1 remains active.** UI and source-selection modularization are merged and CI-verified. MCP diagnostics modularization is awaiting CI. Retry/concurrency/cancellation, history security and all remaining Phase 1 acceptance criteria still require a complete evidence-based audit.
+
+- **Next MCP module in review:** [PR #131](https://github.com/blvxx/HookStorm/pull/131) extracts GitHub, Stripe, Shopify and receiver-evidence correlation into `mcp_correlations.py`, preserving existing MCP integration behavior and adding focused URL/target safety tests. This branch is based directly on the merged diagnostics commit; CI must pass before merge.
