@@ -519,6 +519,34 @@ def test_load_history_export_rejects_unknown_format(tmp_path) -> None:
         load_history_export(baseline_file)
 
 
+def test_load_history_export_rejects_oversized_file_before_json_parsing(
+    tmp_path, monkeypatch
+) -> None:
+    import hookstorm.history as history
+
+    baseline_file = tmp_path / "oversized-baseline.json"
+    monkeypatch.setattr(history, "_MAX_BASELINE_FILE_BYTES", 32)
+    baseline_file.write_bytes(b"{" + (b" " * 32))
+
+    with pytest.raises(HistoryError, match="exceeds the 0 MiB import limit"):
+        load_history_export(baseline_file)
+
+
+def test_load_history_export_accepts_file_at_configured_size_limit(
+    tmp_path, monkeypatch
+) -> None:
+    import hookstorm.history as history
+
+    database = tmp_path / "history.sqlite3"
+    baseline_file = tmp_path / "baseline.json"
+    save_run(make_result("run_exact_limit"), database)
+    export_history_run("latest", baseline_file, database)
+    encoded = baseline_file.read_bytes()
+    monkeypatch.setattr(history, "_MAX_BASELINE_FILE_BYTES", len(encoded))
+
+    loaded = load_history_export(baseline_file)
+    assert loaded["run_id"] == "run_exact_limit"
+
 def test_load_history_export_rejects_private_fields_by_whitelisting(tmp_path) -> None:
     database = tmp_path / "history.sqlite3"
     baseline_file = tmp_path / "baseline.json"
