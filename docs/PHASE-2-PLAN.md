@@ -111,6 +111,21 @@ Do not mark this gate complete from source-level assertions or CI alone. Record 
 
 ## 8. Work log
 
+### 7 December 2026 — credential guidance localization regression
+
+- CI exposed a mismatch between the English strings returned by the preflight guidance selector and the translation dictionary keys for signing-secret and verification-auth guidance.
+- Updated the selector to return the revised guidance keys so Russian users receive the intended translated text rather than the English fallback.
+- Strengthened the UI regression test to assert both selector keys and their bilingual guidance, including the updated Russian wording.
+- The first CI attempt had 687 passing tests and one failing UI assertion across the Python matrix; webhook scenario tests passed. Re-run the full matrix on the corrected head before merging.
+
+
+### 7 December 2026 — credential-specific preflight wording
+
+- Refined signing-secret and verification-auth next steps so they cover both missing and malformed credentials/configuration without assuming that setting a variable or restarting the process is always the fix.
+- Guidance remains generic and does not echo credential values or raw validation exceptions.
+- Extended the UI regression test to assert the safer, more accurate English and Russian wording.
+
+
 ### 7 December 2026 — contextual preflight next steps
 
 - Added check-specific next-step guidance to first-run preflight for invalid scenarios, receiver targets, URL query parameters, signing secrets, verification target/auth configuration and network reachability.

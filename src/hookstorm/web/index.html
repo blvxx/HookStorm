@@ -1390,9 +1390,9 @@
       "Open Tests and select a valid scenario. If the scenario is invalid, review its validation message before running preflight again.": "Откройте раздел «Тесты» и выберите корректный сценарий. Если сценарий не прошёл проверку, сначала разберите сообщение валидатора, затем повторите preflight.",
       "Open Tests and enter a valid local receiver URL, including its route and port. Keep credentials out of the URL.": "Откройте раздел «Тесты» и укажите корректный локальный URL приёмника вместе с маршрутом и портом. Не помещайте учётные данные в URL.",
       "Remove query parameters from the receiver URL. Store tokens and credentials in environment variables instead.": "Удалите параметры запроса из URL приёмника. Токены и другие учётные данные храните в переменных окружения.",
-      "Set the environment variable named in this check before starting HookStorm. Keep the secret out of scenario files, URLs and screenshots.": "Перед запуском HookStorm задайте переменную окружения, указанную в проверке. Не сохраняйте секрет в файле сценария, URL или скриншотах.",
+      "Review the environment variable named in this check and confirm it contains a valid secret for the selected signing provider. Keep the secret out of scenario files, URLs and screenshots.": "Проверьте переменную окружения, указанную в проверке, и убедитесь, что в ней находится корректный секрет для выбранного провайдера подписи. Не сохраняйте секрет в файле сценария, URL или скриншотах.",
       "Check the verification GET URL and its HTTP(S) transport settings. This preflight validates the URL but does not contact the verification endpoint.": "Проверьте URL GET-эндпоинта verification и настройки HTTP(S). Этот preflight проверяет URL, но не обращается к самому verification-эндпоинту.",
-      "Set the configured verification credential in the environment, then restart HookStorm so it can read the updated value. Never paste the secret into the scenario.": "Задайте настроенные учётные данные verification в переменной окружения и перезапустите HookStorm, чтобы он прочитал новое значение. Не вставляйте секрет в сценарий.",
+      "Review the verification auth type, transport requirements and environment variable named in this check. Confirm the credential is configured in the expected format; never paste it into the scenario.": "Проверьте тип авторизации verification, требования к транспортному уровню и переменную окружения, указанную в проверке. Убедитесь, что учётные данные заданы в ожидаемом формате; не вставляйте секрет в сценарий.",
       "Start the local receiver and confirm it is listening on the configured host and port. Then run preflight again.": "Запустите локальный приёмник и убедитесь, что он слушает настроенные адрес и порт. Затем повторите preflight.",
       "Some resolved receiver addresses were unreachable. Check the receiver's bind address and local network before running the scenario.": "Некоторые адреса приёмника не удалось достичь. Перед запуском сценария проверьте адрес привязки приёмника и локальную сеть.",
       "No socket connection was attempted. Use the local receiver check to confirm that the process is listening before running.": "Проверка не устанавливала socket-соединение. Перед запуском отдельно проверьте, что локальный приёмник запущен и слушает порт.",
@@ -2854,13 +2854,13 @@
         return "Remove query parameters from the receiver URL. Store tokens and credentials in environment variables instead.";
       }
       if (label === "Signing secret" && status === "FAIL") {
-        return "Set the environment variable named in this check before starting HookStorm. Keep the secret out of scenario files, URLs and screenshots.";
+        return "Review the environment variable named in this check and confirm it contains a valid secret for the selected signing provider. Keep the secret out of scenario files, URLs and screenshots.";
       }
       if (label === "Verification target" && status === "FAIL") {
         return "Check the verification GET URL and its HTTP(S) transport settings. This preflight validates the URL but does not contact the verification endpoint.";
       }
       if (label === "Verification auth" && status === "FAIL") {
-        return "Set the configured verification credential in the environment, then restart HookStorm so it can read the updated value. Never paste the secret into the scenario.";
+        return "Review the verification auth type, transport requirements and environment variable named in this check. Confirm the credential is configured in the expected format; never paste it into the scenario.";
       }
       if (label === "Network" && status === "FAIL") {
         return "Start the local receiver and confirm it is listening on the configured host and port. Then run preflight again.";
