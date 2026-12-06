@@ -122,6 +122,10 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         assert 'id="scenario-builder-events"' in html
         assert 'data-field="payload"' in html
         assert "scenario-builder-signature-provider" in html
+        assert 'id="scenario-builder-template"' in html
+        assert 'data-field="headers"' in html
+        assert '<option value="slack">Slack</option>' in html
+        assert '<option value="telegram">Telegram</option>' in html
         assert "scenario-builder-signature-mode" in html
         assert "scenario-builder-verify-enabled" in html
         assert "scenario-builder-verify-url" in html
@@ -136,6 +140,21 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         health = json.loads(response.read().decode("utf-8"))
     assert health["ok"] is True
     assert health["loopback_only"] is True
+
+    with urlopen(base_url + "/api/templates", timeout=5) as response:
+        templates = json.loads(response.read().decode("utf-8"))["templates"]
+    assert [item["id"] for item in templates] == [
+        "generic", "stripe", "github", "shopify", "standard-webhooks", "slack", "telegram"
+    ]
+    assert {item["signature_provider"] for item in templates} == {
+        "generic", "stripe", "github", "shopify", "standard_webhooks", "slack", "telegram"
+    }
+    assert all(
+        item["event_type"] and item["event_id"] and isinstance(item["payload"], dict)
+        for item in templates
+    )
+    assert any(item.get("headers") for item in templates)
+    assert "secret" not in json.dumps(templates).lower()
 
     with urlopen(base_url + "/api/scenarios", timeout=5) as response:
         scenarios = json.loads(response.read().decode("utf-8"))["scenarios"]
