@@ -1335,3 +1335,35 @@ def test_reads_legacy_sqlite_history_without_retry_metadata(tmp_path) -> None:
     assert len(listed) == 1
     assert listed[0]["run_id"] == "run_legacy0"
     assert listed[0]["success"] is True
+
+
+
+def test_save_run_rejects_oversized_sanitized_result_before_opening_database(
+    tmp_path, monkeypatch
+) -> None:
+    monkeypatch.setattr(history_module, "_MAX_HISTORY_RECORD_BYTES", 256)
+    database = tmp_path / "oversized.sqlite3"
+    result = make_result("run_large0")
+    result["deliveries"][0]["attempts"][0]["error"] = "x" * 300
+
+    with pytest.raises(HistoryError, match="history record limit"):
+        save_run(result, database)
+
+    assert not database.exists()
+
+
+def test_export_history_run_rejects_baseline_that_exceeds_import_limit(
+    tmp_path, monkeypatch
+) -> None:
+    database = tmp_path / "history.sqlite3"
+    result = make_result("run_export_large0")
+    result["deliveries"][0]["attempts"][0]["error"] = "x" * 300
+    save_run(result, database)
+
+    monkeypatch.setattr(history_module, "_MAX_BASELINE_FILE_BYTES", 256)
+    destination = tmp_path / "too-large-baseline.json"
+
+    with pytest.raises(HistoryError, match="import limit"):
+        export_history_run("run_export_large0", destination, database)
+
+    assert not destination.exists()
