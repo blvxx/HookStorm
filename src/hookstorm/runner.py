@@ -21,6 +21,7 @@ import httpx
 from hookstorm import __version__
 from hookstorm.config import scenario_fingerprint
 from hookstorm.json_safety import JSONNestingError, ensure_json_nesting_depth
+from hookstorm.retry import calculate_retry_delay, classify_request_error
 from hookstorm.safety import (
     TargetResolution,
     UnsafeTargetError,
