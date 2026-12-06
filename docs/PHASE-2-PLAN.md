@@ -1,0 +1,104 @@
+# Phase 2 — Guided local workflow implementation plan
+
+**Status:** active — Phase 1 acceptance criteria and main-branch CI are complete.  
+**Product boundary:** reuse the existing Python execution core. The browser UI is a local presentation and scenario-authoring layer, not a second runner.
+
+## 1. Baseline found on `main`
+
+The Phase 2 foundation is already partly implemented. Do not rebuild it.
+
+- `src/hookstorm/ui.py` serves the loopback-only browser UI, scenario API, run API, preflight and history.
+- `src/hookstorm/web/index.html` contains the local console, first-run setup, scenario form, event cards, retry/delivery controls, signature controls, optional read-only verification, run history, reports and investigation views.
+- `POST /api/scenarios` already calls `validate_scenario` before writing YAML and prevents overwriting an existing file.
+- `POST /api/preflight` already checks local setup/receiver readiness without sending a webhook.
+- `src/hookstorm/scaffold.py` already owns provider starter payloads through `template_defaults()`; reuse this source rather than copying templates into the UI.
+- `tests/test_ui.py`, `tests/test_config.py` and `tests/test_scaffold.py` provide existing regression coverage.
+
+This is a partial Phase 2 foundation, not a claim that the phase is complete. Existing behavior and local-only security boundaries must remain intact.
+
+## 2. Gaps to close
+
+1. **Starter templates are not integrated into the browser builder.** Add a template picker backed by the existing scaffold defaults. The UI currently exposes only a subset of signature providers in its builder even though the core supports Generic, Stripe, GitHub, Shopify, Standard Webhooks, Slack and Telegram.
+2. **No safe preview-before-save flow.** Add a non-mutating preview/validation operation that uses the same canonical `validate_scenario()` path as saving. It must not create files, touch history, or send requests.
+3. **Beginner and advanced paths need a clearer separation.** Keep common choices visible; place less common delivery, retry and fault-injection controls behind an advanced disclosure. Never silently discard unsupported YAML fields.
+4. **Scenario authoring needs clearer progressive guidance.** Explain target, event ID, retries, duplicates, signatures and verification in plain language; show safe defaults and inline field errors.
+5. **The existing progress/result view needs a focused first-run review.** Preserve attempt details and reports while ensuring event, attempt, status, elapsed time and retry reason are easy to scan.
+6. **Import/edit compatibility needs an explicit policy and tests.** Existing YAML remains authoritative. If the visual editor cannot represent a field, preserve it in an advanced YAML editor or refuse destructive round-tripping with a clear explanation.
+
+## 3. Implementation sequence
+
+### Slice 2.1 — Template-backed scenario creation
+
+- Add a small read-only template API that returns safe starter metadata and defaults from `template_defaults()`.
+- Add all seven supported providers to the builder.
+- Selecting a template fills event type, stable sample event ID, provider headers and synthetic payload; users can edit all generated values.
+- Keep secrets out of templates and browser storage. Signature secrets remain environment-only.
+- Add API/UI tests for all templates and provider selection; verify that templates are examples, not claims of live provider connectivity.
+
+### Slice 2.2 — Validate and preview before save
+
+- Add a non-mutating scenario preview endpoint.
+- Build the candidate document once, validate it with `validate_scenario()`, and serialize normalized YAML using safe dumping.
+- Return actionable validation errors without exposing stack traces or writing files.
+- Keep save as a separate explicit action and use the same normalized validation path.
+- Test invalid input, duplicate event IDs, unsupported keys, path traversal, oversized request bodies and the invariant that preview never writes a scenario file.
+
+### Slice 2.3 — Beginner / advanced authoring
+
+- Make the shortest successful path obvious: choose template, set event/target, check receiver, preview, save, run.
+- Keep retries, duplicates, ordering, concurrency, signatures and verification available without overwhelming first-time users.
+- Move rarely used fault-injection and detailed retry policy options into Advanced.
+- Keep an advanced YAML editor for fields not yet represented by visual controls.
+- Preserve unknown fields during import/export or explicitly block lossy save; never silently strip them.
+
+### Slice 2.4 — Run progress and result clarity
+
+- Reuse the runner progress callback and existing report data; do not create a UI execution engine.
+- Present event progress, attempt number, HTTP status, elapsed time and retry classification in a readable timeline.
+- Distinguish an unavailable receiver, invalid scenario, failed delivery, verification failure and incomplete evidence.
+- Keep history and report downloads privacy-safe.
+
+### Slice 2.5 — First-run and compatibility test gate
+
+- Add UI tests for template selection, preview, validation errors, save, YAML import/edit, preflight, run, history and downloads.
+- Add accessibility checks for keyboard navigation, labels, focus, live status announcements and narrow screens.
+- Verify English and Russian strings remain aligned.
+- Run the full CI matrix, package smoke tests and webhook integration workflow.
+
+## 4. Security and architecture invariants
+
+- Bind only to loopback; reject unexpected Host/Origin; no CORS.
+- Browser UI continues to reject remote delivery and remote verification targets. Do not add a remote-target toggle in this phase.
+- All scenario input passes through the canonical schema validator.
+- No secrets, raw payloads, response bodies or auth headers are written to history or preview output beyond the user's own editable scenario data.
+- Preview is side-effect-free. Save writes only within the configured scenario directory and never overwrites an existing file without a separate explicit workflow.
+- Runner, retry policy, signing, target safety and history remain in the Python core.
+- No cloud sync, hosted service, telemetry or mandatory account.
+
+## 5. Phase 2 acceptance criteria
+
+- A first-time user can choose a built-in template, edit a sample event, validate/preview it, save it and run against a local receiver without hand-writing YAML.
+- All seven core signature providers are represented in the guided flow.
+- Preview and save use the same validator and have regression tests proving preview is non-mutating.
+- Existing YAML scenarios continue to load and run; advanced fields are preserved or explicitly protected from lossy edits.
+- The UI displays actionable field errors and a readable run timeline.
+- Local-only security, privacy, history and packaging tests remain green.
+- The advanced YAML/CLI workflow remains available.
+
+## 6. Out of scope
+
+- Remote production targets from the browser UI.
+- A second execution/retry engine in JavaScript.
+- Cloud accounts, sync, hosted SaaS or customer payload collection.
+- Desktop packaging work (Phase 4).
+- Unvalidated AI diagnosis or automatic replay.
+
+## 7. Work log
+
+### 6 December 2026 — baseline and implementation plan
+
+- Inspected the current UI server, browser bundle, scenario schema, scaffold templates and UI/config/scaffold tests.
+- Confirmed that scenario creation, multi-event editing, basic retry/signature/verification controls and local preflight already exist.
+- Identified template integration, non-mutating preview, beginner/advanced progressive disclosure, YAML round-trip safety and first-run progress clarity as the next implementation gaps.
+- Phase 1 is complete: all seven main-branch CI jobs and the webhook integration workflow passed on the merge commit. See [ROADMAP.md](ROADMAP.md) and [ROADMAP.ru.md](ROADMAP.ru.md).
+- Phase 2 implementation is active. Individual slices will be marked complete only after implementation, tests and CI evidence.
