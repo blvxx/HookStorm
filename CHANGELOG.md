@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Allow users to choose a safe filename when saving an edited YAML scenario copy; reject path traversal and filename collisions without overwriting existing files.
+
 - Add live local run progress in the browser console, including per-attempt HTTP status, latency, elapsed time, retry classification and completed-delivery count.
 - Add a privacy-conscious runner callback and loopback-only progress snapshot endpoint; preserve the existing synchronous run API contract.
 
