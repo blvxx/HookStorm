@@ -33,12 +33,12 @@ from hookstorm.history import (
 )
 from hookstorm.report import render_html, render_json, render_junit
 from hookstorm.runner import run_scenario
+from hookstorm.ui_html import _INDEX_HTML
 
 _MAX_REQUEST_BYTES = 16 * 1024
 _RUN_ID_PATTERN = re.compile(r"[A-Za-z0-9_-]{1,128}\Z")
 _SCENARIO_SUFFIXES = {".yaml", ".yml"}
 
-from hookstorm.ui_html import _INDEX_HTML
 
 
 
