@@ -1271,6 +1271,10 @@ def update_replay_attempt(
     connection = _connect(path)
     try:
         _initialize(connection)
+        # Serialize state validation with the following UPDATE. Without an immediate
+        # write transaction, concurrent callers can both read the same old state and
+        # then overwrite one another with incompatible terminal transitions.
+        connection.execute("BEGIN IMMEDIATE")
         existing = connection.execute(
             """
             SELECT state
