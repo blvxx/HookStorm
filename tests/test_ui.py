@@ -667,7 +667,7 @@ def test_local_ui_preflight_failures_include_contextual_next_steps(ui_server) ->
     assert "Suggested next step" in html
     assert "Следующий шаг" in html
     assert "Не помещайте учётные данные в URL." in html
-    assert "Не вставляйте секрет в сценарий." in html
+    assert "не вставляйте секрет в сценарий." in html
     assert "valid secret for the selected signing provider" in html
     assert "verification auth type, transport requirements" in html
     assert "корректный секрет для выбранного провайдера подписи" in html
