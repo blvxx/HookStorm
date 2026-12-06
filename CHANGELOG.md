@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Extract the read-only JSONL, OpenTelemetry, Loki, and Datadog receiver-evidence MCP tools into `mcp_receiver_tools.py`, preserving tool schemas, evidence validation, pagination, privacy limits, and optional local-run correlation.
+
 - Add opt-in bounded HTTP `Retry-After` handling for delta-seconds and HTTP-date, deterministic full jitter with a fixed seed, and retry-delay metadata.
 - Classify timeout, connection, protocol, HTTP-status, response-read, and response-validation failures without recording raw response headers.
 - Preserve legacy retry behavior and scenario fingerprints when new retry options are omitted.
