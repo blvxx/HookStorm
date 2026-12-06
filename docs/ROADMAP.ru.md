@@ -96,7 +96,9 @@ CLI, локальная Web UI, desktop shell, pytest-плагин, GitHub Actio
 - [x] Разделить простой и расширенный режимы Scenario Builder; редкие параметры доставки, retries, подписи и verification скрыты в Advanced options.
 - [x] Хронология результата и live progress: событие, попытка, HTTP status, время, категория ошибки и параметры retry (PR #162).
 - [x] Пустая история и ошибки загрузки истории имеют отдельные состояния и понятное восстановление.
+- [x] Inline field errors: привязка к полю, aria-invalid/aria-describedby, перенос фокуса и assertive announcements (PR #165).
 - [x] Контекстные подсказки следующего шага для известных транспортных, HTTP- и response-категорий; неизвестные причины не классифицируются.
+- [ ] Дополнить plain-language guidance для полей сценария и покрытие редких ошибок валидации.
 - [x] Сохранять все поддерживаемые схемой расширенные YAML-поля через исходный редактор; неизвестные поля отклоняются каноническим валидатором.
 - [ ] Полный acceptance gate UI: startup, scenario selection, preflight, run, history, downloads, accessibility и narrow-screen behavior. Добавлен сквозной API integration test preview → save → preflight → run → history → HTML report; ручная browser/assistive-tech проверка остаётся отдельным пунктом.
 
