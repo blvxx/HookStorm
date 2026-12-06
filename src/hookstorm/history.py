@@ -996,6 +996,7 @@ def compare_history_runs(
 
 _EXPORT_FORMAT = "hookstorm-history"
 _EXPORT_FORMAT_VERSION = 1
+_MAX_BASELINE_FILE_BYTES = 10 * 1024 * 1024
 
 
 def _resolve_history_run_id(run_id: str, path: str | Path | None = None) -> str:
@@ -1052,7 +1053,15 @@ def load_history_export(source: str | Path) -> dict[str, Any]:
         return parsed
 
     try:
-        source_text = location.read_text(encoding="utf-8")
+        # Read at most one byte beyond the limit; never load an oversized file fully.
+        with location.open("rb") as stream:
+            source_bytes = stream.read(_MAX_BASELINE_FILE_BYTES + 1)
+        if len(source_bytes) > _MAX_BASELINE_FILE_BYTES:
+            limit_mib = _MAX_BASELINE_FILE_BYTES // (1024 * 1024)
+            raise HistoryError(
+                f"Baseline file exceeds the {limit_mib} MiB import limit"
+            )
+        source_text = source_bytes.decode("utf-8")
         ensure_json_nesting_depth(source_text, label="Baseline JSON")
         document = json.loads(
             source_text,
