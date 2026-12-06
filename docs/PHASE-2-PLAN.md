@@ -63,7 +63,8 @@ This is a partial Phase 2 foundation, not a claim that the phase is complete. Ex
 ### Slice 2.5 — First-run and compatibility test gate
 
 - Add UI tests for template selection, preview, validation errors, save, YAML import/edit, preflight, run, history and downloads.
-- Add accessibility checks for keyboard navigation, labels, focus, live status announcements and narrow screens.
+- Add regression checks for keyboard focus visibility, language state, live status announcements and narrow-screen layout.
+- Verify focus order and touch usability at mobile widths; retain all primary actions without horizontal scrolling.
 - Verify English and Russian strings remain aligned.
 - Run the full CI matrix, package smoke tests and webhook integration workflow.
 
@@ -137,3 +138,12 @@ This is a partial Phase 2 foundation, not a claim that the phase is complete. Ex
 - The import endpoint accepts only a safe top-level filename with a `.yaml` or `.yml` suffix; path separators, invalid characters and unsupported suffixes are rejected.
 - An explicitly chosen existing filename returns HTTP 409 and is never overwritten. Requests without a filename retain the previous automatic unique-name behavior for API compatibility.
 - Added tests for custom names, collisions, and unsafe filename rejection. CI validation is pending.
+
+
+### 7 December 2026 — accessibility, language state and responsive pass
+
+- Added a consistent high-visibility \`:focus-visible\` treatment so keyboard users can identify the active control, including controls that previously suppressed their own outline.
+- Exposed the active language on the language switch with \`aria-pressed\`; the existing language handler already updates the document language (\`html[lang]\`) and page title.
+- Improved wrapping and spacing for header actions, panel headings, downloads and investigation controls at tablet/mobile widths, with a tighter small-screen layout.
+- Added UI regression checks for document language updates, language-toggle state, focus styling, live status/alert regions and responsive breakpoints.
+- This is a source-level accessibility regression gate; manual assistive-technology and real-device testing remains part of final acceptance.
