@@ -86,7 +86,7 @@ from hookstorm.providers import (
 from hookstorm.receiver_evidence import (
     ReceiverEvidenceError,
     _build_evidence_report,
-    inspect_receiver_evidence,
+    inspect_receiver_evidence,  # noqa: F401 - compatibility re-export
 )
 from hookstorm.runner import probe_business_state, run_scenario
 
