@@ -33,6 +33,7 @@ from hookstorm.history import (
 )
 from hookstorm.report import render_html, render_json, render_junit
 from hookstorm.runner import run_scenario
+from hookstorm.scaffold import template_defaults
 from hookstorm.ui_html import _INDEX_HTML
 from hookstorm.ui_models import _investigation_view
 
@@ -145,6 +146,17 @@ def create_server(
                 return
             if path == "/api/health":
                 self._json(200, {"ok": True, "version": __version__, "loopback_only": True})
+                return
+            if path == "/api/templates":
+                template_names = (
+                    "generic", "stripe", "github", "shopify",
+                    "standard-webhooks", "slack", "telegram",
+                )
+                templates = [
+                    {"id": name, **template_defaults(name)}
+                    for name in template_names
+                ]
+                self._json(200, {"templates": templates})
                 return
             if path == "/api/scenarios":
                 items = []
