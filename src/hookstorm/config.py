@@ -72,7 +72,10 @@ _ALLOWED_DELIVERY = {
     "order", "duplicate_count", "delay_ms", "timeout_ms", "signature", "concurrency",
     "signature_provider", "signature_timestamp_offset_seconds", "fault_injection",
 }
-_ALLOWED_RETRY = {\n    "max_attempts", "backoff_ms", "retry_on", "max_backoff_ms",\n    "respect_retry_after", "max_retry_after_ms", "jitter", "jitter_seed",\n}
+_ALLOWED_RETRY = {
+    "max_attempts", "backoff_ms", "retry_on", "max_backoff_ms",
+    "respect_retry_after", "max_retry_after_ms", "jitter", "jitter_seed",
+}
 _ALLOWED_EVENT = {
     "id", "event_id", "payload", "headers", "delivery",
     "expect_status", "expect_json", "expect_duplicate_json", "schedule_after_ms",
@@ -256,6 +259,8 @@ def _validate_retry(value: Any) -> dict[str, Any]:
         minimum=1,
         maximum=300_000,
     )
+    if not respect_retry_after and "max_retry_after_ms" in value and max_retry_after_ms != 60_000:
+        raise ScenarioError("retry.max_retry_after_ms requires retry.respect_retry_after: true")
     jitter = value.get("jitter", "none")
     if not isinstance(jitter, str) or jitter not in {"none", "full"}:
         raise ScenarioError("retry.jitter must be 'none' or 'full'")
