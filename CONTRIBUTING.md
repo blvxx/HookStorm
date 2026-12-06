@@ -2,6 +2,8 @@
 
 Thanks for helping improve HookStorm.
 
+Before making changes, read [AGENTS.md](AGENTS.md) and the [product roadmap](docs/ROADMAP.md). The roadmap defines the active phase, architecture boundaries, non-goals, and acceptance criteria.
+
 ## Before opening an issue
 
 - Search existing issues to avoid duplicates.
