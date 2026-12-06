@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add concise English and Russian explanations to common scenario-builder fields, including event identity, expected status codes, sample payloads and response assertions.
+
 - Add an end-to-end local UI API lifecycle regression test covering non-mutating preview, save, receiver preflight, execution, history and sanitized HTML report export.
 
 - Add accessible inline validation feedback to the guided scenario builder, including field association, focus movement and assertive error announcements.
