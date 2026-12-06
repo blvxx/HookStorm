@@ -293,7 +293,7 @@ A task is done only when the applicable items are satisfied:
 - Webhook integration run [47695341473](https://github.com/blvxx/HookStorm/actions/runs/47695341473) passed.
 - All Phase 1 acceptance criteria are met. Further changes now belong to Phase 2 rather than indefinite hardening/refactoring.
 
-**Phase 2 — Guided local workflow is active.** The guided builder, seven starter templates, non-mutating preview, beginner/advanced authoring, safe YAML import/editor, completed-attempt timeline, first-run recovery states and category-based next-step guidance are implemented and merged in PRs #156–#161. Live per-attempt progress is now implemented on branch `phase-2/live-run-progress` and awaits CI validation. Plan: [docs/PHASE-2-PLAN.md](PHASE-2-PLAN.md).
+**Phase 2 — Guided local workflow is active.** The guided builder, seven starter templates, non-mutating preview, beginner/advanced authoring, safe YAML import/editor, completed-attempt timeline, first-run recovery states and category-based next-step guidance are implemented and merged in PRs #156–#161. Live per-attempt progress was merged in PR #162 after the PR CI matrix, webhook integration workflow and Windows desktop build passed; post-merge main CI is running. Plan: [docs/PHASE-2-PLAN.md](PHASE-2-PLAN.md).
 
 
 ### 7 December 2026 — live run progress
@@ -302,3 +302,10 @@ A task is done only when the applicable items are satisfied:
 - Branch `phase-2/live-run-progress` adds a per-attempt callback to the Python runner and a read-only loopback progress endpoint. The existing synchronous `POST /api/runs` contract and run lock remain unchanged.
 - The browser console polls and renders recent attempt status, latency, elapsed time, retry classification and completed-delivery count. Progress snapshots exclude payloads, response bodies, headers, credentials and raw error text, and retain at most 100 attempts in memory.
 - Runner and UI integration tests cover callback metadata and observing a retry before run completion. Do not mark the slice complete until CI and webhook integration pass.
+
+
+### 7 December 2026 — live run progress merged
+
+- PR #162 merged at [da557ceb](https://github.com/blvxx/HookStorm/commit/da557ceb2584634bb706187a7f082d44d9e3f918) after all seven CI matrix jobs, webhook integration tests and the Windows desktop build passed on the PR head.
+- The merge adds an allowlisted per-attempt callback, a read-only loopback progress endpoint and a compact live browser timeline. Existing synchronous run API behavior and local-only security boundaries remain unchanged.
+- Post-merge main CI and webhook scenario workflows are running; record their final results before marking the merge fully verified on main.

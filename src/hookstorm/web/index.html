@@ -718,6 +718,9 @@
         <section class="panel" id="yaml-editor-panel" style="margin-top:16px">
           <div class="panel-head"><div><div class="eyebrow">YAML WORKSPACE</div><h3>Edit an existing scenario</h3><p class="subhead">Load a scenario, preserve its supported advanced fields, validate it, then save a separate copy.</p></div></div>
           <button class="secondary" id="yaml-editor-load" type="button">Load selected YAML</button>
+          <label for="yaml-editor-filename">New copy filename</label>
+          <input id="yaml-editor-filename" type="text" maxlength="100" value="scenario-copy.yaml" autocomplete="off" spellcheck="false" aria-describedby="yaml-editor-filename-help">
+          <div class="help" id="yaml-editor-filename-help">Use letters, numbers, dots, dashes or underscores; end the name with .yaml or .yml. Existing files are never overwritten.</div>
           <label for="yaml-editor-source">Scenario YAML</label>
           <textarea id="yaml-editor-source" rows="14" spellcheck="false" placeholder="Choose a scenario and load its YAML source…"></textarea>
           <div class="help">Validation uses the same HookStorm schema as the CLI. Unknown or unsupported fields are rejected, never silently discarded. Saving always creates a new file.</div>
@@ -986,6 +989,8 @@
       "Scenario YAML":"YAML сценария",
       "Validate and preview":"Проверить и просмотреть",
       "Save as a new copy":"Сохранить отдельную копию",
+      "New copy filename":"Имя нового файла",
+      "Use letters, numbers, dots, dashes or underscores; end the name with .yaml or .yml. Existing files are never overwritten.":"Используйте буквы, цифры, точки, дефисы или подчёркивания; имя должно оканчиваться на .yaml или .yml. Существующие файлы не перезаписываются.",
       "Choose a scenario and load its YAML source…":"Выберите сценарий и загрузите его YAML…",
       "YAML is valid. Preview only — no file was saved.":"YAML корректен. Это предпросмотр — файл не сохранён.",
       "Save this validated YAML as a new scenario copy? The original file will remain unchanged.":"Сохранить проверенный YAML как новую копию сценария? Исходный файл останется без изменений.",
@@ -2473,7 +2478,10 @@
       const response = await api(path, {
         method: "POST",
         headers: {"Content-Type": "application/json", "X-HookStorm-Request": "1"},
-        body: JSON.stringify({yaml: $("yaml-editor-source").value})
+        body: JSON.stringify({
+          yaml: $("yaml-editor-source").value,
+          filename: $("yaml-editor-filename").value
+        })
       });
       $("yaml-editor-normalized").textContent = response.yaml || "";
       $("yaml-editor-normalized").hidden = !response.yaml;
@@ -2486,6 +2494,7 @@
       try {
         const loaded = await api("/api/scenarios/" + encodeURIComponent(scenarioSelect.value));
         $("yaml-editor-source").value = loaded.yaml;
+        $("yaml-editor-filename").value = loaded.file.replace(/\.(?:yaml|yml)$/i, "") + "-copy.yaml";
         $("yaml-editor-normalized").hidden = true;
         yamlEditorStatus("Loaded " + loaded.file + ". The original file has not been changed.", "success");
       } catch (error) { yamlEditorStatus(error.message, "error"); }
@@ -2506,8 +2515,8 @@
       const button = $("yaml-editor-save"); button.disabled = true;
       try {
         const result = await yamlEditorRequest("/api/scenarios/import");
-        $("yaml-editor-source").value = result.scenario ? $("yaml-editor-source").value : $("yaml-editor-source").value;
         await refreshAll();
+        scenarioSelect.value = result.scenario.file;
         yamlEditorStatus("Saved a new copy: " + result.scenario.file, "success");
       } catch (error) { yamlEditorStatus(error.message, "error"); }
       finally { button.disabled = false; }

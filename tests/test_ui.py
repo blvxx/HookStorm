@@ -1187,6 +1187,58 @@ events:
     assert load_scenario(tmp_path / "original.yaml")["name"] == "UI local scenario"
 
 
+def test_local_ui_yaml_import_accepts_explicit_safe_filename_and_rejects_collisions(ui_server, tmp_path) -> None:
+    server, base_url = ui_server
+    origin = f"http://127.0.0.1:{server.server_port}"
+    source = """version: 1
+name: Named import
+events:
+  - id: ping
+    event_id: evt_named_import
+    payload: {ok: true}
+    expect_status: [200]
+"""
+    request = _scenario_request(
+        base_url, origin, "/api/scenarios/import",
+        {"yaml": source, "filename": "team-smoke-test.yml"},
+    )
+    with urlopen(request, timeout=5) as response:
+        saved = json.loads(response.read().decode("utf-8"))
+        assert response.status == 201
+    assert saved["scenario"]["file"] == "team-smoke-test.yml"
+    assert (tmp_path / "team-smoke-test.yml").is_file()
+
+    duplicate = _scenario_request(
+        base_url, origin, "/api/scenarios/import",
+        {"yaml": source, "filename": "team-smoke-test.yml"},
+    )
+    with pytest.raises(HTTPError) as error:
+        urlopen(duplicate, timeout=5)
+    assert error.value.code == 409
+    assert load_scenario(tmp_path / "team-smoke-test.yml")["name"] == "Named import"
+
+
+@pytest.mark.parametrize("filename", ["../outside.yaml", "nested/file.yaml", "bad name.yaml", "missing-extension"])
+def test_local_ui_yaml_import_rejects_unsafe_explicit_filename(ui_server, filename) -> None:
+    server, base_url = ui_server
+    origin = f"http://127.0.0.1:{server.server_port}"
+    source = """version: 1
+name: Unsafe filename
+events:
+  - id: ping
+    event_id: evt_unsafe_filename
+    payload: {ok: true}
+    expect_status: [200]
+"""
+    request = _scenario_request(
+        base_url, origin, "/api/scenarios/import",
+        {"yaml": source, "filename": filename},
+    )
+    with pytest.raises(HTTPError) as error:
+        urlopen(request, timeout=5)
+    assert error.value.code == 400
+
+
 def test_local_ui_yaml_import_rejects_unknown_fields_and_path_traversal(ui_server, tmp_path) -> None:
     server, base_url = ui_server
     origin = f"http://127.0.0.1:{server.server_port}"

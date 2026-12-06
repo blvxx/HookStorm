@@ -22,8 +22,8 @@ This is a partial Phase 2 foundation, not a claim that the phase is complete. Ex
 2. **Safe preview-before-save — implemented.** The preview endpoint uses the same canonical validator and serializer as save; regression tests prove it does not create files.
 3. **Beginner and advanced paths need a clearer separation.** Keep common choices visible; place less common delivery, retry and fault-injection controls behind an advanced disclosure. Never silently discard unsupported YAML fields.
 4. **Scenario authoring needs clearer progressive guidance.** Explain target, event ID, retries, duplicates, signatures and verification in plain language; show safe defaults and inline field errors.
-5. **Run progress and result clarity — completed-attempt timeline and next-step guidance implemented; live attempt progress implemented, CI pending.** Each delivery renders its completed attempt timeline. During execution, the local UI polls a loopback-only progress endpoint and shows per-attempt status, latency, elapsed time, retry classification and completed-delivery count. Failed deliveries receive conservative next-step guidance mapped only from stable error categories and HTTP status; unknown causes remain unclassified. Progress metadata excludes payloads, response bodies, headers, credentials and raw error text.
-6. **Import/edit compatibility — first safe YAML editor slice implemented.** Load existing YAML, validate and preview through the canonical schema, reject unknown fields, and save a separate copy without overwriting the source. Continue with guided field mapping and round-trip UX.
+5. **Run progress and result clarity — implemented; PR validation passed, post-merge main CI running.** Each delivery renders its completed attempt timeline. During execution, the local UI polls a loopback-only progress endpoint and shows per-attempt status, latency, elapsed time, retry classification and completed-delivery count. Failed deliveries receive conservative next-step guidance mapped only from stable error categories and HTTP status; unknown causes remain unclassified. Progress metadata excludes payloads, response bodies, headers, credentials and raw error text.
+6. **Import/edit compatibility — safe YAML editor foundation implemented; explicit copy filename is in review.** Load existing YAML, validate and preview through the canonical schema, reject unknown fields, and save a separate copy without overwriting the source. Continue with editor ergonomics, syntax feedback and round-trip UX.
 
 ## 3. Implementation sequence
 
@@ -129,3 +129,11 @@ This is a partial Phase 2 foundation, not a claim that the phase is complete. Ex
 - Added an in-memory progress snapshot to the loopback UI server and a read-only `GET /api/run-progress` endpoint. The existing synchronous `POST /api/runs` contract and run lock remain unchanged.
 - The browser console polls progress while a run is active and renders the latest delivery attempts in a compact responsive timeline. Completed run details and history remain authoritative.
 - Added runner tests for callback ordering and metadata allowlisting, plus an integration test that observes a retry attempt before the run completes. CI evidence is pending.
+
+
+### 7 December 2026 — explicit YAML copy filename
+
+- Added a filename field to the local YAML editor. Loading a source suggests a separate `-copy.yaml` name based on the selected file.
+- The import endpoint accepts only a safe top-level filename with a `.yaml` or `.yml` suffix; path separators, invalid characters and unsupported suffixes are rejected.
+- An explicitly chosen existing filename returns HTTP 409 and is never overwritten. Requests without a filename retain the previous automatic unique-name behavior for API compatibility.
+- Added tests for custom names, collisions, and unsafe filename rejection. CI validation is pending.

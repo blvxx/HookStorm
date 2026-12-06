@@ -521,8 +521,30 @@ def create_server(
                     serialized = yaml.safe_dump(
                         validated, allow_unicode=True, sort_keys=False, default_flow_style=False
                     )
-                    slug = re.sub(r"[^a-z0-9]+", "-", validated["name"].lower()).strip("-")[:48].strip("-") or "scenario"
-                    scenario_file = scenario_root / f"{slug}-copy.yaml"
+                    requested_filename = payload.get("filename")
+                    if requested_filename is not None:
+                        if not isinstance(requested_filename, str):
+                            raise ValueError("Choose a valid YAML filename.")
+                        requested_filename = requested_filename.strip()
+                        if (
+                            len(requested_filename) > 100
+                            or Path(requested_filename).name != requested_filename
+                            or "/" in requested_filename
+                            or "\\" in requested_filename
+                            or re.fullmatch(
+                                r"[A-Za-z0-9][A-Za-z0-9._-]{0,88}\.(?:yaml|yml)",
+                                requested_filename,
+                                flags=re.IGNORECASE,
+                            ) is None
+                        ):
+                            raise ValueError(
+                                "Filename must use letters, numbers, dots, dashes or underscores "
+                                "and end in .yaml or .yml."
+                            )
+                        scenario_file = scenario_root / requested_filename
+                    else:
+                        slug = re.sub(r"[^a-z0-9]+", "-", validated["name"].lower()).strip("-")[:48].strip("-") or "scenario"
+                        scenario_file = scenario_root / f"{slug}-copy.yaml"
                 except (TypeError, ValueError, yaml.YAMLError, RecursionError) as exc:
                     self._json(400, {"error": str(exc)[:400]})
                     return
@@ -532,17 +554,34 @@ def create_server(
                 candidate = scenario_file
                 created = False
                 try:
-                    for suffix in range(2, 10_002):
+                    if requested_filename is not None:
                         try:
                             with candidate.open("x", encoding="utf-8", newline="\n") as stream:
                                 created = True
                                 stream.write(serialized)
-                            break
                         except FileExistsError:
-                            candidate = scenario_root / f"{slug}-copy-{suffix}.yaml"
+                            self._json(
+                                409,
+                                {
+                                    "error": (
+                                        "A scenario with that filename already exists. "
+                                        "Choose another filename; no file was overwritten."
+                                    )
+                                },
+                            )
+                            return
                     else:
-                        self._json(409, {"error": "Could not allocate a unique scenario copy name."})
-                        return
+                        for suffix in range(2, 10_002):
+                            try:
+                                with candidate.open("x", encoding="utf-8", newline="\n") as stream:
+                                    created = True
+                                    stream.write(serialized)
+                                break
+                            except FileExistsError:
+                                candidate = scenario_root / f"{slug}-copy-{suffix}.yaml"
+                        else:
+                            self._json(409, {"error": "Could not allocate a unique scenario copy name."})
+                            return
                     saved = load_scenario(candidate)
                 except OSError:
                     if created:
