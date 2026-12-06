@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
-import shutil
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
@@ -39,6 +37,11 @@ from hookstorm.investigation_analysis import (
     build_root_cause_explanation,
     build_unified_investigation_report,
 )
+from hookstorm.mcp_selection import (
+    _auto_select_provider_source,
+    _auto_select_receiver_sources,
+    _enabled,
+)
 from hookstorm.providers import (
     GitHubWebhookAdapter,
     ProviderSourceError,
@@ -52,11 +55,6 @@ from hookstorm.receiver_evidence import (
     inspect_receiver_evidence,
 )
 from hookstorm.runner import probe_business_state, run_scenario
-from hookstorm.mcp_selection import (
-    _auto_select_provider_source,
-    _auto_select_receiver_sources,
-    _enabled,
-)
 from hookstorm.safety import validate_target
 
 _MAX_SCENARIO_FILE_BYTES = 2 * 1024 * 1024
