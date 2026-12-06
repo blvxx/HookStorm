@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Simplify the guided scenario builder with a beginner-first path and a collapsed Advanced options section for delivery behavior, retries, signatures and receiver verification.
+- Keep all existing scenario controls and generated YAML fields available while reducing the initial visual complexity.
+
+
 - Add built-in provider-backed starter templates for Generic, Stripe, GitHub, Shopify, Standard Webhooks, Slack, and Telegram to the local scenario builder, reusing the existing scaffold defaults.
 - Add editable per-event headers and a non-mutating YAML preview that uses the canonical scenario validator before save.
 

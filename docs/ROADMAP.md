@@ -92,9 +92,9 @@ Implementation plan and baseline audit: [PHASE-2-PLAN.md](PHASE-2-PLAN.md).
 **Goal:** make the first successful test understandable without YAML or command-line knowledge.
 
 - [ ] Scenario Builder forms for event, target, signature, retry, duplicate, ordering and verification.
-- [ ] Built-in templates for generic, Stripe, GitHub, Shopify, Standard Webhooks, Slack and Telegram.
-- [ ] YAML editor/preview with validation before save.
-- [ ] Clearly label the browser UI as loopback-only; authorized staging tests remain an explicit CLI workflow with opt-in.
+- [x] Built-in templates for generic, Stripe, GitHub, Shopify, Standard Webhooks, Slack and Telegram.
+- [ ] YAML editor and existing-scenario import; preview and validation before save are implemented.
+- [x] Clearly label the browser UI as loopback-only; authorized staging tests remain an explicit CLI workflow with opt-in.
 - [ ] Execution progress: event, attempt, HTTP status, latency and retry reason.
 - [ ] Actionable empty states, errors and next-step guidance.
 - [ ] Preserve advanced YAML fields when an existing scenario is opened or edited.

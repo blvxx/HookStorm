@@ -286,6 +286,14 @@
       background: #fafbfc; padding: 15px;
     }
     .scenario-builder summary { color: #384354; font-size: 12px; }
+    .scenario-builder-options {
+      margin: 16px 0 8px; padding-top: 12px;
+      border-top: 1px solid #e8ebf0;
+    }
+    .scenario-builder-options summary {
+      cursor: pointer; color: #526174; font-size: 12px; font-weight: 650;
+    }
+    .scenario-builder-options__content { padding-top: 4px; }
     .builder-event {
       border: 1px solid #e8ebf0; border-radius: 9px;
       background: #ffffff; padding: 14px;
@@ -636,6 +644,9 @@
               </section>
             </div>
             <button class="secondary" id="scenario-add-event" type="button">+ Add another event</button>
+            <details class="scenario-builder-options">
+              <summary>Advanced options — delivery, signatures and verification</summary>
+              <div class="scenario-builder-options__content">
             <div class="subsection-title">Delivery behavior</div>
             <div class="form-grid">
               <div><label for="scenario-builder-order">Event order</label><select id="scenario-builder-order"><option value="in_order">In order</option><option value="reverse">Reverse order</option></select></div>
@@ -666,6 +677,8 @@
             <label for="scenario-builder-verify-json">Expected receiver state (JSON object)</label>
             <textarea id="scenario-builder-verify-json" rows="4" spellcheck="false" placeholder='{"processed_events":1}'></textarea>
             <div class="field-help">The endpoint must expose read-only state for the current run. HookStorm sends X-HookStorm-Run. Credentials are read from environment variables, never from this form. This local console accepts loopback verification URLs only; use the CLI with its explicit remote-target options for remote HTTPS checks.</div>
+              </div>
+            </details>
             <div class="field-help">Use synthetic test data only. Do not put credentials, API keys, or real customer data into a scenario file.</div>
             <button class="secondary" id="scenario-preview" type="button">Preview YAML</button>
             <label for="scenario-preview-output">Normalized YAML preview</label>
@@ -916,6 +929,7 @@
       "Useful local commands":"Полезные локальные команды",
       "Copy a command when you need to prepare the local test environment.":"Скопируйте команду, когда нужно подготовить локальное тестовое окружение.",
       "Copy":"Копировать",
+      "Advanced options — delivery, signatures and verification":"Расширенные настройки — доставка, подписи и проверка",
       "Preview YAML":"Предпросмотр YAML",
       "Normalized YAML preview":"Предпросмотр нормализованного YAML",
       "Previewing and validating the scenario…":"Предпросмотр и проверка сценария…",
