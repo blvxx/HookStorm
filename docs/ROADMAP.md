@@ -46,22 +46,22 @@ Refactoring should preserve these boundaries: UI should use clear application/se
 
 ## 4. Development phases
 
-### Phase 1 — Core hardening (active)
+### Phase 1 — Core hardening (completed 6 December 2026)
 
 **Goal:** strengthen the existing core and prepare the codebase for safe expansion.
 
 Scope:
 
-- [ ] Audit retry, timeout, cancellation, concurrency, response handling and fault injection.
+- [x] Audit retry, timeout, cancellation, concurrency, response handling and fault injection.
 - [x] Add a bounded retry policy: exponential backoff, HTTP `Retry-After`, and configurable jitter with reproducible seed.
 - [x] Record the computed retry delay, its source, and whether a configured limit capped it.
 - [x] Classify transport and application errors without recording sensitive data.
 - [x] Verify absolute deadlines for delivery, verification and the whole run.
 - [x] Add tests for retries, concurrency, task cancellation, slow/dripping/oversized responses, malformed headers and edge cases.
 - [x] Audit scenario fingerprints and backwards compatibility for new retry options.
-- [ ] Audit SQLite history schema/versioning, old database compatibility, atomic updates and file permissions.
-- [ ] Split large UI/MCP modules into logical modules incrementally, without changing public behavior.
-- [ ] Confirm CI covers tests, lint, wheel/sdist build and clean-install smoke tests.
+- [x] Audit SQLite history schema/versioning, old database compatibility, atomic updates and file permissions.
+- [x] Split large UI/MCP modules into logical modules incrementally, without changing public behavior.
+- [x] Confirm CI covers tests, lint, wheel/sdist build and clean-install smoke tests.
 
 Retry policy requirements:
 
@@ -85,7 +85,9 @@ Retry policy requirements:
 - refactors preserve external behavior and are guarded by regression tests;
 - docs specify exact retry delay, deadline and error-category semantics.
 
-### Phase 2 — Guided local workflow
+### Phase 2 — Guided local workflow (active)
+
+Implementation plan and baseline audit: [PHASE-2-PLAN.md](PHASE-2-PLAN.md).
 
 **Goal:** make the first successful test understandable without YAML or command-line knowledge.
 
@@ -275,3 +277,19 @@ A task is done only when the applicable items are satisfied:
 - Preserve the public tool names, argument defaults, bounded evidence queries, pagination metadata, privacy limitations, and optional correlation with a local run and scenario. The unified `hookstorm_investigate_delivery` flow remains in `mcp_server.py` and continues to use its existing evidence-source dependencies.
 - Existing compatibility imports in `mcp_server.py` remain in place; this is a registration-boundary refactor, not a change to evidence semantics.
 - Do not mark the extraction complete until MCP regression tests, the full CI matrix, package smoke tests, and webhook integration workflow pass.
+
+
+### 6 December 2026 — Phase 1 complete; Phase 2 started
+
+**Phase 1 is complete on commit [bedba3f4](https://github.com/blvxx/HookStorm/commit/bedba3f42954995408f2f11ac726f2f9e8a8bacd).**
+
+- Completed the retry-policy, `Retry-After`, backoff/jitter, stable error-category, deadline, response-limit, fault-injection, event-identity and scenario-fingerprint audit. Coverage is in `tests/test_retry.py`, `tests/test_runner.py` and `tests/test_config.py`.
+- Verified cancellation/concurrency boundaries: overall deadlines and external cancellation cancel and join concurrent response workers.
+- Completed SQLite history review: legacy DB compatibility, `PRAGMA user_version`, non-mutating rejection of future schemas, atomic state transitions, immutable run records, safe verification enrichment, size bounds, sanitization, owner-only permissions and corruption diagnostics. Regression coverage is in `tests/test_history.py`.
+- Completed incremental behavior-preserving UI/MCP modularization. PRs #148–#151 are merged; receiver-evidence tools now have their own module.
+- PR #151 merged at [bedba3f4](https://github.com/blvxx/HookStorm/commit/bedba3f42954995408f2f11ac726f2f9e8a8bacd).
+- Main CI run [47695341411](https://github.com/blvxx/HookStorm/actions/runs/47695341411) passed all seven jobs: MCP, Linux/Python 3.11–3.14, Windows/Python 3.12 and macOS/Python 3.12. Lint, tests, wheel/sdist builds, metadata validation and clean-install smoke tests passed.
+- Webhook integration run [47695341473](https://github.com/blvxx/HookStorm/actions/runs/47695341473) passed.
+- All Phase 1 acceptance criteria are met. Further changes now belong to Phase 2 rather than indefinite hardening/refactoring.
+
+**Phase 2 — Guided local workflow is active.** The existing guided form, local preflight, scenario validation/save, run history and reports are retained as the foundation. The next increments integrate all seven starter templates from the existing single source, add non-mutating validation/preview, protect YAML round-tripping from field loss, improve beginner/advanced guidance and clarify the run progress timeline. Plan: [docs/PHASE-2-PLAN.md](PHASE-2-PLAN.md).
