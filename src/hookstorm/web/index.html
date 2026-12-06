@@ -717,15 +717,18 @@
               <div><label for="scenario-builder-attempts">Maximum attempts</label><input id="scenario-builder-attempts" type="number" min="1" max="10" step="1" value="1"></div>
               <div><label for="scenario-builder-backoff">Retry delay (ms)</label><input id="scenario-builder-backoff" type="number" min="0" max="60000" step="1" value="0"></div>
             </div>
+            <div class="field-help">Maximum attempts includes the first delivery. Use 1 to disable retries. Retry delay is the base wait before another attempt; a valid Retry-After response may influence the wait within the configured retry limit. Concurrency applies to separate events; higher values can change completion order. Duplicate deliveries reuse the same event ID so you can test idempotency.</div>
             <div class="subsection-title">Webhook signature</div>
             <div class="form-grid">
               <div><label for="scenario-builder-signature-provider">Signature provider</label><select id="scenario-builder-signature-provider"><option value="generic">Generic HMAC</option><option value="stripe">Stripe</option><option value="github">GitHub</option><option value="shopify">Shopify</option><option value="standard_webhooks">Standard Webhooks v1</option><option value="slack">Slack</option><option value="telegram">Telegram</option></select></div>
               <div><label for="scenario-builder-signature-mode">Signature mode</label><select id="scenario-builder-signature-mode"><option value="none">No signature</option><option value="valid">Valid signature</option><option value="invalid">Invalid signature</option><option value="missing">Missing signature</option></select></div>
               <div><label for="scenario-builder-signature-offset">Timestamp offset (seconds)</label><input id="scenario-builder-signature-offset" type="number" min="-86400" max="86400" step="1" value="0"></div>
             </div>
+            <div class="field-help">Timestamp offset changes the signed timestamp so you can test whether your receiver correctly handles clock skew.</div>
             <div class="field-help">For valid or invalid signatures, set HOOKSTORM_SECRET in the environment where HookStorm runs. Standard Webhooks requires a whsec_ secret. The secret is never entered here or saved in YAML.</div>
             <div class="subsection-title">Verify receiver state after delivery</div>
             <label class="source-chip"><input id="scenario-builder-verify-enabled" type="checkbox"> Enable read-only GET verification</label>
+            <div class="field-help">This sends a separate read-only GET after delivery. The endpoint should report the state produced by this run; it must not change that state.</div>
             <div class="form-grid">
               <div><label for="scenario-builder-verify-url">Verification URL</label><input id="scenario-builder-verify-url" type="url" maxlength="2048" placeholder="http://127.0.0.1:8000/__hookstorm/state"></div>
               <div><label for="scenario-builder-verify-status">Expected HTTP status codes</label><input id="scenario-builder-verify-status" type="text" value="200" placeholder="200 or 200, 202"></div>
@@ -736,6 +739,8 @@
             </div>
             <label for="scenario-builder-verify-json">Expected receiver state (JSON object)</label>
             <textarea id="scenario-builder-verify-json" rows="4" spellcheck="false" placeholder='{"processed_events":1}'></textarea>
+            <div class="field-help">Expected state checks matching JSON fields. A passing check is evidence for this test endpoint, not proof of exactly-once processing.</div>
+            <div class="field-help">Enter an environment variable name, not a credential. Set its value in the environment of the HookStorm process. The verification timeout bounds the follow-up GET request.</div>
             <div class="field-help">The endpoint must expose read-only state for the current run. HookStorm sends X-HookStorm-Run. Credentials are read from environment variables, never from this form. This local console accepts loopback verification URLs only; use the CLI with its explicit remote-target options for remote HTTPS checks.</div>
               </div>
             </details>
@@ -1151,6 +1156,11 @@
       "Concurrent events": "Параллельные события",
       "Maximum attempts": "Максимум попыток",
       "Retry delay (ms)": "Задержка повтора (мс)",
+      "Maximum attempts includes the first delivery. Use 1 to disable retries. Retry delay is the base wait before another attempt; a valid Retry-After response may influence the wait within the configured retry limit. Concurrency applies to separate events; higher values can change completion order. Duplicate deliveries reuse the same event ID so you can test idempotency.": "Максимум попыток включает первую доставку. Значение 1 отключает повторы. Задержка повтора — базовое ожидание перед следующей попыткой; корректный Retry-After может влиять на ожидание в пределах настроенного лимита. Параллельность применяется к разным событиям и может менять порядок завершения. Дубликаты используют тот же ID события — так можно проверить идемпотентность.",
+      "Timestamp offset changes the signed timestamp so you can test whether your receiver correctly handles clock skew.": "Смещение меняет время в подписи, чтобы проверить, корректно ли приёмник обрабатывает расхождение часов.",
+      "This sends a separate read-only GET after delivery. The endpoint should report the state produced by this run; it must not change that state.": "После доставки выполняется отдельный GET-запрос только для чтения. Endpoint должен сообщать состояние, созданное этим запуском, и не должен изменять его.",
+      "Expected state checks matching JSON fields. A passing check is evidence for this test endpoint, not proof of exactly-once processing.": "Ожидаемое состояние проверяет совпадение указанных полей JSON. Успешная проверка подтверждает результат для этого тестового endpoint, но не доказывает доставку или обработку ровно один раз.",
+      "Enter an environment variable name, not a credential. Set its value in the environment of the HookStorm process. The verification timeout bounds the follow-up GET request.": "Укажите имя переменной окружения, а не само значение секрета. Задайте значение в окружении процесса HookStorm. Тайм-аут ограничивает длительность последующего GET-запроса.",
       "Webhook signature": "Подпись вебхука",
       "Signature provider": "Провайдер подписи",
       "Generic HMAC": "Универсальная HMAC",
