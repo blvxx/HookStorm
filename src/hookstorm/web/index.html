@@ -2595,22 +2595,24 @@
     }
 
     async function yamlEditorRequest(path, {preview = false} = {}) {
+      const source = $("yaml-editor-source").value;
+      const filename = $("yaml-editor-filename").value;
       const response = await api(path, {
         method: "POST",
         headers: {"Content-Type": "application/json", "X-HookStorm-Request": "1"},
-        body: JSON.stringify({
-          yaml: $("yaml-editor-source").value,
-          filename: $("yaml-editor-filename").value
-        })
+        body: JSON.stringify({yaml: source, filename})
       });
       $("yaml-editor-normalized").textContent = response.yaml || "";
       $("yaml-editor-normalized").hidden = !response.yaml;
-      if (preview) {
-        lastYamlPreview = {
-          source: $("yaml-editor-source").value,
-          filename: $("yaml-editor-filename").value
-        };
+      if (preview && source === $("yaml-editor-source").value &&
+          filename === $("yaml-editor-filename").value) {
+        lastYamlPreview = {source, filename};
         $("yaml-editor-save").disabled = false;
+      } else if (preview) {
+        lastYamlPreview = null;
+        $("yaml-editor-save").disabled = true;
+        $("yaml-editor-normalized").hidden = true;
+        yamlEditorStatus("Changes detected. Validate and preview again before saving.", "info");
       }
       return response;
     }
