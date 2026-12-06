@@ -438,7 +438,10 @@ def _validate_run_result(result: dict[str, Any], label: str) -> None:
                     f"{attempt_label}.injected_fault must be connect_error or response_loss"
                 )
             if "error_category" in attempt:
-                if attempt["error_category"] not in ERROR_CATEGORIES:
+                if (
+                    not isinstance(attempt["error_category"], str)
+                    or attempt["error_category"] not in ERROR_CATEGORIES
+                ):
                     raise HistoryError(f"{attempt_label}.error_category is not a supported category")
             if "retry_delay_ms" in attempt:
                 _require_non_negative_integer(
@@ -447,7 +450,10 @@ def _validate_run_result(result: dict[str, Any], label: str) -> None:
                     maximum=300_000,
                 )
             if "retry_delay_source" in attempt:
-                if attempt["retry_delay_source"] not in RETRY_DELAY_SOURCES:
+                if (
+                    not isinstance(attempt["retry_delay_source"], str)
+                    or attempt["retry_delay_source"] not in RETRY_DELAY_SOURCES
+                ):
                     raise HistoryError(f"{attempt_label}.retry_delay_source is not supported")
 
         final_attempt_passed = attempts[-1].get("passed")
