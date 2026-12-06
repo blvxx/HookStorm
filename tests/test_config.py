@@ -706,3 +706,86 @@ def test_slack_and_telegram_managed_headers_cannot_be_overridden(header: str) ->
     data["events"][0]["headers"] = {header: "attacker-controlled"}
     with pytest.raises(ScenarioError, match="may not override"):
         validate_scenario(data)
+
+
+
+def test_retry_policy_defaults_preserve_legacy_behavior() -> None:
+    scenario = validate_scenario(valid_scenario())
+    assert scenario["retry"] == {
+        "max_attempts": 1,
+        "backoff_ms": 0,
+        "retry_on": [408, 429, 500, 502, 503, 504],
+        "max_backoff_ms": 60_000,
+        "respect_retry_after": False,
+        "max_retry_after_ms": 60_000,
+        "jitter": "none",
+        "jitter_seed": 0,
+    }
+
+
+def test_retry_policy_non_default_options_change_scenario_fingerprint() -> None:
+    baseline = validate_scenario(valid_scenario())
+    changed = valid_scenario()
+    changed["retry"] = {"respect_retry_after": True}
+    assert scenario_fingerprint(validate_scenario(changed)) != scenario_fingerprint(baseline)
+
+
+def test_new_retry_defaults_keep_legacy_fingerprint() -> None:
+    baseline = validate_scenario(valid_scenario())
+    explicit_defaults = valid_scenario()
+    explicit_defaults["retry"] = {
+        "max_backoff_ms": 60_000,
+        "respect_retry_after": False,
+        "max_retry_after_ms": 60_000,
+        "jitter": "none",
+        "jitter_seed": 0,
+    }
+    assert scenario_fingerprint(validate_scenario(explicit_defaults)) == scenario_fingerprint(baseline)
+
+
+@pytest.mark.parametrize(
+    "retry,match",
+    [
+        ({"respect_retry_after": 1}, "respect_retry_after"),
+        ({"respect_retry_after": "true"}, "respect_retry_after"),
+        ({"max_backoff_ms": -1}, "max_backoff_ms"),
+        ({"max_backoff_ms": 300_001}, "max_backoff_ms"),
+        ({"max_retry_after_ms": 0}, "max_retry_after_ms"),
+        ({"max_retry_after_ms": 300_001}, "max_retry_after_ms"),
+        ({"jitter": "equal"}, "jitter"),
+        ({"jitter_seed": -1}, "jitter_seed"),
+        ({"jitter_seed": 42}, "jitter_seed"),
+        ({"unexpected": True}, "Unknown key"),
+    ],
+)
+def test_rejects_invalid_retry_policy_options(retry: dict, match: str) -> None:
+    data = valid_scenario()
+    data["retry"] = retry
+    with pytest.raises(ScenarioError, match=match):
+        validate_scenario(data)
+
+
+def test_accepts_deterministic_full_jitter_policy() -> None:
+    data = valid_scenario()
+    data["retry"] = {
+        "max_attempts": 4,
+        "backoff_ms": 500,
+        "max_backoff_ms": 10_000,
+        "jitter": "full",
+        "jitter_seed": 42,
+    }
+    normalized = validate_scenario(data)
+    assert normalized["retry"]["jitter"] == "full"
+    assert normalized["retry"]["jitter_seed"] == 42
+
+
+def test_retry_after_budget_is_included_in_worst_case_duration() -> None:
+    data = valid_scenario()
+    data["run_timeout_ms"] = 1_000
+    data["retry"] = {
+        "max_attempts": 2,
+        "respect_retry_after": True,
+        "max_retry_after_ms": 5_000,
+    }
+    with pytest.raises(ScenarioError, match="worst-case request-time budget"):
+        validate_scenario(data)
