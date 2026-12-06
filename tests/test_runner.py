@@ -1251,3 +1251,48 @@ def test_run_timeout_cancels_and_joins_all_concurrent_response_workers(
     assert started_event_ids == {"evt_first", "evt_second"}
     assert set(cancelled_event_ids) == started_event_ids
     assert len(cancelled_event_ids) == len(started_event_ids)
+
+def test_external_cancellation_cancels_and_joins_all_concurrent_response_workers(
+    receiver, monkeypatch
+) -> None:
+    base, _state = receiver
+    started_event_ids: set[str] = set()
+    cancelled_event_ids: list[str] = []
+    all_workers_started = asyncio.Event()
+
+    async def block_response_body(response):
+        event_id = response.request.headers["X-Event-ID"]
+        started_event_ids.add(event_id)
+        if len(started_event_ids) == 2:
+            all_workers_started.set()
+        try:
+            await asyncio.Event().wait()
+        finally:
+            cancelled_event_ids.append(event_id)
+        return b"{}", None
+
+    monkeypatch.setattr(
+        "hookstorm.runner._read_limited_response_body", block_response_body
+    )
+    data = validate_scenario({
+        "version": 1,
+        "name": "concurrent workers cancelled by caller",
+        "delivery": {"concurrency": 2, "timeout_ms": 5_000},
+        "events": [
+            {"id": "first", "event_id": "evt_first", "payload": {}},
+            {"id": "second", "event_id": "evt_second", "payload": {}},
+        ],
+    })
+
+    async def cancel_run() -> None:
+        task = asyncio.create_task(run_scenario(data, base))
+        await asyncio.wait_for(all_workers_started.wait(), timeout=5)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    asyncio.run(cancel_run())
+
+    assert started_event_ids == {"evt_first", "evt_second"}
+    assert set(cancelled_event_ids) == started_event_ids
+    assert len(cancelled_event_ids) == len(started_event_ids)
