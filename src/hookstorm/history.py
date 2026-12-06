@@ -21,6 +21,7 @@ _MEMORY_DB_URI = "file:hookstorm_history?mode=memory&cache=shared"
 _MEMORY_DB_KEEPER: sqlite3.Connection | None = None
 _MEMORY_DB_LOCK = threading.Lock()
 _MAX_HISTORY_RECORD_BYTES = 10 * 1024 * 1024
+_HISTORY_SCHEMA_VERSION = 1
 
 
 class HistoryError(RuntimeError):
@@ -105,63 +106,79 @@ def _write_private_text(path: Path, content: str) -> None:
 
 
 def _initialize(connection: sqlite3.Connection) -> None:
-    connection.execute(
-        """
-        CREATE TABLE IF NOT EXISTS runs (
-            run_id TEXT PRIMARY KEY,
-            scenario TEXT NOT NULL,
-            started_at TEXT NOT NULL,
-            target TEXT NOT NULL,
-            success INTEGER NOT NULL,
-            total_deliveries INTEGER NOT NULL,
-            passed INTEGER NOT NULL,
-            failed INTEGER NOT NULL,
-            attempts INTEGER NOT NULL,
-            duration_ms REAL NOT NULL,
-            result_json TEXT NOT NULL
+    """Create or safely upgrade the local history schema in one transaction."""
+    try:
+        connection.execute("BEGIN IMMEDIATE")
+        row = connection.execute("PRAGMA user_version").fetchone()
+        schema_version = int(row[0]) if row is not None else 0
+        if schema_version > _HISTORY_SCHEMA_VERSION:
+            raise HistoryError(
+                "HookStorm history database schema version "
+                f"{schema_version} is newer than supported version "
+                f"{_HISTORY_SCHEMA_VERSION}; upgrade HookStorm before opening it"
+            )
+
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS runs (
+                run_id TEXT PRIMARY KEY,
+                scenario TEXT NOT NULL,
+                started_at TEXT NOT NULL,
+                target TEXT NOT NULL,
+                success INTEGER NOT NULL,
+                total_deliveries INTEGER NOT NULL,
+                passed INTEGER NOT NULL,
+                failed INTEGER NOT NULL,
+                attempts INTEGER NOT NULL,
+                duration_ms REAL NOT NULL,
+                result_json TEXT NOT NULL
+            )
+            """
         )
-        """
-    )
-    connection.execute(
-        "CREATE INDEX IF NOT EXISTS idx_runs_scenario_started "
-        "ON runs(scenario, started_at DESC)"
-    )
-    connection.execute(
-        """
-        CREATE TABLE IF NOT EXISTS replay_attempts (
-            source_run_id TEXT NOT NULL,
-            event_id TEXT NOT NULL,
-            attempt_id TEXT NOT NULL UNIQUE,
-            state TEXT NOT NULL,
-            replay_run_id TEXT,
-            created_at TEXT NOT NULL,
-            updated_at TEXT NOT NULL,
-            detail_code TEXT,
-            PRIMARY KEY (source_run_id, event_id)
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_runs_scenario_started "
+            "ON runs(scenario, started_at DESC)"
         )
-        """
-    )
-    connection.execute(
-        "CREATE INDEX IF NOT EXISTS idx_replay_attempts_state "
-        "ON replay_attempts(state, updated_at DESC)"
-    )
-    connection.execute(
-        """
-        CREATE TABLE IF NOT EXISTS investigations (
-            investigation_id TEXT PRIMARY KEY,
-            event_id TEXT NOT NULL,
-            run_id TEXT NOT NULL,
-            status TEXT NOT NULL,
-            created_at TEXT NOT NULL,
-            result_json TEXT NOT NULL
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS replay_attempts (
+                source_run_id TEXT NOT NULL,
+                event_id TEXT NOT NULL,
+                attempt_id TEXT NOT NULL UNIQUE,
+                state TEXT NOT NULL,
+                replay_run_id TEXT,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                detail_code TEXT,
+                PRIMARY KEY (source_run_id, event_id)
+            )
+            """
         )
-        """
-    )
-    connection.execute(
-        "CREATE INDEX IF NOT EXISTS idx_investigations_event_created "
-        "ON investigations(event_id, created_at DESC)"
-    )
-    connection.commit()
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_replay_attempts_state "
+            "ON replay_attempts(state, updated_at DESC)"
+        )
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS investigations (
+                investigation_id TEXT PRIMARY KEY,
+                event_id TEXT NOT NULL,
+                run_id TEXT NOT NULL,
+                status TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                result_json TEXT NOT NULL
+            )
+            """
+        )
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_investigations_event_created "
+            "ON investigations(event_id, created_at DESC)"
+        )
+        connection.execute(f"PRAGMA user_version = {_HISTORY_SCHEMA_VERSION}")
+        connection.commit()
+    except (sqlite3.Error, HistoryError):
+        connection.rollback()
+        raise
 
 
 def _latencies(result: dict[str, Any]) -> list[float]:
