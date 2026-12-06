@@ -10,7 +10,7 @@ import pytest
 
 from hookstorm import mcp_server as mcp_server_module
 from hookstorm.config import load_scenario, scenario_fingerprint
-from hookstorm.history import HistoryError, get_replay_attempt, get_run, save_run
+from hookstorm.history import HistoryError, get_replay_attempt, get_run, save_run, update_run
 from hookstorm.mcp_server import (
     _auto_select_provider_source,
     _auto_select_receiver_sources,
@@ -1851,7 +1851,7 @@ def test_unified_investigation_does_not_expose_saved_verification_error_text(
         "expected_json": False,
         "error": "private-verification-diagnostic-must-not-leak",
     }
-    save_run(stored, db)
+    update_run(stored, db)
     _investigation_receiver_evidence(
         tmp_path,
         event_id="evt_replay",
