@@ -2854,13 +2854,13 @@
         return "Remove query parameters from the receiver URL. Store tokens and credentials in environment variables instead.";
       }
       if (label === "Signing secret" && status === "FAIL") {
-        return "Set the environment variable named in this check before starting HookStorm. Keep the secret out of scenario files, URLs and screenshots.";
+        return "Review the environment variable named in this check and confirm it contains a valid secret for the selected signing provider. Keep the secret out of scenario files, URLs and screenshots.";
       }
       if (label === "Verification target" && status === "FAIL") {
         return "Check the verification GET URL and its HTTP(S) transport settings. This preflight validates the URL but does not contact the verification endpoint.";
       }
       if (label === "Verification auth" && status === "FAIL") {
-        return "Set the configured verification credential in the environment, then restart HookStorm so it can read the updated value. Never paste the secret into the scenario.";
+        return "Review the verification auth type, transport requirements and environment variable named in this check. Confirm the credential is configured in the expected format; never paste it into the scenario.";
       }
       if (label === "Network" && status === "FAIL") {
         return "Start the local receiver and confirm it is listening on the configured host and port. Then run preflight again.";
