@@ -433,6 +433,7 @@ async def run_scenario(
     secret: str | None = None,
     correlation_run_id: str | None = None,
     on_delivery: Callable[[dict[str, Any]], None] | None = None,
+    on_attempt: Callable[[dict[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
     """Execute a validated scenario and return a privacy-conscious result document."""
     target_resolution = resolve_target(
@@ -748,6 +749,27 @@ async def run_scenario(
                         outcome["retry_delay_ms"] = retry_decision.delay_ms
                         outcome["retry_delay_source"] = retry_decision.source
                     attempts.append(outcome)
+                    if on_attempt is not None:
+                        on_attempt({
+                            "event_id": event["event_id"],
+                            "event_type": event["id"],
+                            "duplicate_index": duplicate_index,
+                            "attempt": attempt,
+                            "elapsed_ms": outcome["elapsed_ms"],
+                            "status_code": outcome["status_code"],
+                            "latency_ms": outcome["latency_ms"],
+                            "passed": outcome["passed"],
+                            "state": (
+                                "retry"
+                                if outcome.get("retry_delay_ms") is not None
+                                else "pass"
+                                if outcome["passed"]
+                                else "fail"
+                            ),
+                            "retry_delay_ms": outcome.get("retry_delay_ms"),
+                            "retry_delay_source": outcome.get("retry_delay_source"),
+                            "error_category": outcome.get("error_category"),
+                        })
                     if not retryable or attempt >= retry["max_attempts"]:
                         break
                     if retry_decision is not None and retry_decision.delay_ms:
