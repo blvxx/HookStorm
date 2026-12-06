@@ -241,3 +241,10 @@
 - Add JSON and self-contained HTML reports.
 - Block non-loopback targets by default.
 - Add local demo receiver, sample scenarios, tests, and GitHub Actions CI.
+
+
+## Unreleased
+
+### Added
+- Live local run progress in the browser console, including per-attempt HTTP status, latency, elapsed time, retry classification and completed-delivery count.
+- A privacy-conscious runner callback and loopback-only progress snapshot endpoint; the existing synchronous run API remains compatible.
