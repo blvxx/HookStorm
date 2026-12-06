@@ -53,7 +53,6 @@ from hookstorm.mcp_diagnostics import (
     _scenario_summary,
 )
 from hookstorm.mcp_provider_tools import register_provider_tools
-from hookstorm.mcp_shopify_tools import register_shopify_tool
 from hookstorm.mcp_replay import (
     _prepare_replay,
     _prepare_replay_batch,
@@ -70,6 +69,7 @@ from hookstorm.mcp_selection import (
     _auto_select_receiver_sources,
     _enabled,
 )
+from hookstorm.mcp_shopify_tools import register_shopify_tool
 from hookstorm.mcp_timeline import (
     _receiver_timeline,
     _timeline_sort_key,
