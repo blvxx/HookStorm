@@ -532,7 +532,7 @@ def create_server(
                             or "/" in requested_filename
                             or "\\" in requested_filename
                             or re.fullmatch(
-                                r"[A-Za-z0-9][A-Za-z0-9._-]{0,88}\\.(?:yaml|yml)",
+                                r"[A-Za-z0-9][A-Za-z0-9._-]{0,88}\.(?:yaml|yml)",
                                 requested_filename,
                                 flags=re.IGNORECASE,
                             ) is None
