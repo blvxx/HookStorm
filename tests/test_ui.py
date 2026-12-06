@@ -1122,3 +1122,25 @@ def test_local_ui_yaml_import_rejects_oversized_source(ui_server) -> None:
         urlopen(request, timeout=5)
     assert error.value.code == 413
 
+
+
+def test_local_ui_yaml_import_rejects_remote_verification_url(ui_server) -> None:
+    server, base_url = ui_server
+    origin = f"http://127.0.0.1:{server.server_port}"
+    source = """version: 1
+name: Remote verification blocked
+verify:
+  url: https://example.com/state
+  expect_status: [200]
+  expect_json: {status: ready}
+events:
+  - id: ping
+    event_id: evt_remote_verify
+    payload: {ok: true}
+    expect_status: [200]
+"""
+    request = _scenario_request(base_url, origin, "/api/scenarios/import/preview", {"yaml": source})
+    with pytest.raises(HTTPError) as error:
+        urlopen(request, timeout=5)
+    assert error.value.code == 400
+
