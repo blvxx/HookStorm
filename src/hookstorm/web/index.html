@@ -759,7 +759,7 @@
           <div class="help">Validation uses the same HookStorm schema as the CLI. Unknown or unsupported fields are rejected, never silently discarded. Saving always creates a new file.</div>
           <div class="button-row" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
             <button class="secondary" id="yaml-editor-preview" type="button">Validate and preview</button>
-            <button class="primary" id="yaml-editor-save" type="button">Save as a new copy</button>
+            <button class="primary" id="yaml-editor-save" type="button" disabled>Save as a new copy</button>
           </div>
           <div class="status" id="yaml-editor-status" role="status" aria-live="polite"></div>
           <pre id="yaml-editor-normalized" hidden style="white-space:pre-wrap;overflow:auto;max-height:360px"></pre>
@@ -2575,13 +2575,24 @@
       }
     });
 
+    let lastYamlPreview = null;
+
     function yamlEditorStatus(message, kind) {
       const box = $("yaml-editor-status");
       setLocalizedText(box, message);
       box.className = "status visible " + kind;
+      box.setAttribute("role", kind === "error" ? "alert" : "status");
+      box.setAttribute("aria-live", kind === "error" ? "assertive" : "polite");
     }
 
-    async function yamlEditorRequest(path) {
+    function invalidateYamlPreview() {
+      lastYamlPreview = null;
+      $("yaml-editor-save").disabled = true;
+      $("yaml-editor-normalized").hidden = true;
+      yamlEditorStatus("Changes detected. Validate and preview again before saving.", "info");
+    }
+
+    async function yamlEditorRequest(path, {preview = false} = {}) {
       const response = await api(path, {
         method: "POST",
         headers: {"Content-Type": "application/json", "X-HookStorm-Request": "1"},
@@ -2592,8 +2603,18 @@
       });
       $("yaml-editor-normalized").textContent = response.yaml || "";
       $("yaml-editor-normalized").hidden = !response.yaml;
+      if (preview) {
+        lastYamlPreview = {
+          source: $("yaml-editor-source").value,
+          filename: $("yaml-editor-filename").value
+        };
+        $("yaml-editor-save").disabled = false;
+      }
       return response;
     }
+
+    $("yaml-editor-source").addEventListener("input", invalidateYamlPreview);
+    $("yaml-editor-filename").addEventListener("input", invalidateYamlPreview);
 
     $("yaml-editor-load").addEventListener("click", async () => {
       if (!scenarioSelect.value) { yamlEditorStatus("Choose a scenario first.", "error"); return; }
@@ -2602,8 +2623,10 @@
         const loaded = await api("/api/scenarios/" + encodeURIComponent(scenarioSelect.value));
         $("yaml-editor-source").value = loaded.yaml;
         $("yaml-editor-filename").value = loaded.file.replace(/\.(?:yaml|yml)$/i, "") + "-copy.yaml";
+        lastYamlPreview = null;
+        $("yaml-editor-save").disabled = true;
         $("yaml-editor-normalized").hidden = true;
-        yamlEditorStatus("Loaded " + loaded.file + ". The original file has not been changed.", "success");
+        yamlEditorStatus("Loaded " + loaded.file + ". Preview the edited copy before saving.", "success");
       } catch (error) { yamlEditorStatus(error.message, "error"); }
       finally { button.disabled = false; }
     });
@@ -2611,19 +2634,31 @@
     $("yaml-editor-preview").addEventListener("click", async () => {
       const button = $("yaml-editor-preview"); button.disabled = true;
       try {
-        const result = await yamlEditorRequest("/api/scenarios/import/preview");
+        await yamlEditorRequest("/api/scenarios/import/preview", {preview: true});
         yamlEditorStatus("YAML is valid. Preview only — no file was saved.", "success");
-      } catch (error) { yamlEditorStatus(error.message, "error"); $("yaml-editor-normalized").hidden = true; }
-      finally { button.disabled = false; }
+      } catch (error) {
+        lastYamlPreview = null;
+        $("yaml-editor-save").disabled = true;
+        yamlEditorStatus(error.message, "error");
+        $("yaml-editor-normalized").hidden = true;
+      } finally { button.disabled = false; }
     });
 
     $("yaml-editor-save").addEventListener("click", async () => {
+      if (!lastYamlPreview ||
+          lastYamlPreview.source !== $("yaml-editor-source").value ||
+          lastYamlPreview.filename !== $("yaml-editor-filename").value) {
+        invalidateYamlPreview();
+        return;
+      }
       if (!window.confirm("Save this validated YAML as a new scenario copy? The original file will remain unchanged.")) return;
       const button = $("yaml-editor-save"); button.disabled = true;
       try {
         const result = await yamlEditorRequest("/api/scenarios/import");
         await refreshAll();
         scenarioSelect.value = result.scenario.file;
+        lastYamlPreview = null;
+        $("yaml-editor-save").disabled = true;
         yamlEditorStatus("Saved a new copy: " + result.scenario.file, "success");
       } catch (error) { yamlEditorStatus(error.message, "error"); }
       finally { button.disabled = false; }
