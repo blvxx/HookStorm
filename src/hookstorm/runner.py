@@ -694,7 +694,7 @@ async def run_scenario(
                                 elif not outcome["expected_json"]:
                                     outcome["error_category"] = "response_validation"
                                 retryable = response.status_code in retry["retry_on"]
-                                if retryable:
+                                if retryable and attempt < retry["max_attempts"]:
                                     retry_decision = calculate_retry_delay(
                                         retry,
                                         attempt=attempt,
