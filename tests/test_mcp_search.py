@@ -65,7 +65,9 @@ def test_find_deliveries_filters_and_projects_safe_fields():
     assert result["searched_runs"] == 1
     assert result["filters"]["event_id"] == "evt-1"
     assert result["deliveries"][0]["delivery"]["diagnosis"] == {"event_id": "evt-1"}
-    assert "payload" not in str(result)
+    # The result may mention payloads in its safety explanation, but must never
+    # include private payload contents or unapproved attempt metadata.
+    assert "secret" not in str(result)
     assert "must-not-leak" not in str(result)
 
 
