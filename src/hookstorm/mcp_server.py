@@ -65,6 +65,11 @@ from hookstorm.mcp_selection import (
     _auto_select_receiver_sources,
     _enabled,
 )
+from hookstorm.mcp_timeline import (
+    _receiver_timeline,
+    _timeline_sort_key,
+    _within_receiver_window,
+)
 from hookstorm.providers import (
     GitHubWebhookAdapter,
     ProviderSourceError,
@@ -1473,17 +1478,8 @@ def create_server(
                     }
                 )
 
-        def _within_receiver_window(timestamp: Any) -> bool | None:
-            if not isinstance(timestamp, str):
-                return None
-            try:
-                timestamp_ns = parse_rfc3339_timestamp_ns(
-                    timestamp,
-                    "provider timeline timestamp",
-                )
-            except ReceiverEvidenceError:
-                return None
-            return start_ns <= timestamp_ns < end_ns
+        def _provider_timestamp_within_window(timestamp: Any) -> bool | None:
+            return _within_receiver_window(timestamp, start_ns=start_ns, end_ns=end_ns)
 
         provider_evidence: dict[str, Any] | None = None
         provider_timeline: list[dict[str, Any]] = []
@@ -1545,7 +1541,7 @@ def create_server(
                         {
                             "timestamp": external.get("delivered_at"),
                             "timestamp_basis": "github_delivered_at",
-                            "within_receiver_query_window": _within_receiver_window(
+                            "within_receiver_query_window": _provider_timestamp_within_window(
                                 external.get("delivered_at")
                             ),
                             "kind": "provider_delivery_attempt",
@@ -1637,7 +1633,7 @@ def create_server(
                         {
                             "timestamp": created_at,
                             "timestamp_basis": "stripe_event_created_epoch_seconds",
-                            "within_receiver_query_window": _within_receiver_window(created_at),
+                            "within_receiver_query_window": _provider_timestamp_within_window(created_at),
                             "kind": "provider_event_created",
                             "source": "stripe_events_api",
                             "provider": "stripe",
@@ -1716,7 +1712,7 @@ def create_server(
                             {
                                 "timestamp": record.get("timestamp"),
                                 "timestamp_basis": "shopify_delivery_timestamp",
-                                "within_receiver_query_window": _within_receiver_window(
+                                "within_receiver_query_window": _provider_timestamp_within_window(
                                     record.get("timestamp")
                                 ),
                                 "kind": "provider_delivery_attempt",
@@ -1747,39 +1743,8 @@ def create_server(
                     "records": [],
                 }
 
-        receiver_timeline = [
-            {
-                "timestamp": record.get("timestamp"),
-                "timestamp_basis": "receiver_log_timestamp",
-                "kind": "receiver_log",
-                "source": source,
-                "provider": record.get("provider"),
-                "provider_delivery_id": record.get("provider_delivery_id"),
-                "event_id": record.get("event_id"),
-                "event_type": record.get("event_type"),
-                "request_id": record.get("request_id"),
-                "trace_id": record.get("trace_id"),
-                "span_id": record.get("span_id"),
-                "component": record.get("component"),
-                "severity": record.get("severity"),
-                "outcome": record.get("outcome"),
-                "error_code": record.get("error_code"),
-            }
-            for source, record in source_records
-        ]
+        receiver_timeline = _receiver_timeline(source_records)
         timeline = receiver_timeline + timeline + provider_timeline
-
-        def _timeline_sort_key(item: dict[str, Any]) -> tuple[int, str, str]:
-            raw_timestamp = item.get("timestamp")
-            try:
-                timestamp_ns = (
-                    parse_rfc3339_timestamp_ns(raw_timestamp, "timeline timestamp")
-                    if isinstance(raw_timestamp, str)
-                    else 2**63
-                )
-            except ReceiverEvidenceError:
-                timestamp_ns = 2**63
-            return timestamp_ns, item["kind"], item.get("run_id", "")
 
         timeline.sort(key=_timeline_sort_key)
         timeline_truncated = len(timeline) > 400
