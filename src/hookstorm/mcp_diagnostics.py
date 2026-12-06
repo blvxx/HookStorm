@@ -22,6 +22,9 @@ def _attempt_summary(attempt: dict[str, Any]) -> dict[str, Any]:
             "expected_json",
             "passed",
             "injected_fault",
+            "error_category",
+            "retry_delay_ms",
+            "retry_delay_source",
         )
         if key in attempt
     }
