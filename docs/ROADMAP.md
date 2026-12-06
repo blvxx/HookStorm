@@ -261,7 +261,9 @@ A task is done only when the applicable items are satisfied:
 
 - **CI-verified and merged:** [PR #147](https://github.com/blvxx/HookStorm/pull/147) adds `PRAGMA user_version`, upgrades legacy unversioned databases transactionally, and rejects future schema versions before mutation. Tests verify legacy migration, preservation of existing run rows, and non-mutation for a future schema. All seven CI jobs and the webhook integration workflow passed; merge commit: [`809554ad`](https://github.com/blvxx/HookStorm/commit/809554ad69654d9b4530b9bcc292dbd0eebb2987).
 
-### 6 December 2026 — MCP delivery-search extraction (PR in progress)
+### 6 December 2026 — MCP delivery search and provider tools
 
-- Extract the bounded, sanitized `hookstorm_find_deliveries` search implementation into `mcp_search.py`.
-- Keep the MCP tool name, input schema, output shape, bounds, filters, and privacy allowlist unchanged; add focused unit coverage for filtering, pagination indication, and invalid bounds.
+- **CI-verified and merged:** [PR #148](https://github.com/blvxx/HookStorm/pull/148) extracts bounded sanitized delivery-history search into `mcp_search.py`. The public MCP tool contract, filtering, limits, and privacy projection remain unchanged. The full CI matrix, package smoke tests, MCP tests, and webhook integration workflow passed; merge commit: [`30e1645f`](https://github.com/blvxx/HookStorm/commit/30e1645f610895626823663769cd850c485dead8).
+- **Under review in PR #149:** move read-only GitHub webhook delivery and Stripe Event MCP tool registration into `mcp_provider_tools.py`. Provider adapters, correlation callbacks, tool names, argument schemas, result shapes, and read-only behavior are preserved. CI must pass before merge.
+
+**Phase 1 remains active.** The MCP server is being decomposed in small behavior-preserving increments. Continue the retry/concurrency/cancellation, SQLite, packaging, security, and interface audits; do not mark the phase complete until every acceptance criterion has evidence.
