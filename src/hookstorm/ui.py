@@ -153,6 +153,24 @@ def create_server(
             if path == "/api/health":
                 self._json(200, {"ok": True, "version": __version__, "loopback_only": True})
                 return
+            if path == "/api/run-progress":
+                with self.server.run_progress_lock:
+                    progress = self.server.run_progress
+                    snapshot = (
+                        {
+                            **progress,
+                            "attempts": [dict(item) for item in progress.get("attempts", [])],
+                            "latest": (
+                                dict(progress["latest"])
+                                if progress.get("latest") is not None
+                                else None
+                            ),
+                        }
+                        if progress is not None
+                        else {"state": "idle", "attempts": [], "latest": None}
+                    )
+                self._json(200, {"progress": snapshot})
+                return
             if path == "/api/templates":
                 template_names = (
                     "generic", "stripe", "github", "shopify",
@@ -736,6 +754,40 @@ def create_server(
             if not self.server.run_lock.acquire(blocking=False):
                 self._json(409, {"error": "Another HookStorm UI run is already in progress."})
                 return
+
+            delivery_config = scenario.get("delivery", {})
+            total_deliveries = len(scenario["events"]) * (
+                delivery_config.get("duplicate_count", 0) + 1
+            )
+            with self.server.run_progress_lock:
+                self.server.run_progress = {
+                    "state": "running",
+                    "events_total": len(scenario["events"]),
+                    "total_deliveries": total_deliveries,
+                    "completed_deliveries": 0,
+                    "attempt_count": 0,
+                    "attempts": [],
+                    "latest": None,
+                }
+
+            def record_attempt(item: dict[str, Any]) -> None:
+                with self.server.run_progress_lock:
+                    progress = self.server.run_progress
+                    if progress is None or progress["state"] != "running":
+                        return
+                    safe_item = dict(item)
+                    progress["attempt_count"] += 1
+                    progress["attempts"].append(safe_item)
+                    if len(progress["attempts"]) > 100:
+                        del progress["attempts"][:-100]
+                    progress["latest"] = safe_item
+
+            def record_delivery(_item: dict[str, Any]) -> None:
+                with self.server.run_progress_lock:
+                    progress = self.server.run_progress
+                    if progress is not None and progress["state"] == "running":
+                        progress["completed_deliveries"] += 1
+
             try:
                 result = asyncio.run(
                     run_scenario(
@@ -744,14 +796,26 @@ def create_server(
                         allow_remote=False,
                         allow_insecure_http=False,
                         secret=os.getenv("HOOKSTORM_SECRET"),
+                        on_delivery=record_delivery,
+                        on_attempt=record_attempt,
                     )
                 )
                 run_id = save_run(result, self.server.history_db)
                 stored = get_run(run_id, self.server.history_db)
+                with self.server.run_progress_lock:
+                    self.server.run_progress["state"] = "completed"
+                    self.server.run_progress["run_id"] = run_id
+                    self.server.run_progress["success"] = bool(
+                        result.get("summary", {}).get("success")
+                    )
                 self._json(201, {"run": stored})
             except (HistoryError, ValueError, OSError) as exc:
+                with self.server.run_progress_lock:
+                    self.server.run_progress["state"] = "failed"
                 self._json(400, {"error": str(exc)[:400]})
             except Exception:
+                with self.server.run_progress_lock:
+                    self.server.run_progress["state"] = "failed"
                 logging.getLogger(__name__).exception("Unexpected local UI run failure")
                 self._json(500, {"error": "HookStorm could not complete the run. Check the terminal output."})
             finally:
@@ -768,6 +832,8 @@ def create_server(
     server.investigation_lock = threading.Lock()
     server.investigation_run_lock = threading.Lock()
     server.run_lock = threading.Lock()
+    server.run_progress_lock = threading.Lock()
+    server.run_progress = None
     return server
 
 

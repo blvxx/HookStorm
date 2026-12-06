@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add live local run progress in the browser console, including per-attempt HTTP status, latency, elapsed time, retry classification and completed-delivery count.
+- Add a privacy-conscious runner callback and loopback-only progress snapshot endpoint; preserve the existing synchronous run API contract.
+
 - Add a compact delivery-attempt timeline to the local run detail view, showing elapsed offset, HTTP status, latency, retry/final state, error category, and retry delay/source while retaining investigation and report actions.
 
 - Add a local YAML editor to load existing scenarios, validate and preview imports through the canonical schema, and save safe copies without overwriting source files. Preserve supported advanced options and reject unknown fields.

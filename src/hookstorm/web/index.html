@@ -94,6 +94,17 @@
     .status.info { color: #b7d2ff; background: rgba(68,125,208,.12); border: 1px solid rgba(112,167,255,.22); }
     .status.success { color: #9cebd0; background: rgba(32,132,103,.12); border: 1px solid rgba(66,214,164,.2); }
     .status.error { color: #ffc0c3; background: rgba(172,59,68,.12); border: 1px solid rgba(255,123,131,.2); }
+    .live-run-progress { margin-top: 12px; padding: 13px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+    .live-progress-heading { color: var(--text); font-size: 12px; font-weight: 750; }
+    .live-progress-summary { display: flex; flex-wrap: wrap; gap: 7px 14px; margin-top: 7px; color: var(--muted); font-size: 10px; }
+    .live-progress-list { display: grid; gap: 6px; margin-top: 10px; }
+    .live-progress-row { display: flex; justify-content: space-between; align-items: start; gap: 12px; padding: 8px 9px; border: 1px solid var(--line); border-radius: 8px; }
+    .live-progress-event { min-width: 0; color: var(--text); font-size: 10px; font-weight: 650; overflow-wrap: anywhere; }
+    .live-progress-meta { margin-top: 3px; color: var(--muted); font-size: 10px; overflow-wrap: anywhere; }
+    .live-progress-state { flex: 0 0 auto; color: var(--muted); font-size: 9px; font-weight: 800; letter-spacing: .04em; }
+    .live-progress-state.pass { color: #16866a; }
+    .live-progress-state.retry { color: #477bc2; }
+    .live-progress-state.fail { color: #c44d58; }
     .right-stack { display: grid; gap: 16px; }
     .history-list { display: grid; gap: 8px; }
     .history-item {
@@ -958,6 +969,16 @@
       "Useful local commands":"Полезные локальные команды",
       "Copy a command when you need to prepare the local test environment.":"Скопируйте команду, когда нужно подготовить локальное тестовое окружение.",
       "Copy":"Копировать",
+      "Live progress":"Ход выполнения",
+      "Deliveries":"Доставки",
+      "Attempts":"Попытки",
+      "Attempt":"Попытка",
+      "Latency":"Задержка",
+      "Duplicate":"Дубликат",
+      "Event":"Событие",
+      "HTTP status":"HTTP-статус",
+      "Retry in":"Повтор через",
+      "Preparing delivery…":"Подготовка доставки…",
       "Advanced options — delivery, signatures and verification":"Расширенные настройки — доставка, подписи и проверка",
       "Preview YAML":"Предпросмотр YAML",
       "Edit an existing scenario":"Изменить существующий сценарий",
@@ -1325,6 +1346,10 @@
         if (match) translated = "Причина: " + match[1];
         match = trimmed.match(/^Next attempt in (\d+) ms · (.+)$/);
         if (match) translated = "Следующая попытка через " + match[1] + " мс · " + match[2];
+        match = trimmed.match(/^Retry in (\d+) ms$/);
+        if (match) translated = "Повтор через " + match[1] + " мс";
+        match = trimmed.match(/^Event ID: (.+) · Duplicate (\d+)$/);
+        if (match) translated = "ID события: " + match[1] + " · Дубликат " + match[2];
         match = trimmed.match(/^Found (\d+) valid scenario\(s\) in the configured directory\.$/);
         if (match) {
           const n = Number(match[1]);
@@ -1823,6 +1848,76 @@
         renderRun(data.run);
       } catch (error) {
         showStatus(error.message, "error");
+      }
+    }
+
+    function renderLiveRunProgress(progress) {
+      let box = $("live-run-progress");
+      if (!box) {
+        box = node("section", "live-run-progress");
+        box.id = "live-run-progress";
+        box.setAttribute("role", "status");
+        box.setAttribute("aria-live", "polite");
+        $("status").insertAdjacentElement("afterend", box);
+      }
+      box.hidden = false;
+      box.replaceChildren();
+      box.appendChild(node("div", "live-progress-heading", "Live progress"));
+      const summary = node("div", "live-progress-summary");
+      summary.append(
+        node("span", "", "Deliveries"),
+        node("strong", "", Number(progress.completed_deliveries || 0) + "/" + Number(progress.total_deliveries || 0)),
+        node("span", "", "Attempts"),
+        node("strong", "", String(Number(progress.attempt_count || 0)))
+      );
+      box.appendChild(summary);
+      const list = node("div", "live-progress-list");
+      const attempts = Array.isArray(progress.attempts) ? progress.attempts.slice(-8) : [];
+      if (!attempts.length) {
+        list.appendChild(node("div", "live-progress-meta", "Preparing delivery…"));
+      }
+      for (const attempt of attempts) {
+        const row = node("div", "live-progress-row");
+        const info = node("div");
+        const eventName = node("div", "live-progress-event", attempt.event_type || "Event");
+        info.appendChild(eventName);
+        info.appendChild(node("div", "live-progress-meta",
+          "Event ID: " + (attempt.event_id || "—") + " · Duplicate " + Number(attempt.duplicate_index || 0)
+        ));
+        const status = attempt.status_code == null ? "ERR" : "HTTP " + attempt.status_code;
+        const meta = node("div", "live-progress-meta");
+        meta.append(
+          node("span", "", "Attempt"),
+          node("strong", "", String(attempt.attempt)),
+          document.createTextNode(" · "),
+          node("span", "", "HTTP status"),
+          document.createTextNode(" "),
+          document.createTextNode(status),
+          document.createTextNode(" · "),
+          node("span", "", "Latency"),
+          document.createTextNode(" " + Number(attempt.latency_ms || 0).toFixed(0) + " ms")
+        );
+        info.appendChild(meta);
+        if (attempt.retry_delay_ms !== undefined && attempt.retry_delay_ms !== null) {
+          info.appendChild(node("div", "live-progress-meta",
+            "Retry in " + Number(attempt.retry_delay_ms).toFixed(0) + " ms"
+          ));
+        }
+        const state = String(attempt.state || "fail");
+        row.append(info, node("span", "live-progress-state " + state, state.toUpperCase()));
+        list.appendChild(row);
+      }
+      box.appendChild(list);
+    }
+
+    async function pollLiveRunProgress() {
+      try {
+        const data = await api("/api/run-progress");
+        if (data.progress && data.progress.state === "running") {
+          renderLiveRunProgress(data.progress);
+        }
+      } catch (_error) {
+        // The run request remains authoritative; progress polling is best-effort.
       }
     }
 
@@ -2441,6 +2536,8 @@
       lastSetupRunSuccess = null;
       updateSetupChecklist();
       showStatus("Running the selected scenario through HookStorm core…", "info");
+      await pollLiveRunProgress();
+      const progressTimer = window.setInterval(pollLiveRunProgress, 350);
       try {
         const data = await api("/api/runs", {
           method: "POST",
@@ -2448,15 +2545,20 @@
           body: JSON.stringify({scenario: scenarioSelect.value, target: targetInput.value.trim()})
         });
         await loadRuns();
+        const progressBox = $("live-run-progress");
+        if (progressBox) progressBox.hidden = true;
         renderRun(data.run);
         lastSetupRunSuccess = !!data.run.summary.success;
         updateSetupChecklist();
         showStatus(data.run.summary.success ? "Run completed successfully." : "Run completed with failed assertions. Inspect the result below.", data.run.summary.success ? "success" : "error");
       } catch (error) {
+        const progressBox = $("live-run-progress");
+        if (progressBox) progressBox.hidden = true;
         lastSetupRunSuccess = false;
         updateSetupChecklist();
         showStatus(error.message, "error");
       } finally {
+        window.clearInterval(progressTimer);
         updateRunButton();
       }
     });

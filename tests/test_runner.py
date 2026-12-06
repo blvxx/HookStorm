@@ -1048,6 +1048,34 @@ def test_deeply_nested_verification_response_fails_cleanly(
     )
 
 
+def test_runner_emits_sanitized_progress_for_each_attempt(receiver) -> None:
+    base, _state = receiver
+    progress = []
+
+    result = asyncio.run(
+        run_scenario(
+            scenario(retry={"max_attempts": 2, "backoff_ms": 1}),
+            f"{base}/flaky",
+            on_attempt=progress.append,
+        )
+    )
+
+    assert result["summary"]["success"] is True
+    assert [item["attempt"] for item in progress] == [1, 2]
+    assert [item["status_code"] for item in progress] == [503, 200]
+    assert [item["state"] for item in progress] == ["retry", "pass"]
+    assert progress[0]["retry_delay_ms"] is not None
+    assert all(
+        set(item) == {
+            "event_id", "event_type", "duplicate_index", "attempt",
+            "elapsed_ms", "status_code", "latency_ms", "passed", "state",
+            "retry_delay_ms", "retry_delay_source", "error_category",
+        }
+        for item in progress
+    )
+    assert all("payload" not in item and "headers" not in item for item in progress)
+
+
 def test_runner_calls_progress_callback_after_each_duplicate_delivery(receiver) -> None:
     base, _state = receiver
     completed = []
