@@ -53,12 +53,12 @@ Refactoring should preserve these boundaries: UI should use clear application/se
 Scope:
 
 - [ ] Audit retry, timeout, cancellation, concurrency, response handling and fault injection.
-- [ ] Add a bounded retry policy: exponential backoff, HTTP `Retry-After`, and configurable jitter with reproducible seed.
-- [ ] Record the computed retry delay, its source, and whether a configured limit capped it.
-- [ ] Classify transport and application errors without recording sensitive data.
-- [ ] Verify absolute deadlines for delivery, verification and the whole run.
-- [ ] Add tests for retries, concurrency, task cancellation, slow/dripping/oversized responses, malformed headers and edge cases.
-- [ ] Audit scenario fingerprints and backwards compatibility for new retry options.
+- [x] Add a bounded retry policy: exponential backoff, HTTP `Retry-After`, and configurable jitter with reproducible seed.
+- [x] Record the computed retry delay, its source, and whether a configured limit capped it.
+- [x] Classify transport and application errors without recording sensitive data.
+- [x] Verify absolute deadlines for delivery, verification and the whole run.
+- [x] Add tests for retries, concurrency, task cancellation, slow/dripping/oversized responses, malformed headers and edge cases.
+- [x] Audit scenario fingerprints and backwards compatibility for new retry options.
 - [ ] Audit SQLite history schema/versioning, old database compatibility, atomic updates and file permissions.
 - [ ] Split large UI/MCP modules into logical modules incrementally, without changing public behavior.
 - [ ] Confirm CI covers tests, lint, wheel/sdist build and clean-install smoke tests.
