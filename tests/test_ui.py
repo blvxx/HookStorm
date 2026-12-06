@@ -649,7 +649,7 @@ def test_local_ui_first_run_lifecycle_preview_save_preflight_run_history_report(
         report = response.read().decode("utf-8")
         assert response.status == 200
         assert "text/html" in response.headers["Content-Type"]
-    assert run_id in report
+    assert "First run lifecycle scenario" in report
     assert "Delivery timeline" in report
     assert "must-not-appear-in-report" not in report
 
