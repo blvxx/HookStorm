@@ -628,6 +628,8 @@
                 </div>
                 <label>JSON payload</label>
                 <textarea data-field="payload" rows="5" spellcheck="false" required>{"order_id":"order_demo_001","amount":4990,"currency":"USD"}</textarea>
+                <label>Additional event headers (JSON object, optional)</label>
+                <textarea data-field="headers" rows="3" spellcheck="false" placeholder='{"X-Example-Event":"created"}'></textarea>
                 <label>Expected JSON fields (optional)</label>
                 <textarea data-field="expect-json" rows="3" spellcheck="false" placeholder='{"accepted":true}'></textarea>
                 <div class="event-actions"><span class="field-help">Event IDs must be unique within this scenario.</span><button class="secondary remove-event" type="button" disabled>Remove event</button></div>
