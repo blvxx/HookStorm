@@ -203,3 +203,19 @@ A task is done only when the applicable items are satisfied:
 - Active focus is Phase 1 — Core hardening.
 - Phase 1 scope includes retry policy, error classification, history compatibility, UI/MCP modularization and CI quality gates.
 - This entry records the plan only; implementation must be recorded separately with commits and verification evidence.
+
+### 6 December 2026 — Phase 1 first implementation increment (PR #123)
+
+**Implemented on the PR branch; not yet released:**
+
+- Added a dedicated retry policy module with bounded exponential backoff, opt-in `Retry-After` parsing (delta-seconds and HTTP-date), and deterministic full jitter keyed by seed/event/duplicate/attempt.
+- Added a maximum accepted server-requested wait. If a valid `Retry-After` exceeds that limit, HookStorm skips the retry instead of retrying earlier than requested.
+- Preserved old retry behavior and scenario fingerprints when all new options are omitted/defaulted.
+- Added stable transport/HTTP/response error categories and retry timing metadata in HTML, JSON history and JUnit output.
+- Extended history sanitization with a strict allowlist; raw retry headers are never persisted.
+- Added unit, runner, configuration and history tests; documented the new YAML settings.
+- Added AI entry-point files for AGENTS, Claude Code, Gemini CLI, GitHub Copilot, Cursor and Windsurf. All point to this roadmap and `AGENTS.md`; they do not maintain separate plans.
+
+**Verification evidence:** the full CI matrix and webhook-scenario workflow passed on code commit [`5b9fe016`](https://github.com/blvxx/HookStorm/commit/5b9fe01605c632b4740fce27a988bfa64ffcc9eb): Linux/Python 3.11–3.14, Windows/Python 3.12, macOS/Python 3.12, package build/metadata/clean-install smoke tests, MCP tests and webhook scenarios. The subsequent PR head adds AI instruction entry-point documents only; its own CI run is linked from [PR #123](https://github.com/blvxx/HookStorm/pull/123).
+
+**Phase 1 remains in progress.** The retry increment is implemented and CI-verified, but not released. Remaining Phase 1 work includes the explicit old-SQLite-database compatibility review/test, incremental modularization of the large local UI and MCP server without behavior changes, and any additional edge cases revealed by review. Do not mark Phase 1 complete until all acceptance criteria above are met.
