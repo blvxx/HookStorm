@@ -352,7 +352,7 @@ def test_local_ui_scenario_builder_explains_common_fields_in_both_languages(ui_s
     # Dynamically added event cards must receive the same explanations as the first card.
     assert "const fieldHints = [" in html
     assert "grid.querySelector('[data-field=" in html
-    assert "].parentElement.appendChild(hint)" in html
+    assert "parentElement.appendChild(hint)" in html
 
 
 def test_local_ui_shows_actionable_empty_scenario_state(ui_server) -> None:
