@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 import json
-from importlib.resources import files as package_files
 import threading
+from importlib.resources import files as package_files
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
