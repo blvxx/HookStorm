@@ -232,3 +232,19 @@ CLI, локальная Web UI, desktop shell, pytest-плагин, GitHub Actio
 - Установлен текущий фокус: Phase 1 — Core hardening.
 - План включает retry policy, error classification, history compatibility, UI/MCP modularization и CI quality gates.
 - Фактическая реализация Phase 1 ещё не подтверждена этим документом; её статус обновляется отдельными коммитами и результатами CI.
+
+### 6 декабря 2026 — первый инкремент Phase 1 (PR #123)
+
+**Реализовано в PR-ветке; ещё не выпущено в релиз:**
+
+- Добавлен отдельный модуль retry policy: ограниченный exponential backoff, опциональный разбор `Retry-After` (delta-seconds и HTTP-date) и детерминированный full jitter на основе seed/event/duplicate/attempt.
+- Добавлено ограничение максимального серверного ожидания. Если корректный `Retry-After` превышает лимит, HookStorm пропускает повтор, а не отправляет его раньше запрошенного срока.
+- Сохранено старое поведение повторов и прежние scenario fingerprints, когда новые параметры отсутствуют или имеют значения по умолчанию.
+- Добавлена стабильная классификация транспортных, HTTP- и response-ошибок; метаданные задержки повтора показываются в HTML, JSON history и JUnit.
+- Расширена history-санитизация через строгий allowlist; исходный заголовок Retry-After не сохраняется.
+- Добавлены unit-, runner-, config- и history-тесты; описан новый YAML-формат retry.
+- Добавлены AI entry points для AGENTS, Claude Code, Gemini CLI, GitHub Copilot, Cursor и Windsurf. Все ссылаются на эту дорожную карту и `AGENTS.md`, не создавая отдельных планов.
+
+**Подтверждение проверок:** полная CI-матрица и webhook-scenario workflow успешно прошли на кодовом коммите [`5b9fe016`](https://github.com/blvxx/HookStorm/commit/5b9fe01605c632b4740fce27a988bfa64ffcc9eb): Linux/Python 3.11–3.14, Windows/Python 3.12, macOS/Python 3.12, сборка пакетов, проверка метаданных, clean-install smoke tests, MCP tests и webhook scenarios. Последующая вершина PR добавляет только AI instruction entry points; её отдельный CI указан в [PR #123](https://github.com/blvxx/HookStorm/pull/123).
+
+**Phase 1 остаётся в работе.** Инкремент retry реализован и проверен CI, но ещё не выпущен. Остались явная проверка/тест совместимости со старой SQLite history, постепенная модульная декомпозиция большой local UI и MCP server без изменения поведения, а также дополнительные крайние случаи, которые выявит аудит. Не отмечать Phase 1 завершённой, пока не выполнены все критерии приёмки выше.
