@@ -151,7 +151,7 @@ This is a partial Phase 2 foundation, not a claim that the phase is complete. Ex
 
 ### 7 December 2026 — accessibility and responsive acceptance pass
 
-- PR #164 merged as `0684a10c2bcc97d90a49883b87b5fc56029b1b8d` after all seven CI jobs, webhook integration and Windows desktop build checks passed on the PR head.
+- PR #164 merged as `0684a10c2bcc97d90a49883b87b5fc56029b1b8d` after all seven CI jobs (including Windows/Python 3.12) and webhook integration passed on the PR head. A separate Windows desktop packaging workflow was not part of this PR's reported checks.
 - Added visible keyboard focus, language-toggle state exposure, narrow-screen wrapping and source-level accessibility regression checks. Manual screen-reader and real-device checks remain outstanding.
 - Main-branch CI and webhook integration were triggered after merge; their results are tracked before treating the merge as fully verified.
 
