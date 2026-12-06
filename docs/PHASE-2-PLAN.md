@@ -101,6 +101,22 @@ The automated loopback API integration test is a backend workflow gate, not a su
 
 Do not mark this gate complete from source-level assertions or CI alone. Record any manual findings and fixes in the work log.
 
+### Manual execution runbook
+
+Run the checks against the installed package from a clean checkout, not a mocked page:
+
+1. Install the project and development dependencies: `python -m pip install -e ".[dev,mcp]"`.
+2. In terminal A, start the example receiver: `python examples/receiver.py`.
+3. In terminal B, start the UI: `hookstorm ui --scenarios-dir examples --evidence-dir .`. Open the URL printed by HookStorm (normally `http://127.0.0.1:8765/`).
+4. In the browser, complete the shortest path with a built-in template: edit the event, run preflight against `http://127.0.0.1:8000/webhook`, preview, save, then run. Confirm a run appears in history and open its HTML/JSON/JUnit downloads.
+5. Repeat with no saved scenarios/history and with an invalid scenario or stopped receiver. Confirm the UI explains the failure and offers a usable recovery action rather than leaving a spinner or stale success state.
+6. Keyboard-only pass: reload the page, keep hands off the pointer, and complete template selection, editing, preview, save, preflight, run, history navigation and report download. Record any skipped controls, focus loss, invisible focus, or unexpected tab-order jumps.
+7. Screen-reader pass: use NVDA with Firefox/Chrome on Windows or VoiceOver with Safari on macOS. Check accessible names for every form control, validation error association, language toggle state, live run progress, completion/failure announcements, and report actions. Record the browser and screen-reader versions.
+8. Responsive/touch pass: inspect at 390px and 320px CSS viewport widths, then on a real touch device if available. Confirm primary controls remain reachable and there is no unintended page-level horizontal scroll.
+9. Download pass: save each report format and open the resulting file. Repeat with browser download restrictions enabled or a blocked download, and verify the UI gives a clear outcome.
+
+Record each execution in the work log using: date; OS/version; browser/version; viewport; assistive technology/version (or `none`); exact workflow; pass/fail; issue link or concise reproduction. Keep an item unchecked if the environment or assistive technology was unavailable. A successful API test, static HTML assertion, or CI job is not a substitute for these user-facing checks.
+
 ## 7. Out of scope
 
 - Remote production targets from the browser UI.
