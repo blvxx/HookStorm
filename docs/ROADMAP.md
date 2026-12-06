@@ -293,7 +293,7 @@ A task is done only when the applicable items are satisfied:
 - Webhook integration run [47695341473](https://github.com/blvxx/HookStorm/actions/runs/47695341473) passed.
 - All Phase 1 acceptance criteria are met. Further changes now belong to Phase 2 rather than indefinite hardening/refactoring.
 
-**Phase 2 — Guided local workflow is active.** The guided builder, seven starter templates, non-mutating preview, beginner/advanced authoring, safe YAML import/editor, completed-attempt timeline, first-run recovery states and category-based next-step guidance are implemented and merged in PRs #156–#161. Live per-attempt progress was merged in PR #162 after the PR CI matrix, webhook integration workflow and Windows desktop build passed; post-merge main CI is running. Plan: [docs/PHASE-2-PLAN.md](PHASE-2-PLAN.md).
+**Phase 2 — Guided local workflow is active.** The guided builder, seven starter templates, non-mutating preview, beginner/advanced authoring, safe YAML import/editor, completed-attempt timeline, first-run recovery states and category-based next-step guidance are implemented and merged in PRs #156–#161. Live per-attempt progress was merged in PR #162. Explicit YAML copy filenames were merged in PR #163 after all seven CI jobs, webhook integration and the Windows desktop installer passed. Plan: [docs/PHASE-2-PLAN.md](PHASE-2-PLAN.md).
 
 
 ### 7 December 2026 — live run progress
@@ -309,3 +309,10 @@ A task is done only when the applicable items are satisfied:
 - PR #162 merged at [da557ceb](https://github.com/blvxx/HookStorm/commit/da557ceb2584634bb706187a7f082d44d9e3f918) after all seven CI matrix jobs, webhook integration tests and the Windows desktop build passed on the PR head.
 - The merge adds an allowlisted per-attempt callback, a read-only loopback progress endpoint and a compact live browser timeline. Existing synchronous run API behavior and local-only security boundaries remain unchanged.
 - Post-merge main CI and webhook scenario workflows are running; record their final results before marking the merge fully verified on main.
+
+
+### 7 December 2026 — explicit YAML copy filenames verified
+
+- PR #163 merged at [825b234e](https://github.com/blvxx/HookStorm/commit/825b234e96f519c251e55d7394407ca188793f28) after the full CI matrix, webhook scenario tests and Windows desktop installer build passed.
+- The YAML editor now supports a user-selected safe filename for a separate copy; explicit collisions return HTTP 409 and never overwrite an existing scenario.
+- Follow-up Phase 2 work adds keyboard focus visibility, language-toggle state and responsive layout regression coverage.
