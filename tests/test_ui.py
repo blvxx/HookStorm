@@ -171,6 +171,47 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
 
 
 
+def test_local_ui_can_save_each_starter_template(ui_server, tmp_path) -> None:
+    server, base_url = ui_server
+    origin = f"http://127.0.0.1:{server.server_port}"
+    with urlopen(base_url + "/api/templates", timeout=5) as response:
+        templates = json.loads(response.read().decode("utf-8"))["templates"]
+
+    for template in templates:
+        payload = {
+            "name": f"Template {template['id']}",
+            "events": [{
+                "id": template["event_type"],
+                "event_id": template["event_id"],
+                "payload": template["payload"],
+                "headers": template.get("headers", {}),
+                "expect_status": [200],
+            }],
+            "delivery": {
+                "signature_provider": template["signature_provider"],
+                "signature": "none",
+            },
+            "max_attempts": 1,
+            "backoff_ms": 0,
+        }
+        request = Request(
+            base_url + "/api/scenarios",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={
+                "Origin": origin,
+                "Content-Type": "application/json",
+                "X-HookStorm-Request": "1",
+            },
+        )
+        with urlopen(request, timeout=5) as response:
+            assert response.status == 201
+            created = json.loads(response.read().decode("utf-8"))["scenario"]
+        assert created["valid"] is True
+        saved = load_scenario(tmp_path / created["file"])
+        assert saved["delivery"]["signature_provider"] == template["signature_provider"]
+        assert saved["events"][0]["headers"] == template.get("headers", {})
+
+
 def test_local_ui_exposes_app_sections_and_local_preferences(ui_server) -> None:
     _, base_url = ui_server
     with urlopen(base_url + "/", timeout=5) as response:
