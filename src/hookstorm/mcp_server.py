@@ -41,7 +41,7 @@ from hookstorm.mcp_correlations import (
     _correlate_stripe_event,
     _normalized_target,
     _receiver_evidence_local_correlation,
-    _target_matches_history,
+    _target_matches_history,  # noqa: F401 - compatibility re-export
     _validate_replay_target,
 )
 from hookstorm.mcp_diagnostics import (
