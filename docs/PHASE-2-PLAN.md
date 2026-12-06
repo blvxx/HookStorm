@@ -23,7 +23,7 @@ This is a partial Phase 2 foundation, not a claim that the phase is complete. Ex
 3. **Beginner and advanced paths need a clearer separation.** Keep common choices visible; place less common delivery, retry and fault-injection controls behind an advanced disclosure. Never silently discard unsupported YAML fields.
 4. **Scenario authoring needs clearer progressive guidance.** Explain target, event ID, retries, duplicates, signatures and verification in plain language; show safe defaults and inline field errors.
 5. **The existing progress/result view needs a focused first-run review.** Preserve attempt details and reports while ensuring event, attempt, status, elapsed time and retry reason are easy to scan.
-6. **Import/edit compatibility needs an explicit policy and tests.** Existing YAML remains authoritative. If the visual editor cannot represent a field, preserve it in an advanced YAML editor or refuse destructive round-tripping with a clear explanation.
+6. **Import/edit compatibility — first safe YAML editor slice implemented.** Load existing YAML, validate and preview through the canonical schema, reject unknown fields, and save a separate copy without overwriting the source. Continue with guided field mapping and round-trip UX.
 
 ## 3. Implementation sequence
 
@@ -48,8 +48,9 @@ This is a partial Phase 2 foundation, not a claim that the phase is complete. Ex
 - Make the shortest successful path obvious: choose template, set event/target, check receiver, preview, save, run.
 - Keep retries, duplicates, ordering, concurrency, signatures and verification available without overwhelming first-time users.
 - Move rarely used fault-injection and detailed retry policy options into Advanced.
-- Keep an advanced YAML editor for fields not yet represented by visual controls.
-- Preserve unknown fields during import/export or explicitly block lossy save; never silently strip them.
+- Add a local YAML editor that loads existing scenario text, validates and previews it with `validate_scenario()`, and saves a distinct copy.
+- Reject unknown fields through the canonical validator; never silently strip them.
+- Follow-up work: improve editor ergonomics, syntax feedback and explicit filename selection.
 
 ### Slice 2.4 — Run progress and result clarity
 
@@ -111,3 +112,11 @@ This is a partial Phase 2 foundation, not a claim that the phase is complete. Ex
 - Kept the controls in the same form and payload collection path; no scenario fields or execution behavior were removed.
 - Added a UI regression assertion for the disclosure and retained controls.
 - Next: raw YAML load/edit/validate/save-as with safe round-trip behavior, followed by progress timeline clarity.
+
+
+### 6 December 2026 — safe YAML import/editor foundation
+
+- Added bounded local YAML source loading for an existing scenario, rejecting symlinks and paths outside the configured directory through the existing scenario-path guard.
+- Added non-mutating YAML import preview and copy-only save endpoints. Both use `yaml.safe_load()` and the canonical `validate_scenario()` validator; imports preserve supported advanced settings and reject unknown keys.
+- Added a local browser editor with load, validate/preview and explicit confirmation before saving a new copy. Existing files are never overwritten.
+- Added regression coverage for advanced-field preservation, non-mutating preview, unknown-key rejection, traversal attempts and request-size limits. Full CI evidence is pending.
