@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 from importlib.resources import files as package_files
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -549,6 +550,73 @@ def test_local_ui_runs_scenario_through_core_and_reads_sanitized_history(
         loaded = json.loads(response.read().decode("utf-8"))["run"]
     assert loaded["run_id"] == run["run_id"]
     assert loaded["deliveries"][0]["event_id"] == "evt_ui_local_001"
+
+
+def test_local_ui_exposes_live_attempt_progress_during_retry(ui_server, tmp_path, receiver) -> None:
+    _write_scenario(tmp_path)
+    scenario_path = tmp_path / "local.yaml"
+    source = scenario_path.read_text(encoding="utf-8")
+    source = source.replace(
+        "events:\n",
+        "retry:\n  max_attempts: 2\n  backoff_ms: 500\nevents:\n",
+    )
+    scenario_path.write_text(source, encoding="utf-8")
+
+    server, base_url = ui_server
+    target, _state = receiver
+    origin = f"http://127.0.0.1:{server.server_port}"
+    request = Request(
+        base_url + "/api/runs",
+        data=json.dumps({"scenario": "local.yaml", "target": target + "/flaky"}).encode("utf-8"),
+        headers={
+            "Origin": origin,
+            "Content-Type": "application/json",
+            "X-HookStorm-Request": "1",
+        },
+    )
+    outcome = {}
+
+    def execute_run() -> None:
+        try:
+            with urlopen(request, timeout=5) as response:
+                outcome["status"] = response.status
+                outcome["body"] = json.loads(response.read().decode("utf-8"))
+        except Exception as exc:  # surfaced in the main test thread
+            outcome["error"] = exc
+
+    worker = threading.Thread(target=execute_run, daemon=True)
+    worker.start()
+    observed_retry = False
+    deadline = time.monotonic() + 3
+    while time.monotonic() < deadline and worker.is_alive():
+        with urlopen(base_url + "/api/run-progress", timeout=2) as response:
+            progress = json.loads(response.read().decode("utf-8"))["progress"]
+        latest = progress.get("latest")
+        if (
+            progress.get("state") == "running"
+            and latest is not None
+            and latest.get("state") == "retry"
+        ):
+            observed_retry = True
+            assert latest["status_code"] == 503
+            assert latest["attempt"] == 1
+            assert "payload" not in latest
+            assert "headers" not in latest
+            break
+        time.sleep(0.02)
+
+    worker.join(timeout=5)
+    assert not worker.is_alive()
+    assert "error" not in outcome
+    assert observed_retry
+    assert outcome["status"] == 201
+    assert outcome["body"]["run"]["summary"]["success"] is True
+
+    with urlopen(base_url + "/api/run-progress", timeout=2) as response:
+        final_progress = json.loads(response.read().decode("utf-8"))["progress"]
+    assert final_progress["state"] == "completed"
+    assert final_progress["attempt_count"] == 2
+    assert final_progress["completed_deliveries"] == 1
 
 
 def test_local_ui_preflight_confirms_a_listening_loopback_receiver(ui_server, receiver):
