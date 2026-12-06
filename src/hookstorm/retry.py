@@ -38,7 +38,7 @@ def parse_retry_after(value: str | None, *, now: datetime | None = None) -> int 
     header = value.strip()
     if not header or len(header) > 128 or not header.isascii():
         return None
-    if re.fullmatch(r"[0-9]{1,10}", header):
+    if re.fullmatch(r"[0-9]+", header):
         return int(header) * 1000
     try:
         retry_at = parsedate_to_datetime(header)
