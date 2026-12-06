@@ -1310,3 +1310,29 @@ events:
         urlopen(request, timeout=5)
     assert error.value.code == 400
 
+
+
+def test_local_ui_language_and_accessibility_contract(ui_server) -> None:
+    _, base_url = ui_server
+    with urlopen(base_url + "/", timeout=5) as response:
+        html = response.read().decode("utf-8")
+
+    assert '<html lang="en">' in html
+    assert 'document.documentElement.lang = activeLanguage' in html
+    assert 'toggle.setAttribute("aria-pressed", String(activeLanguage === "ru"))' in html
+    assert 'aria-label="Switch language to Russian"' in html
+    assert ':focus-visible {' in html
+    assert 'outline-offset: 3px' in html
+    assert '@media (max-width: 700px)' in html
+    assert '@media (max-width: 380px)' in html
+    assert '.header-actions { width: 100%' in html
+
+
+def test_local_ui_dynamic_status_regions_are_announced(ui_server) -> None:
+    _, base_url = ui_server
+    with urlopen(base_url + "/", timeout=5) as response:
+        html = response.read().decode("utf-8")
+
+    assert 'role="status" aria-live="polite"' in html
+    assert 'role="alert"' in html
+    assert 'aria-relevant="additions"' in html
