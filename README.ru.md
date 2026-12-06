@@ -79,6 +79,8 @@ staging можно командой `hookstorm quickstart --with-ci`; staging cr
 Инструкция по локальному интерфейсу в браузере: [Local Web UI](docs/local-web-ui.ru.md).
 Направление развития устанавливаемого desktop-приложения и этапы реализации описаны в [плане desktop-приложения](docs/desktop-app-roadmap.md).
 
+**План развития проекта:** [дорожная карта](docs/ROADMAP.ru.md) · [инструкции для AI-агентов](AGENTS.md). Текущий фокус — Phase 1: укрепление ядра.
+
 ### 1. Установка из исходников
 
 ```bash
