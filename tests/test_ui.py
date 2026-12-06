@@ -574,6 +574,87 @@ def test_local_ui_runs_scenario_through_core_and_reads_sanitized_history(
     assert loaded["deliveries"][0]["event_id"] == "evt_ui_local_001"
 
 
+def test_local_ui_first_run_lifecycle_preview_save_preflight_run_history_report(
+    ui_server, tmp_path, receiver
+) -> None:
+    server, base_url = ui_server
+    target, _state = receiver
+    origin = f"http://127.0.0.1:{server.server_port}"
+    headers = {
+        "Origin": origin,
+        "Content-Type": "application/json",
+        "X-HookStorm-Request": "1",
+    }
+    scenario_payload = {
+        "name": "First run lifecycle scenario",
+        "events": [{
+            "id": "order.created",
+            "event_id": "evt_first_run_lifecycle_001",
+            "payload": {"order_id": "demo-001", "private_note": "must-not-appear-in-report"},
+            "expect_status": [200],
+        }],
+        "max_attempts": 1,
+        "backoff_ms": 0,
+    }
+
+    def post(path: str, payload: dict):
+        return Request(
+            base_url + path,
+            data=json.dumps(payload).encode("utf-8"),
+            headers=headers,
+        )
+
+    # Preview is the first-run validation step and must not persist a file.
+    with urlopen(post("/api/scenarios/preview", scenario_payload), timeout=5) as response:
+        preview = json.loads(response.read().decode("utf-8"))
+        assert response.status == 200
+    assert preview["valid"] is True
+    assert "evt_first_run_lifecycle_001" in preview["yaml"]
+    assert list(tmp_path.glob("*.yaml")) == []
+
+    # Save the validated scenario as a new local file.
+    with urlopen(post("/api/scenarios", scenario_payload), timeout=5) as response:
+        saved = json.loads(response.read().decode("utf-8"))["scenario"]
+        assert response.status == 201
+    scenario_file = saved["file"]
+    assert saved["valid"] is True
+    assert (tmp_path / scenario_file).is_file()
+
+    # Preflight checks that the saved scenario can reach the local receiver.
+    with urlopen(
+        post("/api/preflight", {"scenario": scenario_file, "target": target + "/nested"}),
+        timeout=5,
+    ) as response:
+        preflight = json.loads(response.read().decode("utf-8"))
+        assert response.status == 200
+    assert preflight["ready"] is True
+    assert preflight["reachable"] is True
+
+    # Execute through the existing core runner, then verify history and report export.
+    with urlopen(
+        post("/api/runs", {"scenario": scenario_file, "target": target + "/nested"}),
+        timeout=10,
+    ) as response:
+        run = json.loads(response.read().decode("utf-8"))["run"]
+        assert response.status == 201
+    assert run["summary"]["success"] is True
+    assert run["summary"]["total_deliveries"] == 1
+    run_id = run["run_id"]
+
+    with urlopen(base_url + "/api/runs", timeout=5) as response:
+        history = json.loads(response.read().decode("utf-8"))["runs"]
+    assert any(item["run_id"] == run_id for item in history)
+
+    with urlopen(base_url + f"/api/runs/{run_id}/report.html", timeout=5) as response:
+        report = response.read().decode("utf-8")
+        assert response.status == 200
+        assert "text/html" in response.headers["Content-Type"]
+    assert run_id in report
+    assert "Delivery timeline" in report
+    assert "must-not-appear-in-report" not in report
+
+
+
 def test_local_ui_exposes_live_attempt_progress_during_retry(ui_server, tmp_path, receiver) -> None:
     _write_scenario(tmp_path)
     scenario_path = tmp_path / "local.yaml"
