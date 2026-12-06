@@ -1291,6 +1291,12 @@
       let translated = RU_TRANSLATIONS[trimmed];
       let match;
       if (translated === undefined) {
+        match = trimmed.match(/^Attempt (\d+)$/);
+        if (match) translated = "Попытка " + match[1];
+        match = trimmed.match(/^Reason: (.+)$/);
+        if (match) translated = "Причина: " + match[1];
+        match = trimmed.match(/^Next attempt in (\d+) ms · (.+)$/);
+        if (match) translated = "Следующая попытка через " + match[1] + " мс · " + match[2];
         match = trimmed.match(/^Found (\d+) valid scenario\(s\) in the configured directory\.$/);
         if (match) {
           const n = Number(match[1]);
