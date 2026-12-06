@@ -604,6 +604,18 @@
         <details class="scenario-builder" id="scenario-builder">
           <summary>Create a scenario with a simple form</summary>
           <form id="scenario-create-form">
+            <label for="scenario-builder-template">Starter template</label>
+            <select id="scenario-builder-template">
+              <option value="">Start from a blank scenario</option>
+              <option value="generic">Generic webhook</option>
+              <option value="stripe">Stripe</option>
+              <option value="github">GitHub</option>
+              <option value="shopify">Shopify</option>
+              <option value="standard-webhooks">Standard Webhooks</option>
+              <option value="slack">Slack</option>
+              <option value="telegram">Telegram</option>
+            </select>
+            <div class="field-help">Templates use synthetic sample data. Review and edit the event before saving.</div>
             <label for="scenario-builder-name">Scenario name</label>
             <input id="scenario-builder-name" type="text" maxlength="120" placeholder="Order webhook smoke test" required>
             <div class="subsection-title">Events</div>
@@ -634,7 +646,7 @@
             </div>
             <div class="subsection-title">Webhook signature</div>
             <div class="form-grid">
-              <div><label for="scenario-builder-signature-provider">Signature provider</label><select id="scenario-builder-signature-provider"><option value="generic">Generic HMAC</option><option value="stripe">Stripe</option><option value="github">GitHub</option><option value="shopify">Shopify</option><option value="standard_webhooks">Standard Webhooks v1</option></select></div>
+              <div><label for="scenario-builder-signature-provider">Signature provider</label><select id="scenario-builder-signature-provider"><option value="generic">Generic HMAC</option><option value="stripe">Stripe</option><option value="github">GitHub</option><option value="shopify">Shopify</option><option value="standard_webhooks">Standard Webhooks v1</option><option value="slack">Slack</option><option value="telegram">Telegram</option></select></div>
               <div><label for="scenario-builder-signature-mode">Signature mode</label><select id="scenario-builder-signature-mode"><option value="none">No signature</option><option value="valid">Valid signature</option><option value="invalid">Invalid signature</option><option value="missing">Missing signature</option></select></div>
               <div><label for="scenario-builder-signature-offset">Timestamp offset (seconds)</label><input id="scenario-builder-signature-offset" type="number" min="-86400" max="86400" step="1" value="0"></div>
             </div>
@@ -899,6 +911,12 @@
       "Useful local commands":"Полезные локальные команды",
       "Copy a command when you need to prepare the local test environment.":"Скопируйте команду, когда нужно подготовить локальное тестовое окружение.",
       "Copy":"Копировать",
+      "Starter template":"Стартовый шаблон",
+      "Start from a blank scenario":"Начать с пустого сценария",
+      "Generic webhook":"Универсальный вебхук",
+      "Additional event headers (JSON object, optional)":"Дополнительные заголовки события (необязательный JSON-объект)",
+      "Templates use synthetic sample data. Review and edit the event before saving.":"Шаблоны используют синтетические данные. Проверьте и измените событие перед сохранением.",
+      "Starter template loaded. Review the synthetic event and edit it before saving.":"Стартовый шаблон загружен. Проверьте и измените тестовое событие перед сохранением.",
       "Use a local http:// URL for the default receiver.":"Для приёмника используйте локальный URL http://.",
       "Time display updated. YAML values remain in milliseconds.":"Отображение времени обновлено. В YAML значения остаются в миллисекундах.",
       "Start":"Начало","Tests":"Тесты","Runs":"Запуски","Debug":"Диагностика","Help":"Помощь","Settings":"Настройки",
@@ -2385,6 +2403,14 @@
       payload.dataset.field = "payload";
       payload.value = JSON.stringify(data.payload || {order_id:"order_demo_002",status:"updated"}, null, 2);
       card.append(payloadLabel, payload);
+      const headersLabel = node("label", "", "Additional event headers (JSON object, optional)");
+      const headers = node("textarea");
+      headers.rows = 3;
+      headers.spellcheck = false;
+      headers.dataset.field = "headers";
+      headers.placeholder = '{"X-Example-Event":"created"}';
+      headers.value = data.headers ? JSON.stringify(data.headers, null, 2) : "";
+      card.append(headersLabel, headers);
       const expectedLabel = node("label", "", "Expected JSON fields (optional)");
       const expected = node("textarea");
       expected.rows = 3;
@@ -2437,11 +2463,42 @@
           payload: parseJsonValue(field("payload"), "Event " + (index + 1) + " payload"),
           expect_status: statuses
         };
+        const headersField = card.querySelector('[data-field="headers"]');
+        const headers = headersField
+          ? parseJsonObject(headersField.value, "Event " + (index + 1) + " headers", true)
+          : undefined;
+        if (headers) result.headers = headers;
         const expected = parseJsonObject(field("expect-json"), "Event " + (index + 1) + " expected JSON", true);
         if (expected) result.expect_json = expected;
         return result;
       });
     }
+
+    $("scenario-builder-template").addEventListener("change", async () => {
+      const templateId = $("scenario-builder-template").value;
+      if (!templateId) return;
+      try {
+        const response = await api("/api/templates");
+        const template = (response.templates || []).find((item) => item.id === templateId);
+        if (!template) throw new Error("The selected starter template is unavailable.");
+        $("scenario-builder-events").replaceChildren();
+        addScenarioEventCard({
+          id: template.event_type,
+          event_id: template.event_id,
+          payload: template.payload,
+          headers: template.headers,
+          expect_status: [200]
+        });
+        $("scenario-builder-signature-provider").value = template.signature_provider;
+        if (!$("scenario-builder-name").value.trim()) {
+          $("scenario-builder-name").value = templateId === "standard-webhooks"
+            ? "Standard Webhooks test" : templateId.charAt(0).toUpperCase() + templateId.slice(1) + " webhook test";
+        }
+        scenarioCreateStatus("Starter template loaded. Review the synthetic event and edit it before saving.", "success");
+      } catch (error) {
+        scenarioCreateStatus(error.message, "error");
+      }
+    });
 
     $("scenario-add-event").addEventListener("click", () => {
       const count = $("scenario-builder-events").querySelectorAll("[data-event-card]").length;
