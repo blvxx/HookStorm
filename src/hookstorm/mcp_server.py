@@ -52,12 +52,12 @@ from hookstorm.receiver_evidence import (
     inspect_receiver_evidence,
 )
 from hookstorm.runner import probe_business_state, run_scenario
-from hookstorm.safety import validate_target
 from hookstorm.mcp_selection import (
     _auto_select_provider_source,
     _auto_select_receiver_sources,
     _enabled,
 )
+from hookstorm.safety import validate_target
 
 _MAX_SCENARIO_FILE_BYTES = 2 * 1024 * 1024
 _MAX_SCENARIO_LIST_ITEMS = 100
