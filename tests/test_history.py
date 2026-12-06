@@ -1367,3 +1367,22 @@ def test_export_history_run_rejects_baseline_that_exceeds_import_limit(
         export_history_run("run_export_large0", destination, database)
 
     assert not destination.exists()
+
+
+def test_oversized_baseline_export_preserves_existing_destination(
+    tmp_path, monkeypatch
+) -> None:
+    database = tmp_path / "history.sqlite3"
+    result = make_result("run_preserve_export0")
+    result["deliveries"][0]["attempts"][0]["error"] = "x" * 300
+    save_run(result, database)
+
+    destination = tmp_path / "baseline.json"
+    original = b"keep the previous baseline intact"
+    destination.write_bytes(original)
+    monkeypatch.setattr(history_module, "_MAX_BASELINE_FILE_BYTES", 256)
+
+    with pytest.raises(HistoryError, match="import limit"):
+        export_history_run("run_preserve_export0", destination, database)
+
+    assert destination.read_bytes() == original
