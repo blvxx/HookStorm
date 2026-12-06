@@ -782,6 +782,7 @@ def test_accepts_deterministic_full_jitter_policy() -> None:
 def test_retry_after_budget_is_included_in_worst_case_duration() -> None:
     data = valid_scenario()
     data["run_timeout_ms"] = 1_000
+    data["delivery"] = {"timeout_ms": 100}
     data["retry"] = {
         "max_attempts": 2,
         "respect_retry_after": True,
