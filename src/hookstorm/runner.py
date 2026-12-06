@@ -28,7 +28,6 @@ from hookstorm.safety import (
     canonicalize_hostname,
     resolve_target,
 )
-from hookstorm.retry import calculate_retry_delay, classify_request_error
 from hookstorm.standard_webhooks import (
     decode_standard_webhooks_secret,
     standard_webhooks_headers,
