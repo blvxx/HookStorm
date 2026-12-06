@@ -2,6 +2,8 @@
 
 HookStorm includes an optional local browser console for engineers who prefer a visual view of scenarios and run history. It is a thin interface over the existing HookStorm core, not a second execution engine or a hosted service.
 
+The console's static HTML is shipped as the package resource `hookstorm/web/index.html`; both wheel and source-distribution smoke tests verify that it is present after installation. The Python `ui.py` module owns the local HTTP server and API routes, while the HTML presentation is kept separate.
+
 ## Start the console
 
 Create a starter scenario if your project does not already have one:
