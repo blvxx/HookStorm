@@ -70,6 +70,11 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         assert '<details class="advanced-section">' in html
         assert "Minimal, airy light interface" in html
         assert "function revealInvestigationPanel()" in html
+        assert 'node("div", "run-timeline")' in html
+        assert "attempt.elapsed_ms" in html
+        assert "attempt.retry_delay_ms" in html
+        assert "attempt.retry_delay_source" in html
+        assert "attempt.error_category" in html
         assert 'id="language-toggle"' in html
         assert "RU_TRANSLATIONS" in html
         assert 'localStorage.setItem("hookstorm-language"' in html
