@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from hookstorm.config import scenario_fingerprint
-from hookstorm.mcp_replay import _prepare_replay, _prepare_replay_batch
+from hookstorm.mcp_replay import _prepare_replay_batch, _prepare_replay
 
 
 TARGET = "http://127.0.0.1:8000/webhook"
