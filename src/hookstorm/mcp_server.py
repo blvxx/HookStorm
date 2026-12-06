@@ -28,6 +28,7 @@ from hookstorm.history import (
     list_runs,
     save_run,
     update_replay_attempt,
+    update_run,
 )
 from hookstorm.investigation_analysis import (
     build_evidence_consistency_report,
@@ -2166,7 +2167,7 @@ def create_server(
         }
 
         try:
-            save_run(result, history_db)
+            update_run(result, history_db)
             history_saved = True
             history_warning = None
         except HistoryError as exc:

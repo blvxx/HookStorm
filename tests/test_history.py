@@ -25,6 +25,7 @@ from hookstorm.history import (
     result_metrics,
     save_run,
     update_replay_attempt,
+    update_run,
 )
 
 
@@ -1352,6 +1353,21 @@ def test_save_run_rejects_oversized_sanitized_result_before_opening_database(
     assert not database.exists()
 
 
+def test_save_run_rejects_duplicate_run_id_without_replacing_existing_record(
+    tmp_path,
+) -> None:
+    database = tmp_path / "history.sqlite3"
+    original = make_result("run_duplicate0", scenario="original")
+    replacement = make_result("run_duplicate0", scenario="replacement")
+    save_run(original, database)
+
+    with pytest.raises(HistoryError, match="already exists|UNIQUE constraint"):
+        save_run(replacement, database)
+
+    stored = get_run("run_duplicate0", database)
+    assert stored["scenario"] == "original"
+
+
 def test_export_history_run_rejects_baseline_that_exceeds_import_limit(
     tmp_path, monkeypatch
 ) -> None:
@@ -1386,3 +1402,32 @@ def test_oversized_baseline_export_preserves_existing_destination(
         export_history_run("run_preserve_export0", destination, database)
 
     assert destination.read_bytes() == original
+
+
+
+def test_update_run_allows_verification_enrichment_without_changing_execution(
+    tmp_path,
+) -> None:
+    database = tmp_path / "history.sqlite3"
+    original = make_result("run_update_verify0")
+    save_run(original, database)
+    enriched = get_run("run_update_verify0", database)
+    enriched["verification"] = {"passed": True, "method": "state_probe"}
+
+    assert update_run(enriched, database) == "run_update_verify0"
+    stored = get_run("run_update_verify0", database)
+    assert stored["summary"]["success"] is True
+    assert stored["verification"]["passed"] is True
+
+
+def test_update_run_rejects_changes_to_execution_evidence(tmp_path) -> None:
+    database = tmp_path / "history.sqlite3"
+    original = make_result("run_update_immutable0")
+    save_run(original, database)
+    changed = get_run("run_update_immutable0", database)
+    changed["deliveries"][0]["event_id"] = "evt_different_execution"
+
+    with pytest.raises(HistoryError, match="execution identity"):
+        update_run(changed, database)
+
+    assert get_run("run_update_immutable0", database)["deliveries"] == original["deliveries"]

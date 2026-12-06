@@ -243,4 +243,5 @@ A task is done only when the applicable items are satisfied:
 - **CI-verified and merged:** [PR #140](https://github.com/blvxx/HookStorm/pull/140) bounds baseline JSON imports to 10 MiB using a read capped at limit + 1 byte; tests cover rejection above the limit and acceptance exactly at the configured boundary.
 - **CI-verified and merged:** [PR #141](https://github.com/blvxx/HookStorm/pull/141) verifies existing POSIX database files are tightened to `0600` and physically corrupt SQLite files are reported without changing their bytes.
 - **CI-verified and merged:** [PR #142](https://github.com/blvxx/HookStorm/pull/142) caps newly saved sanitized run records and exported baselines at 10 MiB, matching the importer limit. Oversized records are rejected before the database is opened; oversized exports are rejected before the destination is written.
-- **Under review in PR #143:** add a regression test that an oversized export leaves an existing baseline file untouched.
+- **CI-verified and merged:** [PR #143](https://github.com/blvxx/HookStorm/pull/143) verifies that an oversized baseline export leaves an existing destination file byte-for-byte unchanged.
+- **Under review in PR #144:** reject duplicate `run_id` values in `save_run`; introduce explicit `update_run` for verification enrichment only, requiring execution and delivery evidence to remain unchanged.
