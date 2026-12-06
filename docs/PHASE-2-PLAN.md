@@ -22,7 +22,7 @@ This is a partial Phase 2 foundation, not a claim that the phase is complete. Ex
 2. **Safe preview-before-save — implemented.** The preview endpoint uses the same canonical validator and serializer as save; regression tests prove it does not create files.
 3. **Beginner and advanced paths need a clearer separation.** Keep common choices visible; place less common delivery, retry and fault-injection controls behind an advanced disclosure. Never silently discard unsupported YAML fields.
 4. **Scenario authoring needs clearer progressive guidance.** Explain target, event ID, retries, duplicates, signatures and verification in plain language; show safe defaults and inline field errors.
-5. **The existing progress/result view — timeline slice implemented, CI pending.** Each delivery now renders a compact attempt timeline with elapsed offset, HTTP status, latency, pass/retry/fail state, error category and retry delay/source. Preserve reports and the existing investigation action.
+5. **The existing progress/result view — implemented in slices.** Each delivery renders a compact attempt timeline with elapsed offset, HTTP status, latency, pass/retry/fail state, error category and retry delay/source. Failed deliveries also receive conservative next-step guidance mapped only from stable error categories and HTTP status; unknown causes remain unclassified. Preserve reports and the existing investigation action.
 6. **Import/edit compatibility — first safe YAML editor slice implemented.** Load existing YAML, validate and preview through the canonical schema, reject unknown fields, and save a separate copy without overwriting the source. Continue with guided field mapping and round-trip UX.
 
 ## 3. Implementation sequence
@@ -57,6 +57,7 @@ This is a partial Phase 2 foundation, not a claim that the phase is complete. Ex
 - Reuse the runner progress callback and existing report data; do not create a UI execution engine.
 - Present event progress, attempt number, HTTP status, elapsed time and retry classification in a readable timeline.
 - Distinguish an unavailable receiver, invalid scenario, failed delivery, verification failure and incomplete evidence.
+- Offer deterministic, category-based next-step hints for known transport/HTTP/response failures; do not infer a root cause or confidence score from an error label alone.
 - Keep history and report downloads privacy-safe.
 
 ### Slice 2.5 — First-run and compatibility test gate
