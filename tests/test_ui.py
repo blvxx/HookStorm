@@ -123,7 +123,7 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         assert 'data-field="payload"' in html
         assert "scenario-builder-signature-provider" in html
         assert 'id="scenario-builder-template"' in html
-        assert 'data-field="headers"' in html
+        assert 'headers.dataset.field = "headers"' in html
         assert '<option value="slack">Slack</option>' in html
         assert '<option value="telegram">Telegram</option>' in html
         assert "scenario-builder-signature-mode" in html
