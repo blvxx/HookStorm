@@ -74,6 +74,8 @@ For the reusable PyPI-based [GitHub Action](docs/github-action.md), [pytest inte
 For the browser-based local console, see the [Local Web UI guide](docs/local-web-ui.md) and the [onboarding guide](docs/onboarding.md).
 For the planned installable desktop application and staged implementation, see the [desktop app roadmap](docs/desktop-app-roadmap.md).
 
+**Development direction:** [Product roadmap](docs/ROADMAP.md) · [AI agent instructions](AGENTS.md). Current focus: Phase 1 — Core hardening.
+
 ### 1. Install from source
 
 ```bash
