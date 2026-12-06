@@ -257,9 +257,11 @@ A task is done only when the applicable items are satisfied:
 - **CI-verified and merged:** [PR #145](https://github.com/blvxx/HookStorm/pull/145) adds explicit caller-cancellation coverage for two concurrent response workers. The test verifies both workers run cancellation cleanup before `run_scenario` propagates cancellation. All seven CI jobs passed; merge commit: [`1936a06a`](https://github.com/blvxx/HookStorm/commit/1936a06aa5bbbd7d4efbdb02a97f495776ecaa65).
 - **CI-verified and merged:** [PR #146](https://github.com/blvxx/HookStorm/pull/146) moves the current console HTML into a package resource loaded with `importlib.resources`; wheel/sdist and installed-artifact smoke checks passed. This replaces stale PR #126 without reverting current UI or API changes. Merge commit: [`143b1666`](https://github.com/blvxx/HookStorm/commit/143b1666336fcf0ca5c7207c9a3d508e765e081d).
 
-### 6 December 2026 — SQLite schema versioning (PR in progress)
+### 6 December 2026 — SQLite schema versioning (PR #147)
 
-- The next Phase 1 increment adds an explicit SQLite `PRAGMA user_version` schema marker.
-- Existing unversioned databases are treated as schema version 0 and upgraded in a single `BEGIN IMMEDIATE` transaction without rewriting existing run rows.
-- Databases created by a newer HookStorm schema are rejected before any schema mutation, preventing an older app version from silently modifying a newer database.
-- Regression tests cover legacy database migration, unversioned database upgrade, and non-mutation when a future schema version is encountered. CI verification is pending.
+- **CI-verified and merged:** [PR #147](https://github.com/blvxx/HookStorm/pull/147) adds `PRAGMA user_version`, upgrades legacy unversioned databases transactionally, and rejects future schema versions before mutation. Tests verify legacy migration, preservation of existing run rows, and non-mutation for a future schema. All seven CI jobs and the webhook integration workflow passed; merge commit: [`809554ad`](https://github.com/blvxx/HookStorm/commit/809554ad69654d9b4530b9bcc292dbd0eebb2987).
+
+### 6 December 2026 — MCP delivery-search extraction (PR in progress)
+
+- Extract the bounded, sanitized `hookstorm_find_deliveries` search implementation into `mcp_search.py`.
+- Keep the MCP tool name, input schema, output shape, bounds, filters, and privacy allowlist unchanged; add focused unit coverage for filtering, pagination indication, and invalid bounds.
