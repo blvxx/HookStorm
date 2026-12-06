@@ -1208,3 +1208,46 @@ def test_timeout_failure_is_classified(receiver) -> None:
     )
     first = result["deliveries"][0]["attempts"][0]
     assert first["error_category"] in {"read_timeout", "timeout"}
+
+
+def test_run_timeout_cancels_and_joins_all_concurrent_response_workers(
+    receiver, monkeypatch
+) -> None:
+    base, _state = receiver
+    started_event_ids: set[str] = set()
+    cancelled_event_ids: list[str] = []
+    all_workers_started = asyncio.Event()
+
+    async def block_response_body(response):
+        event_id = response.request.headers["X-Event-ID"]
+        started_event_ids.add(event_id)
+        if len(started_event_ids) == 2:
+            all_workers_started.set()
+        try:
+            await asyncio.Event().wait()
+        finally:
+            cancelled_event_ids.append(event_id)
+        return b"{}", None
+
+    monkeypatch.setattr(
+        "hookstorm.runner._read_limited_response_body", block_response_body
+    )
+    data = validate_scenario({
+        "version": 1,
+        "name": "concurrent workers cancelled by run deadline",
+        "delivery": {"concurrency": 2, "timeout_ms": 2_000},
+        "events": [
+            {"id": "first", "event_id": "evt_first", "payload": {}},
+            {"id": "second", "event_id": "evt_second", "payload": {}},
+        ],
+    })
+    # Isolate the runner's hard deadline from the schema's conservative budget check.
+    data["run_timeout_ms"] = 1_000
+
+    with pytest.raises(ValueError, match="exceeded run_timeout_ms=1000"):
+        asyncio.run(run_scenario(data, base))
+
+    assert all_workers_started.is_set()
+    assert started_event_ids == {"evt_first", "evt_second"}
+    assert set(cancelled_event_ids) == started_event_ids
+    assert len(cancelled_event_ids) == len(started_event_ids)
