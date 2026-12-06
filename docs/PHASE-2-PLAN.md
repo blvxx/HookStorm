@@ -21,7 +21,7 @@ This is a partial Phase 2 foundation, not a claim that the phase is complete. Ex
 1. **Starter templates — implemented.** The browser builder now uses a read-only API backed by `template_defaults()` and exposes all seven supported providers.
 2. **Safe preview-before-save — implemented.** The preview endpoint uses the same canonical validator and serializer as save; regression tests prove it does not create files.
 3. **Beginner and advanced paths — implemented; polish remains.** Common event authoring stays visible, while delivery, retry, signature and verification controls are grouped under a collapsed Advanced disclosure. Keep all supported fields available and never silently discard unsupported YAML fields.
-4. **Scenario authoring guidance — in progress.** The shortest template → event → preview → save path is present. Accessible field-level validation feedback for common builder errors is implemented and merged in PR #165 (field association, focus movement and screen-reader announcements). Common event fields and advanced retry/verification settings now have bilingual explanations; further coverage of less-common validation errors and contextual next-step hints remains.
+4. **Scenario authoring guidance — in progress.** The shortest template → event → preview → save path is present. Accessible field-level validation feedback for common builder errors is implemented and merged in PR #165 (field association, focus movement and screen-reader announcements). Common event fields and advanced retry/verification settings have bilingual explanations. PR #175 adds conservative, bilingual preflight next steps for scenario, target, URL query, signing secret, verification target/auth and network checks; broader first-run guidance and hands-on usability checks remain.
 5. **Run progress and result clarity — implemented and merged in PR #162; PR #164 adds accessibility and responsive refinements.** Each delivery renders its completed attempt timeline. During execution, the local UI polls a loopback-only progress endpoint and shows per-attempt status, latency, elapsed time, retry classification and completed-delivery count. Failed deliveries receive conservative next-step guidance mapped only from stable error categories and HTTP status; unknown causes remain unclassified. Progress metadata excludes payloads, response bodies, headers, credentials and raw error text.
 6. **Import/edit compatibility — safe YAML editor and explicit copy filename implemented and merged in PR #163.** Load existing YAML, validate and preview through the canonical schema, reject unknown fields, and save a separate copy without overwriting the source. The current slice requires a fresh successful preview before saving, invalidates it when source or filename changes, and binds it to the exact submitted snapshot. Further editor ergonomics and round-trip UX remain.
 
@@ -110,6 +110,15 @@ Do not mark this gate complete from source-level assertions or CI alone. Record 
 - Unvalidated AI diagnosis or automatic replay.
 
 ## 8. Work log
+
+### 7 December 2026 — contextual preflight next steps
+
+- Added check-specific next-step guidance to first-run preflight for invalid scenarios, receiver targets, URL query parameters, signing secrets, verification target/auth configuration and network reachability.
+- Guidance is selected only from the stable preflight check label and status. It does not echo credential values, raw exceptions or infer an unverified root cause.
+- Added matching Russian translations and responsive, visually grouped guidance within each preflight result.
+- Added a UI regression test for supported check/status mappings, rendered guidance and bilingual safety wording.
+- This is a focused preflight guidance increment, not completion of the broader first-run or manual accessibility acceptance gate.
+
 
 ### 6 December 2026 — baseline and implementation plan
 
