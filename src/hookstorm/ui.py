@@ -538,7 +538,8 @@ def create_server(
                             ) is None
                         ):
                             raise ValueError(
-                                "Filename must use letters, numbers, dots, dashes or underscores and end in .yaml or .yml."
+                                "Filename must use letters, numbers, dots, dashes or underscores "
+                                "and end in .yaml or .yml."
                             )
                         scenario_file = scenario_root / requested_filename
                     else:
@@ -559,7 +560,15 @@ def create_server(
                                 created = True
                                 stream.write(serialized)
                         except FileExistsError:
-                            self._json(409, {"error": "A scenario with that filename already exists. Choose another filename; no file was overwritten."})
+                            self._json(
+                                409,
+                                {
+                                    "error": (
+                                        "A scenario with that filename already exists. "
+                                        "Choose another filename; no file was overwritten."
+                                    )
+                                },
+                            )
                             return
                     else:
                         for suffix in range(2, 10_002):
