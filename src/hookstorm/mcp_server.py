@@ -53,6 +53,7 @@ from hookstorm.mcp_diagnostics import (
     _scenario_summary,
 )
 from hookstorm.mcp_provider_tools import register_provider_tools
+from hookstorm.mcp_shopify_tools import register_shopify_tool
 from hookstorm.mcp_replay import (
     _prepare_replay,
     _prepare_replay_batch,
@@ -787,64 +788,15 @@ def create_server(
         return result
 
 
-    @server.tool()
-    def hookstorm_list_shopify_deliveries(
-        since: str = "1h",
-        until: str | None = None,
-        limit: int = 20,
-        status: str | None = "failure",
-        store: str | None = None,
-        client_id: str | None = None,
-        run_id: str | None = None,
-        scenario_path: str | None = None,
-    ) -> dict[str, Any]:
-        """Read Shopify webhook logs and optionally correlate them with one local HookStorm run."""
-        if (run_id is None) != (scenario_path is None):
-            raise ValueError("run_id and scenario_path must be supplied together")
-        adapter = ShopifyAppLogsAdapter(runner=shopify_cli_runner)
-        deliveries = adapter.list_webhook_deliveries(
-            since=since,
-            until=until,
-            limit=limit,
-            status=status,
-            store=store,
-            client_id=client_id,
-            cwd=str(root),
-        )
-        if run_id is not None and scenario_path is not None:
-            run = get_run(run_id, history_db)
-            _, scenario = _load_scenario(scenario_path, root)
-            for item in deliveries:
-                item["correlation"] = _correlate_shopify_delivery(
-                    item,
-                    run,
-                    scenario,
-                )
-        return {
-            "provider": "shopify",
-            "source": "shopify_cli_app_logs",
-            "query": {
-                "since": since,
-                "until": until,
-                "limit": limit,
-                "status": status,
-                "store": store,
-                "client_id": client_id,
-            },
-            "count": len(deliveries),
-            "deliveries": deliveries,
-            "read_only": True,
-            "correlation_requested": run_id is not None,
-            "limitations": [
-                "Requires Shopify CLI 5.1+ and an existing authenticated Shopify account session.",
-                "The CLI supports a lookback of up to 7 days in windows no longer than 24 hours, with at most 1,000 records per call.",
-                "CI automation tokens are not supported by this CLI log command.",
-                "Shopify CLI log records can omit or truncate bodies; missing payload fingerprints prevent payload-based correlation.",
-                "Correlation is confirmed only when the local scenario fingerprint, event identity, payload, topic, and target agree.",
-                "This tool reads logs only and does not request Shopify to redeliver an event.",
-            ],
-        }
-
+    register_shopify_tool(
+        server=server,
+        runner=shopify_cli_runner,
+        root=root,
+        history_db=history_db,
+        get_run_fn=get_run,
+        load_scenario_fn=lambda scenario_path: _load_scenario(scenario_path, root),
+        correlate_delivery_fn=_correlate_shopify_delivery,
+    )
 
 
     @server.tool()
