@@ -21,7 +21,7 @@ This is a partial Phase 2 foundation, not a claim that the phase is complete. Ex
 1. **Starter templates — implemented.** The browser builder now uses a read-only API backed by `template_defaults()` and exposes all seven supported providers.
 2. **Safe preview-before-save — implemented.** The preview endpoint uses the same canonical validator and serializer as save; regression tests prove it does not create files.
 3. **Beginner and advanced paths — implemented; polish remains.** Common event authoring stays visible, while delivery, retry, signature and verification controls are grouped under a collapsed Advanced disclosure. Keep all supported fields available and never silently discard unsupported YAML fields.
-4. **Scenario authoring guidance — in progress.** The shortest template → event → preview → save path is present. Accessible field-level validation feedback for common builder errors is implemented and merged in PR #165 (field association, focus movement and screen-reader announcements). Further plain-language field guidance and coverage of less-common validation errors remain.
+4. **Scenario authoring guidance — in progress.** The shortest template → event → preview → save path is present. Accessible field-level validation feedback for common builder errors is implemented and merged in PR #165 (field association, focus movement and screen-reader announcements). Common event fields and advanced retry/verification settings now have bilingual explanations; further coverage of less-common validation errors and contextual next-step hints remains.
 5. **Run progress and result clarity — implemented and merged in PR #162; PR #164 adds accessibility and responsive refinements.** Each delivery renders its completed attempt timeline. During execution, the local UI polls a loopback-only progress endpoint and shows per-attempt status, latency, elapsed time, retry classification and completed-delivery count. Failed deliveries receive conservative next-step guidance mapped only from stable error categories and HTTP status; unknown causes remain unclassified. Progress metadata excludes payloads, response bodies, headers, credentials and raw error text.
 6. **Import/edit compatibility — safe YAML editor and explicit copy filename implemented and merged in PR #163.** Load existing YAML, validate and preview through the canonical schema, reject unknown fields, and save a separate copy without overwriting the source. The current slice requires a fresh successful preview before saving, invalidates it when source or filename changes, and binds it to the exact submitted snapshot. Further editor ergonomics and round-trip UX remain.
 
@@ -194,3 +194,11 @@ This is a partial Phase 2 foundation, not a claim that the phase is complete. Ex
 - The preview snapshot is captured from the exact submitted request; edits made while a preview request is in flight cannot accidentally authorize a stale save.
 - YAML editor errors are announced assertively, while informational and success messages remain polite. The freshness message is translated into Russian.
 - Added a UI regression test for the save gate, snapshot comparison, invalidation and announcement contract.
+
+
+### 7 December 2026 — advanced delivery and verification guidance
+
+- Added plain-language explanations for retry attempts, retry delay, Retry-After behavior, concurrency and duplicate event identity.
+- Explained timestamp offset as a way to test receiver clock-skew tolerance without exposing signing secrets.
+- Clarified that receiver verification is a separate read-only GET, that expected JSON fields are evidence only for the test endpoint, and that credentials belong in process environment variables.
+- Added matching Russian translations and UI regression coverage for the new guidance.
