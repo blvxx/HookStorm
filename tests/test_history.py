@@ -1144,7 +1144,7 @@ def test_history_persists_pending_post_replay_probe_before_verification(tmp_path
         "passed": False,
         "state": "pending",
     }
-    assert stored["summary"]["success"] is True
+    assert stored["summary"]["success"] is False
 
 
 def _investigation_snapshot(event_id: str, *, status: str, finding: str) -> dict:
