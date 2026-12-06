@@ -35,13 +35,6 @@ from hookstorm.investigation_analysis import (
     build_root_cause_explanation,
     build_unified_investigation_report,
 )
-from hookstorm.mcp_diagnostics import (
-    _attempt_summary,
-    _diagnose_delivery,
-    _failure_recommendations,
-    _scenario_event_context,
-    _scenario_summary,
-)
 from hookstorm.mcp_correlations import (
     _correlate_github_delivery,
     _correlate_shopify_delivery,
@@ -50,6 +43,13 @@ from hookstorm.mcp_correlations import (
     _receiver_evidence_local_correlation,
     _target_matches_history,
     _validate_replay_target,
+)
+from hookstorm.mcp_diagnostics import (
+    _attempt_summary,
+    _diagnose_delivery,
+    _failure_recommendations,
+    _scenario_event_context,
+    _scenario_summary,
 )
 from hookstorm.mcp_selection import (
     _auto_select_provider_source,
