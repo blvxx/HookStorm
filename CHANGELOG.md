@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add built-in provider-backed starter templates for Generic, Stripe, GitHub, Shopify, Standard Webhooks, Slack, and Telegram to the local scenario builder, reusing the existing scaffold defaults.
+- Add editable per-event headers and a non-mutating YAML preview that uses the canonical scenario validator before save.
+
 - Extract the read-only JSONL, OpenTelemetry, Loki, and Datadog receiver-evidence MCP tools into `mcp_receiver_tools.py`, preserving tool schemas, evidence validation, pagination, privacy limits, and optional local-run correlation.
 
 - Add opt-in bounded HTTP `Retry-After` handling for delta-seconds and HTTP-date, deterministic full jitter with a fixed seed, and retry-delay metadata.
