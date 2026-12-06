@@ -1174,3 +1174,74 @@ def test_history_rejects_out_of_range_retry_delay(tmp_path) -> None:
     result["deliveries"][0]["attempts"][0]["retry_delay_ms"] = 300_001
     with pytest.raises(HistoryError, match="retry_delay_ms"):
         save_run(result, tmp_path / "invalid-retry-delay.sqlite3")
+
+
+
+def test_reads_legacy_sqlite_history_without_retry_metadata(tmp_path) -> None:
+    """An existing database/result from before retry metadata remains readable."""
+    database = tmp_path / "legacy-history.sqlite3"
+    legacy_result = make_result("run_legacy0")
+    metrics = result_metrics(legacy_result)
+    encoded = json.dumps(
+        legacy_result,
+        ensure_ascii=False,
+        separators=(",", ":"),
+        allow_nan=False,
+    )
+
+    connection = sqlite3.connect(database)
+    try:
+        # This is the pre-retry-metadata runs table shape. No new columns are required.
+        connection.execute(
+            """
+            CREATE TABLE runs (
+                run_id TEXT PRIMARY KEY,
+                scenario TEXT NOT NULL,
+                started_at TEXT NOT NULL,
+                target TEXT NOT NULL,
+                success INTEGER NOT NULL,
+                total_deliveries INTEGER NOT NULL,
+                passed INTEGER NOT NULL,
+                failed INTEGER NOT NULL,
+                attempts INTEGER NOT NULL,
+                duration_ms REAL NOT NULL,
+                result_json TEXT NOT NULL
+            )
+            """
+        )
+        connection.execute(
+            """
+            INSERT INTO runs (
+                run_id, scenario, started_at, target, success,
+                total_deliveries, passed, failed, attempts, duration_ms, result_json
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                legacy_result["run_id"],
+                legacy_result["scenario"],
+                legacy_result["started_at"],
+                legacy_result["target"],
+                int(legacy_result["summary"]["success"]),
+                metrics["total_deliveries"],
+                metrics["passed"],
+                metrics["failed"],
+                metrics["attempts"],
+                metrics["duration_ms"],
+                encoded,
+            ),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+    loaded = get_run("run_legacy0", database)
+    attempts = loaded["deliveries"][0]["attempts"]
+    assert attempts[0]["status_code"] == 200
+    assert "error_category" not in attempts[0]
+    assert "retry_delay_ms" not in attempts[0]
+    assert "retry_delay_source" not in attempts[0]
+
+    listed = list_runs(database)
+    assert len(listed) == 1
+    assert listed[0]["run_id"] == "run_legacy0"
+    assert listed[0]["success"] is True
