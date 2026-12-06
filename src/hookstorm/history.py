@@ -20,6 +20,7 @@ _DEFAULT_DB = Path.home() / ".hookstorm" / "history.sqlite3"
 _MEMORY_DB_URI = "file:hookstorm_history?mode=memory&cache=shared"
 _MEMORY_DB_KEEPER: sqlite3.Connection | None = None
 _MEMORY_DB_LOCK = threading.Lock()
+_MAX_HISTORY_RECORD_BYTES = 10 * 1024 * 1024
 
 
 class HistoryError(RuntimeError):
@@ -654,8 +655,11 @@ def save_run(result: dict[str, Any], path: str | Path | None = None) -> str:
         encoded = json.dumps(
             safe_result, ensure_ascii=False, separators=(",", ":"), allow_nan=False
         )
-    except (TypeError, ValueError) as exc:
+        encoded_bytes = encoded.encode("utf-8")
+    except (TypeError, ValueError, UnicodeEncodeError) as exc:
         raise HistoryError(f"Cannot serialize run result for history: {exc}") from exc
+    if len(encoded_bytes) > _MAX_HISTORY_RECORD_BYTES:
+        raise HistoryError("Run result exceeds the 10 MiB local history record limit")
 
     connection = _connect(path)
     try:
@@ -996,7 +1000,7 @@ def compare_history_runs(
 
 _EXPORT_FORMAT = "hookstorm-history"
 _EXPORT_FORMAT_VERSION = 1
-_MAX_BASELINE_FILE_BYTES = 10 * 1024 * 1024
+_MAX_BASELINE_FILE_BYTES = _MAX_HISTORY_RECORD_BYTES
 
 
 def _resolve_history_run_id(run_id: str, path: str | Path | None = None) -> str:
@@ -1028,6 +1032,8 @@ def export_history_run(
         encoded = json.dumps(
             document, ensure_ascii=False, indent=2, allow_nan=False
         )
+        if len(encoded.encode("utf-8")) > _MAX_BASELINE_FILE_BYTES:
+            raise HistoryError("Exported baseline exceeds the 10 MiB import limit")
         _write_private_text(destination, encoded)
     except (OSError, TypeError, ValueError) as exc:
         raise HistoryError(f"Cannot export run '{resolved_id}': {exc}") from exc
