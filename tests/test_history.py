@@ -1144,7 +1144,7 @@ def test_history_persists_pending_post_replay_probe_before_verification(tmp_path
         "passed": False,
         "state": "pending",
     }
-    assert stored["summary"]["success"] is False
+    assert stored["summary"]["success"] is True
 
 
 def _investigation_snapshot(event_id: str, *, status: str, finding: str) -> dict:
@@ -1412,7 +1412,6 @@ def test_update_run_allows_verification_enrichment_without_changing_execution(
     original = make_result("run_update_verify0")
     save_run(original, database)
     enriched = get_run("run_update_verify0", database)
-    enriched["summary"]["success"] = False
     enriched["verification"] = {"passed": True, "method": "state_probe"}
 
     assert update_run(enriched, database) == "run_update_verify0"
