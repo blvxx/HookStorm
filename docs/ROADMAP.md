@@ -100,6 +100,7 @@ Implementation plan and baseline audit: [PHASE-2-PLAN.md](PHASE-2-PLAN.md).
 - [x] Accessible inline field errors with field association, focus movement and screen-reader announcements (PR #165).
 - [x] Plain-language guidance for common scenario name/event/ID/status/payload/response fields in English and Russian.
 - [x] Bilingual guidance for advanced retry and verification settings, including attempts, Retry-After, concurrency, clock skew, read-only state checks and environment-based credentials.
+- [x] Contextual bilingual next steps for preflight failures in scenario, target, URL query, signing secret, verification target/auth and network checks; guidance uses stable check labels/statuses and does not expose secret values or raw exceptions.
 - [ ] Complete the remaining contextual next-step hints and manual first-run acceptance gate across startup, scenario selection, preflight, execution, history, downloads, accessibility and narrow-screen behavior. The loopback API integration test covers preview → save → preflight → run → history → HTML report; real-browser and assistive-technology checks remain outstanding.
 - [x] Preserve all schema-supported advanced YAML fields through the source editor; reject unknown fields through the canonical validator.
 
