@@ -165,3 +165,25 @@ def _prepare_replay(
         "target_changed": target_changed,
         "warnings": warnings,
     }
+
+
+_PROBE_SUMMARY_FIELDS = (
+    "performed",
+    "method",
+    "target",
+    "status_code",
+    "latency_ms",
+    "expected_status",
+    "expected_json",
+    "passed",
+    "error",
+    "state",
+    "event_id",
+    "event_type",
+    "correlation_run_id",
+)
+
+
+def _probe_summary(value: dict[str, Any]) -> dict[str, Any]:
+    """Project a business-state probe onto the fields safe to persist and report."""
+    return {key: value[key] for key in _PROBE_SUMMARY_FIELDS if key in value}
