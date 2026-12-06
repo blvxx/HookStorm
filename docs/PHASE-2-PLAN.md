@@ -83,7 +83,7 @@ This is a partial Phase 2 foundation, not a claim that the phase is complete. Ex
 - All seven core signature providers are represented in the guided flow.
 - Preview and save use the same validator and have regression tests proving preview is non-mutating.
 - Existing YAML scenarios continue to load and run; advanced fields are preserved or explicitly protected from lossy edits.
-- The UI displays actionable field errors and a readable run timeline.
+- The UI displays actionable field errors, a live per-attempt run timeline and a completed run timeline.
 - Local-only security, privacy, history and packaging tests remain green.
 - The advanced YAML/CLI workflow remains available.
 
@@ -121,3 +121,11 @@ This is a partial Phase 2 foundation, not a claim that the phase is complete. Ex
 - Added non-mutating YAML import preview and copy-only save endpoints. Both use `yaml.safe_load()` and the canonical `validate_scenario()` validator; imports preserve supported advanced settings and reject unknown keys.
 - Added a local browser editor with load, validate/preview and explicit confirmation before saving a new copy. Existing files are never overwritten.
 - Added regression coverage for advanced-field preservation, non-mutating preview, unknown-key rejection, traversal attempts and request-size limits. Full CI evidence is pending.
+
+
+### 7 December 2026 — live run progress
+
+- Added an optional per-attempt callback to the Python runner. It emits only event identity, attempt number, elapsed time, HTTP status, latency, pass/retry/fail state, retry delay/source and stable error category.
+- Added an in-memory progress snapshot to the loopback UI server and a read-only `GET /api/run-progress` endpoint. The existing synchronous `POST /api/runs` contract and run lock remain unchanged.
+- The browser console polls progress while a run is active and renders the latest delivery attempts in a compact responsive timeline. Completed run details and history remain authoritative.
+- Added runner tests for callback ordering and metadata allowlisting, plus an integration test that observes a retry attempt before the run completes. CI evidence is pending.
