@@ -21,7 +21,7 @@ This is a partial Phase 2 foundation, not a claim that the phase is complete. Ex
 1. **Starter templates — implemented.** The browser builder now uses a read-only API backed by `template_defaults()` and exposes all seven supported providers.
 2. **Safe preview-before-save — implemented.** The preview endpoint uses the same canonical validator and serializer as save; regression tests prove it does not create files.
 3. **Beginner and advanced paths — implemented; polish remains.** Common event authoring stays visible, while delivery, retry, signature and verification controls are grouped under a collapsed Advanced disclosure. Keep all supported fields available and never silently discard unsupported YAML fields.
-4. **Scenario authoring guidance — in progress.** The shortest template → event → preview → save path is present. This slice adds field-level validation feedback, focus movement and screen-reader announcements for known builder errors; further plain-language guidance and coverage remain.
+4. **Scenario authoring guidance — in progress.** The shortest template → event → preview → save path is present. Accessible field-level validation feedback for common builder errors is implemented and merged in PR #165 (field association, focus movement and screen-reader announcements). Further plain-language field guidance and coverage of less-common validation errors remain.
 5. **Run progress and result clarity — implemented and merged in PR #162; PR #164 adds accessibility and responsive refinements.** Each delivery renders its completed attempt timeline. During execution, the local UI polls a loopback-only progress endpoint and shows per-attempt status, latency, elapsed time, retry classification and completed-delivery count. Failed deliveries receive conservative next-step guidance mapped only from stable error categories and HTTP status; unknown causes remain unclassified. Progress metadata excludes payloads, response bodies, headers, credentials and raw error text.
 6. **Import/edit compatibility — safe YAML editor and explicit copy filename implemented and merged in PR #163.** Load existing YAML, validate and preview through the canonical schema, reject unknown fields, and save a separate copy without overwriting the source. Continue with editor ergonomics, syntax feedback and round-trip UX.
 
@@ -169,3 +169,10 @@ This is a partial Phase 2 foundation, not a claim that the phase is complete. Ex
 - The test uses the same loopback HTTP endpoints as the browser UI; it verifies the complete backend workflow without introducing a second runner or external browser dependency.
 - The test also checks that a synthetic private payload marker does not appear in the exported report.
 - This closes the missing *single-path integration* regression gap. It does not replace manual browser, keyboard, screen-reader or real-device acceptance.
+
+
+### 7 December 2026 — inline validation feedback merged
+
+- PR #165 merged to `main` as `6ab10ce3eb8b16a742681fcbae6910adf84727c9` after all seven CI jobs and webhook integration passed.
+- Common scenario-builder validation failures now map to their relevant form fields, associate inline messages through `aria-describedby`, set `aria-invalid`, move focus to the field and announce errors assertively.
+- Editing a field clears its inline error. Unmapped validation messages remain visible in the form-level error region rather than being assigned to a guessed field.
