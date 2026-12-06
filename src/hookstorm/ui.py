@@ -18,7 +18,7 @@ from urllib.parse import unquote, urlsplit
 import yaml
 
 from hookstorm import __version__
-from hookstorm.config import load_scenario, scenario_fingerprint, validate_scenario
+from hookstorm.config import _UniqueKeySafeLoader, load_scenario, scenario_fingerprint, validate_scenario
 from hookstorm.doctor import build_preflight_document, run_preflight
 from hookstorm.history import (
     HistoryError,
@@ -485,7 +485,7 @@ def create_server(
                     self._json(413, {"error": "Scenario YAML is limited to 256 KiB."})
                     return
                 try:
-                    parsed = yaml.safe_load(source)
+                    parsed = yaml.load(source, Loader=_UniqueKeySafeLoader)
                     validated = validate_scenario(parsed)
                     if validated.get("verify"):
                         verify_host = urlsplit(validated["verify"]["url"]).hostname
