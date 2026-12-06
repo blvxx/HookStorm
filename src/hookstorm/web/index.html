@@ -108,6 +108,10 @@
     .pass { color: #9cebd0; background: rgba(66,214,164,.12); }
     .fail { color: #ffc0c3; background: rgba(255,123,131,.12); }
     .empty { color: #8190a8; font-size: 12px; line-height: 1.6; padding: 16px 4px; }
+    .history-state { display: grid; justify-items: start; gap: 8px; padding: 20px 4px; }
+    .history-state strong { color: #344054; font-size: 13px; font-weight: 650; }
+    .history-state p { max-width: 460px; margin: 0; color: #788294; font-size: 11px; line-height: 1.7; }
+    .history-state .secondary { margin-top: 3px; }
     .detail { border-top: 1px solid var(--line); margin-top: 17px; padding-top: 17px; }
     .download-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; }
     .download-link { display: inline-flex; align-items: center; border: 1px solid #34435d; border-radius: 8px; color: #c9d6e9; background: #111b2d; padding: 7px 10px; font-size: 11px; text-decoration: none; }
@@ -1176,6 +1180,12 @@
       "YAML files were found, but none passed validation. Run hookstorm validate FILE.yaml in your terminal and fix the reported errors.": "YAML-файлы найдены, но ни один не прошёл проверку. Выполните hookstorm validate FILE.yaml в терминале и исправьте ошибки.",
       "No local runs yet": "Локальных запусков пока нет",
       "No runs in local history yet. Select a scenario and run it against your local receiver.": "В локальной истории пока нет запусков. Выберите сценарий и запустите его на локальном приёмнике.",
+      "No runs yet": "Запусков пока нет",
+      "Create a scenario to make your first local run. Your run history and reports will appear here.": "Создайте сценарий и выполните первый локальный запуск. Здесь появятся история запусков и отчёты.",
+      "Create scenario": "Создать сценарий",
+      "Run history could not be loaded": "Не удалось загрузить историю запусков",
+      "The local history database may be unavailable. Check that HookStorm is running, then try again.": "Локальная база истории может быть недоступна. Убедитесь, что HookStorm запущен, и повторите попытку.",
+      "Try again": "Повторить",
       "Unnamed scenario": "Без названия",
       "Run": "Запуск",
       "PASS": "УСПЕХ",
@@ -1628,7 +1638,19 @@
       if (selectedRun) runSelect.value = selectedRun;
       historyBox.replaceChildren();
       if (!items.length) {
-        historyBox.appendChild(node("div", "empty", "No runs in local history yet. Select a scenario and run it against your local receiver."));
+        detailBox.hidden = true;
+        const empty = node("div", "history-state");
+        empty.appendChild(node("strong", "", "No runs yet"));
+        empty.appendChild(node("p", "", "Create a scenario to make your first local run. Your run history and reports will appear here."));
+        const create = node("button", "secondary", "Create scenario");
+        create.type = "button";
+        create.addEventListener("click", () => {
+          navigateToPage("tests");
+          $("scenario-builder").open = true;
+          $("scenario-builder-name").focus();
+        });
+        empty.appendChild(create);
+        historyBox.appendChild(empty);
         return;
       }
       for (const item of items) {
@@ -1729,9 +1751,30 @@
       }
     }
 
+    function renderHistoryError(error) {
+      const historyBox = $("history");
+      $("stats").hidden = true;
+      detailBox.hidden = true;
+      historyBox.replaceChildren();
+      const state = node("div", "history-state");
+      state.setAttribute("role", "alert");
+      state.appendChild(node("strong", "", "Run history could not be loaded"));
+      state.appendChild(node("p", "", "The local history database may be unavailable. Check that HookStorm is running, then try again."));
+      if (error && error.message) state.appendChild(node("div", "history-meta", error.message));
+      const retry = node("button", "secondary", "Try again");
+      retry.type = "button";
+      retry.addEventListener("click", () => loadRuns());
+      state.appendChild(retry);
+      historyBox.appendChild(state);
+    }
+
     async function loadRuns() {
-      const data = await api("/api/runs");
-      renderHistory(data.runs);
+      try {
+        const data = await api("/api/runs");
+        renderHistory(data.runs);
+      } catch (error) {
+        renderHistoryError(error);
+      }
     }
 
     function renderInvestigationHistory(items) {
@@ -2302,10 +2345,14 @@
 
     async function refreshAll() {
       try {
-        const results = await Promise.all([api("/api/health"), api("/api/scenarios"), api("/api/runs")]);
+        const results = await Promise.all([api("/api/health"), api("/api/scenarios")]);
         $("version").textContent = results[0].version;
         renderScenarios(results[1].scenarios);
-        renderHistory(results[2].runs);
+        try {
+          await loadRuns();
+        } catch (error) {
+          showStatus(error.message, "error");
+        }
         updateSetupChecklist();
         await loadInvestigationHistory();
       } catch (error) {

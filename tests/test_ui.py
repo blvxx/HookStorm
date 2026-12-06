@@ -75,6 +75,11 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         assert "attempt.retry_delay_ms" in html
         assert "attempt.retry_delay_source" in html
         assert "attempt.error_category" in html
+        assert "function renderHistoryError(error)" in html
+        assert 'state.setAttribute("role", "alert")' in html
+        assert "No runs yet" in html
+        assert "Try again" in html
+        assert "Create scenario" in html
         assert 'id="language-toggle"' in html
         assert "RU_TRANSLATIONS" in html
         assert 'localStorage.setItem("hookstorm-language"' in html
