@@ -11,7 +11,7 @@ from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
 from hookstorm import __version__
-from hookstorm.config import load_scenario
+from hookstorm.config import load_scenario, scenario_fingerprint
 from hookstorm.evidence_sources import (
     DatadogEvidenceSource,
     EvidenceQuery,
