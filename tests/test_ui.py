@@ -645,6 +645,32 @@ def test_local_ui_verification_failures_include_conservative_next_steps(ui_serve
     assert "Проверка выполняется только для чтения и не меняет состояние приёмника." in html
 
 
+def test_local_ui_preflight_failures_include_contextual_next_steps(ui_server) -> None:
+    _, base_url = ui_server
+
+    with urlopen(base_url + "/", timeout=5) as response:
+        html = response.read().decode("utf-8")
+        assert response.status == 200
+
+    assert "function preflightGuidance(check)" in html
+    assert 'label === "Scenario" && status === "FAIL"' in html
+    assert 'label === "Target" && status === "FAIL"' in html
+    assert 'label === "Target URL" && status === "WARN"' in html
+    assert 'label === "Signing secret" && status === "FAIL"' in html
+    assert 'label === "Verification target" && status === "FAIL"' in html
+    assert 'label === "Verification auth" && status === "FAIL"' in html
+    assert 'label === "Network" && status === "FAIL"' in html
+    assert 'label === "Network" && status === "WARN"' in html
+    assert 'label === "Network" && status === "INFO"' in html
+    assert "preflightGuidance(check)" in html
+    assert "preflight-next-step" in html
+    assert "Suggested next step" in html
+    assert "Следующий шаг" in html
+    assert "Не помещайте учётные данные в URL." in html
+    assert "Не вставляйте секрет в сценарий." in html
+    assert "does not contact the verification endpoint" in html
+
+
 def test_local_ui_first_run_lifecycle_preview_save_preflight_run_history_report(
     ui_server, tmp_path, receiver
 ) -> None:
