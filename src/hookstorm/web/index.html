@@ -1687,7 +1687,7 @@
       if (!field && /environment variable name for verification credentials/i.test(text)) field = $("scenario-builder-verify-env");
       if (!field && /scenario name/i.test(text)) field = $("scenario-builder-name");
       if (!field) {
-        match = text.match(/events?\\[(\\d+)\\]\\.(event_id|id|payload|headers|expect_status|expect_json)/i);
+        match = text.match(/events?\[(\d+)\]\.(event_id|id|payload|headers|expect_status|expect_json)/i);
         if (match) {
           const card = $("scenario-builder-events").querySelectorAll("[data-event-card]")[Number(match[1])];
           const key = match[2] === "event_id" ? "event-id" : match[2] === "id" ? "event-type" : match[2] === "expect_status" ? "expect-status" : match[2] === "expect_json" ? "expect-json" : match[2];
