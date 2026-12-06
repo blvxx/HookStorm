@@ -60,15 +60,15 @@ from hookstorm.mcp_scenarios import (
     _resolve_scenario_path,  # noqa: F401 - compatibility re-export
     _scenario_root,
 )
-from hookstorm.mcp_timeline import (
-    _receiver_timeline,
-    _timeline_sort_key,
-    _within_receiver_window as _is_within_receiver_window,
-)
 from hookstorm.mcp_selection import (
     _auto_select_provider_source,
     _auto_select_receiver_sources,
     _enabled,
+)
+from hookstorm.mcp_timeline import (
+    _receiver_timeline,
+    _timeline_sort_key,
+    _within_receiver_window as _is_within_receiver_window,
 )
 from hookstorm.providers import (
     GitHubWebhookAdapter,
