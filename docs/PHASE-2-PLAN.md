@@ -161,3 +161,11 @@ This is a partial Phase 2 foundation, not a claim that the phase is complete. Ex
 - Inline errors set `aria-invalid`, extend `aria-describedby`, receive an assertive alert announcement and move focus to the relevant field. Editing the field clears its own error.
 - The general scenario status region now switches between polite status and assertive alert semantics according to message type.
 - Added UI source-contract regression coverage. Full behavior and CI validation are pending.
+
+
+### 7 December 2026 — first-run lifecycle integration gate
+
+- Added one end-to-end local API workflow test covering preview (and no file write), save, local receiver preflight, execution through the existing core runner, history lookup and sanitized HTML report export.
+- The test uses the same loopback HTTP endpoints as the browser UI; it verifies the complete backend workflow without introducing a second runner or external browser dependency.
+- The test also checks that a synthetic private payload marker does not appear in the exported report.
+- This closes the missing *single-path integration* regression gap. It does not replace manual browser, keyboard, screen-reader or real-device acceptance.
