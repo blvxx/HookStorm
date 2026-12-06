@@ -127,6 +127,10 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         assert '<option value="slack">Slack</option>' in html
         assert '<option value="telegram">Telegram</option>' in html
         assert "scenario-builder-signature-mode" in html
+        assert 'id="scenario-preview"' in html
+        assert 'id="scenario-preview-output"' in html
+        assert '"/api/scenarios/preview"' in html
+        assert "collectScenarioPayload" in html
         assert "scenario-builder-verify-enabled" in html
         assert "scenario-builder-verify-url" in html
         assert "scenario-builder-verify-env" in html
@@ -169,6 +173,54 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
     ]
 
 
+
+
+def test_local_ui_previews_scenarios_without_writing_files(ui_server, tmp_path) -> None:
+    server, base_url = ui_server
+    origin = f"http://127.0.0.1:{server.server_port}"
+    payload = {
+        "name": "Preview only scenario",
+        "events": [{
+            "id": "order.created",
+            "event_id": "evt_preview_only_001",
+            "payload": {"order_id": "preview_001"},
+            "expect_status": [200],
+        }],
+        "delivery": {"signature_provider": "generic", "signature": "none"},
+        "max_attempts": 1,
+        "backoff_ms": 0,
+    }
+    request = Request(
+        base_url + "/api/scenarios/preview",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Origin": origin,
+            "Content-Type": "application/json",
+            "X-HookStorm-Request": "1",
+        },
+    )
+    with urlopen(request, timeout=5) as response:
+        preview = json.loads(response.read().decode("utf-8"))
+    assert preview["valid"] is True
+    assert preview["name"] == payload["name"]
+    assert preview["events"] == 1
+    assert "name: Preview only scenario" in preview["yaml"]
+    assert "evt_preview_only_001" in preview["yaml"]
+    assert list(tmp_path.glob("*.yaml")) == []
+
+    invalid = Request(
+        base_url + "/api/scenarios/preview",
+        data=json.dumps({"name": "Invalid preview", "events": []}).encode("utf-8"),
+        headers={
+            "Origin": origin,
+            "Content-Type": "application/json",
+            "X-HookStorm-Request": "1",
+        },
+    )
+    with pytest.raises(HTTPError) as error:
+        urlopen(invalid, timeout=5)
+    assert error.value.code == 400
+    assert list(tmp_path.glob("*.yaml")) == []
 
 
 def test_local_ui_can_save_each_starter_template(ui_server, tmp_path) -> None:
