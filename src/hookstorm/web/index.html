@@ -1652,7 +1652,7 @@
         const error = document.getElementById(errorId);
         if (error) error.remove();
         const describedBy = (field.getAttribute("aria-describedby") || "")
-          .split(/\\s+/).filter((value) => value && value !== errorId);
+          .split(/\s+/).filter((value) => value && value !== errorId);
         if (describedBy.length) field.setAttribute("aria-describedby", describedBy.join(" "));
         else field.removeAttribute("aria-describedby");
         delete field.dataset.errorId;
@@ -1669,13 +1669,13 @@
       clearScenarioFieldErrors();
       const text = String(message || "");
       let field = null;
-      let match = text.match(/^Event (\\d+): expected statuses/i);
+      let match = text.match(/^Event (\d+): expected statuses/i);
       if (match) {
         const card = $("scenario-builder-events").querySelectorAll("[data-event-card]")[Number(match[1]) - 1];
         field = card && card.querySelector('[data-field="expect-status"]');
       }
       if (!field) {
-        match = text.match(/^Event (\\d+) (payload|headers|expected JSON)/i);
+        match = text.match(/^Event (\d+) (payload|headers|expected JSON)/i);
         if (match) {
           const card = $("scenario-builder-events").querySelectorAll("[data-event-card]")[Number(match[1]) - 1];
           const key = match[2].toLowerCase() === "expected json" ? "expect-json" : match[2].toLowerCase();
@@ -1701,7 +1701,7 @@
       error.setAttribute("role", "alert");
       field.dataset.errorId = errorId;
       field.setAttribute("aria-invalid", "true");
-      const describedBy = (field.getAttribute("aria-describedby") || "").split(/\\s+/).filter(Boolean);
+      const describedBy = (field.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
       if (!describedBy.includes(errorId)) describedBy.push(errorId);
       field.setAttribute("aria-describedby", describedBy.join(" "));
       field.insertAdjacentElement("afterend", error);
