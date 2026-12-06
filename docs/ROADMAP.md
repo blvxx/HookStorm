@@ -230,3 +230,5 @@ A task is done only when the applicable items are satisfied:
 **Phase 1 remains active.** UI and source-selection modularization are merged and CI-verified. MCP diagnostics modularization is awaiting CI. Retry/concurrency/cancellation, history security and all remaining Phase 1 acceptance criteria still require a complete evidence-based audit.
 
 - **Next MCP module in review:** [PR #131](https://github.com/blvxx/HookStorm/pull/131) extracts GitHub, Stripe, Shopify and receiver-evidence correlation into `mcp_correlations.py`, preserving existing MCP integration behavior and adding focused URL/target safety tests. This branch is based directly on the merged diagnostics commit; CI must pass before merge.
+
+- **Next MCP extraction under review:** `mcp_scenarios.py` owns scenario-root resolution, root-confined YAML path validation, file-size limits and validated loading. `mcp_server.py` re-exports the existing helper names for compatibility. Dedicated tests cover environment/explicit roots, traversal, missing and non-YAML files, size limits and valid loading. See the follow-up PR after CI completes.
