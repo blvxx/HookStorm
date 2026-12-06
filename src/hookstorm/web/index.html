@@ -688,6 +688,19 @@
           </form>
         </details>
 
+        <section class="panel" id="yaml-editor-panel" style="margin-top:16px">
+          <div class="panel-head"><div><div class="eyebrow">YAML WORKSPACE</div><h3>Edit an existing scenario</h3><p class="subhead">Load a scenario, preserve its supported advanced fields, validate it, then save a separate copy.</p></div></div>
+          <button class="secondary" id="yaml-editor-load" type="button">Load selected YAML</button>
+          <label for="yaml-editor-source">Scenario YAML</label>
+          <textarea id="yaml-editor-source" rows="14" spellcheck="false" placeholder="Choose a scenario and load its YAML source…"></textarea>
+          <div class="help">Validation uses the same HookStorm schema as the CLI. Unknown or unsupported fields are rejected, never silently discarded. Saving always creates a new file.</div>
+          <div class="button-row" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+            <button class="secondary" id="yaml-editor-preview" type="button">Validate and preview</button>
+            <button class="primary" id="yaml-editor-save" type="button">Save as a new copy</button>
+          </div>
+          <div class="status" id="yaml-editor-status" role="status" aria-live="polite"></div>
+          <pre id="yaml-editor-normalized" hidden style="white-space:pre-wrap;overflow:auto;max-height:360px"></pre>
+        </section>
         <label for="target">Local receiver URL</label>
         <input id="target" type="url" spellcheck="false" value="http://127.0.0.1:8000/webhook" autocomplete="off">
         <div class="help">Only loopback targets are accepted in this UI. Remote hosts are rejected by HookStorm's existing target-safety checks.</div>
@@ -2187,6 +2200,56 @@
       } finally {
         submit.disabled = false;
       }
+    });
+
+    function yamlEditorStatus(message, kind) {
+      const box = $("yaml-editor-status");
+      setLocalizedText(box, message);
+      box.className = "status visible " + kind;
+    }
+
+    async function yamlEditorRequest(path) {
+      const response = await api(path, {
+        method: "POST",
+        headers: {"Content-Type": "application/json", "X-HookStorm-Request": "1"},
+        body: JSON.stringify({yaml: $("yaml-editor-source").value})
+      });
+      $("yaml-editor-normalized").textContent = response.yaml || "";
+      $("yaml-editor-normalized").hidden = !response.yaml;
+      return response;
+    }
+
+    $("yaml-editor-load").addEventListener("click", async () => {
+      if (!scenarioSelect.value) { yamlEditorStatus("Choose a scenario first.", "error"); return; }
+      const button = $("yaml-editor-load"); button.disabled = true;
+      try {
+        const loaded = await api("/api/scenarios/" + encodeURIComponent(scenarioSelect.value));
+        $("yaml-editor-source").value = loaded.yaml;
+        $("yaml-editor-normalized").hidden = true;
+        yamlEditorStatus("Loaded " + loaded.file + ". The original file has not been changed.", "success");
+      } catch (error) { yamlEditorStatus(error.message, "error"); }
+      finally { button.disabled = false; }
+    });
+
+    $("yaml-editor-preview").addEventListener("click", async () => {
+      const button = $("yaml-editor-preview"); button.disabled = true;
+      try {
+        const result = await yamlEditorRequest("/api/scenarios/import/preview");
+        yamlEditorStatus("YAML is valid. Preview only — no file was saved.", "success");
+      } catch (error) { yamlEditorStatus(error.message, "error"); $("yaml-editor-normalized").hidden = true; }
+      finally { button.disabled = false; }
+    });
+
+    $("yaml-editor-save").addEventListener("click", async () => {
+      if (!window.confirm("Save this validated YAML as a new scenario copy? The original file will remain unchanged.")) return;
+      const button = $("yaml-editor-save"); button.disabled = true;
+      try {
+        const result = await yamlEditorRequest("/api/scenarios/import");
+        $("yaml-editor-source").value = result.scenario ? $("yaml-editor-source").value : $("yaml-editor-source").value;
+        await refreshAll();
+        yamlEditorStatus("Saved a new copy: " + result.scenario.file, "success");
+      } catch (error) { yamlEditorStatus(error.message, "error"); }
+      finally { button.disabled = false; }
     });
 
     async function refreshAll() {
