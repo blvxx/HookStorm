@@ -98,7 +98,7 @@ CLI, локальная Web UI, desktop shell, pytest-плагин, GitHub Actio
 - [x] Пустая история и ошибки загрузки истории имеют отдельные состояния и понятное восстановление.
 - [x] Контекстные подсказки следующего шага для известных транспортных, HTTP- и response-категорий; неизвестные причины не классифицируются.
 - [x] Сохранять все поддерживаемые схемой расширенные YAML-поля через исходный редактор; неизвестные поля отклоняются каноническим валидатором.
-- [ ] Полный acceptance gate UI: startup, scenario selection, preflight, run, history, downloads, accessibility и narrow-screen behavior.
+- [ ] Полный acceptance gate UI: startup, scenario selection, preflight, run, history, downloads, accessibility и narrow-screen behavior. Добавлен сквозной API integration test preview → save → preflight → run → history → HTML report; ручная browser/assistive-tech проверка остаётся отдельным пунктом.
 
 **Критерии завершения:**
 
