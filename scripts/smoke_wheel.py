@@ -67,6 +67,23 @@ def _smoke_distribution(distribution: Path) -> None:
             [str(python), "-m", "pip", "install", str(distribution)],
             check=True,
         )
+        # Verify the static console ships in the installed artifact, not only the checkout.
+        subprocess.run(
+            [
+                str(python),
+                "-c",
+                (
+                    "from importlib.resources import files; "
+                    "page = files('hookstorm').joinpath('web', 'index.html'); "
+                    "assert page.is_file(); "
+                    "html = page.read_text(encoding='utf-8'); "
+                    "assert 'Local Console' in html; "
+                    "assert 'Minimal, airy light interface' in html"
+                ),
+            ],
+            check=True,
+            cwd=temporary,
+        )
         subprocess.run([str(cli), "--version"], check=True, cwd=temporary)
         subprocess.run(
             [

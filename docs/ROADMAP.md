@@ -53,12 +53,12 @@ Refactoring should preserve these boundaries: UI should use clear application/se
 Scope:
 
 - [ ] Audit retry, timeout, cancellation, concurrency, response handling and fault injection.
-- [ ] Add a bounded retry policy: exponential backoff, HTTP `Retry-After`, and configurable jitter with reproducible seed.
-- [ ] Record the computed retry delay, its source, and whether a configured limit capped it.
-- [ ] Classify transport and application errors without recording sensitive data.
-- [ ] Verify absolute deadlines for delivery, verification and the whole run.
-- [ ] Add tests for retries, concurrency, task cancellation, slow/dripping/oversized responses, malformed headers and edge cases.
-- [ ] Audit scenario fingerprints and backwards compatibility for new retry options.
+- [x] Add a bounded retry policy: exponential backoff, HTTP `Retry-After`, and configurable jitter with reproducible seed.
+- [x] Record the computed retry delay, its source, and whether a configured limit capped it.
+- [x] Classify transport and application errors without recording sensitive data.
+- [x] Verify absolute deadlines for delivery, verification and the whole run.
+- [x] Add tests for retries, concurrency, task cancellation, slow/dripping/oversized responses, malformed headers and edge cases.
+- [x] Audit scenario fingerprints and backwards compatibility for new retry options.
 - [ ] Audit SQLite history schema/versioning, old database compatibility, atomic updates and file permissions.
 - [ ] Split large UI/MCP modules into logical modules incrementally, without changing public behavior.
 - [ ] Confirm CI covers tests, lint, wheel/sdist build and clean-install smoke tests.
@@ -251,3 +251,8 @@ A task is done only when the applicable items are satisfied:
 - **CI-verified and merged:** [PR #144](https://github.com/blvxx/HookStorm/pull/144) replaces destructive INSERT OR REPLACE with an insert that rejects duplicate run IDs, preserving the original execution record. A separate update_run operation permits verification metadata enrichment only when execution identity and delivery evidence are unchanged.
 - The regression suite verifies duplicate-ID rejection, preservation of the original record, safe verification enrichment, and rejection of changed delivery evidence. The CI and webhook-scenario workflow runs passed on PR head [0a5c5b73](https://github.com/blvxx/HookStorm/commit/0a5c5b738e9ebc1db822867fc3bf914620f4eb46); merge commit: [1fb2fb36](https://github.com/blvxx/HookStorm/commit/1fb2fb364e0e7084228df3bc806db59087f80022).
 - **Phase 1 remains active.** The next audit increment adds explicit caller-cancellation coverage for concurrent response workers; this complements the existing run-deadline cancellation test and does not change runtime behavior.
+
+### 6 December 2026 — runner cancellation and packaged UI
+
+- **CI-verified and merged:** [PR #145](https://github.com/blvxx/HookStorm/pull/145) adds explicit caller-cancellation coverage for two concurrent response workers. The test verifies both workers run cancellation cleanup before `run_scenario` propagates cancellation. All seven CI jobs passed; merge commit: [`1936a06a`](https://github.com/blvxx/HookStorm/commit/1936a06aa5bbbd7d4efbdb02a97f495776ecaa65).
+- **Under review in [PR #146](https://github.com/blvxx/HookStorm/pull/146):** move the current console HTML into a package resource loaded with `importlib.resources`; include it in wheel/sdist and verify the installed artifact. This replaces stale PR #126 without reverting current UI or API changes.

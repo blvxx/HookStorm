@@ -73,3 +73,10 @@ Only run metadata, event identifiers, statuses, attempt timing, and assertion ou
 The `history compare` command compares deliveries by event type, event ID, and duplicate index. It reports newly failing deliveries, recovered deliveries, removed coverage, per-delivery latency changes, aggregate p95 latency changes, pass-rate changes, and total run duration. The default latency regression threshold is 20 percent. A detected regression returns exit code 1; command and database errors return exit code 2. The p95 metric uses per-delivery sums of HTTP attempt latency and excludes configured retry backoff.
 
 Portable baseline files use the `hookstorm-history` format at version 1. Export and import both apply the same result whitelist; the loader rejects unknown format versions and re-sanitizes loaded JSON before comparison. `history compare-file` compares a portable baseline to a run in the current SQLite database, allowing the database itself to remain ephemeral.
+
+## Local browser UI packaging boundary
+
+- `ui.py` owns the loopback-only HTTP server, request validation, API routes, and response handling.
+- The static browser presentation lives in `src/hookstorm/web/index.html` and is loaded through Python importlib.resources.
+- Setuptools includes `hookstorm/web/*.html` in wheel and source distributions. Unit and installed-artifact smoke tests verify the resource is present after installation.
+- The HTML remains a presentation layer and calls the existing Python core through the local HTTP API; it does not implement a separate webhook runner.
