@@ -73,6 +73,8 @@ Scenario paths must resolve inside HOOKSTORM_MCP_SCENARIO_ROOT. The server accep
 | hookstorm_inspect_otel_evidence | Normalize a trusted OpenTelemetry OTLP JSON export and inspect exact webhook identity attributes, trace/span context, and receiver errors |
 | hookstorm_search_loki_receiver_evidence | Search a configured Loki stream for an exact event in a bounded time window; optionally link evidence to a local run |
 | hookstorm_search_datadog_receiver_evidence | Search Datadog receiver logs for an exact event in a bounded time window with optional local-run correlation |
+
+Run and delivery attempt summaries include safe retry metadata when available: `error_category`, `retry_delay_ms`, and `retry_delay_source`. The raw `Retry-After` response header, request/response bodies, authorization values, and payload contents are not returned.
 | hookstorm_investigate_delivery | Combine selected receiver evidence sources, optional provider records, local HookStorm runs, correlated replays, and saved idempotency checks into one event timeline |
 
 ### Unified delivery investigation
