@@ -1638,6 +1638,7 @@
       if (selectedRun) runSelect.value = selectedRun;
       historyBox.replaceChildren();
       if (!items.length) {
+        detailBox.hidden = true;
         const empty = node("div", "history-state");
         empty.appendChild(node("strong", "", "No runs yet"));
         empty.appendChild(node("p", "", "Create a scenario to make your first local run. Your run history and reports will appear here."));
@@ -1753,6 +1754,7 @@
     function renderHistoryError(error) {
       const historyBox = $("history");
       $("stats").hidden = true;
+      detailBox.hidden = true;
       historyBox.replaceChildren();
       const state = node("div", "history-state");
       state.setAttribute("role", "alert");
