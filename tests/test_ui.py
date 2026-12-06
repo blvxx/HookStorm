@@ -122,7 +122,15 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         assert 'id="scenario-builder-events"' in html
         assert 'data-field="payload"' in html
         assert "scenario-builder-signature-provider" in html
+        assert 'id="scenario-builder-template"' in html
+        assert 'headers.dataset.field = "headers"' in html
+        assert '<option value="slack">Slack</option>' in html
+        assert '<option value="telegram">Telegram</option>' in html
         assert "scenario-builder-signature-mode" in html
+        assert 'id="scenario-preview"' in html
+        assert 'id="scenario-preview-output"' in html
+        assert '"/api/scenarios/preview"' in html
+        assert "collectScenarioPayload" in html
         assert "scenario-builder-verify-enabled" in html
         assert "scenario-builder-verify-url" in html
         assert "scenario-builder-verify-env" in html
@@ -137,6 +145,21 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
     assert health["ok"] is True
     assert health["loopback_only"] is True
 
+    with urlopen(base_url + "/api/templates", timeout=5) as response:
+        templates = json.loads(response.read().decode("utf-8"))["templates"]
+    assert [item["id"] for item in templates] == [
+        "generic", "stripe", "github", "shopify", "standard-webhooks", "slack", "telegram"
+    ]
+    assert {item["signature_provider"] for item in templates} == {
+        "generic", "stripe", "github", "shopify", "standard_webhooks", "slack", "telegram"
+    }
+    assert all(
+        item["event_type"] and item["event_id"] and isinstance(item["payload"], dict)
+        for item in templates
+    )
+    assert any(item.get("headers") for item in templates)
+    assert "secret" not in json.dumps(templates).lower()
+
     with urlopen(base_url + "/api/scenarios", timeout=5) as response:
         scenarios = json.loads(response.read().decode("utf-8"))["scenarios"]
     assert scenarios == [
@@ -150,6 +173,95 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
     ]
 
 
+
+
+def test_local_ui_previews_scenarios_without_writing_files(ui_server, tmp_path) -> None:
+    server, base_url = ui_server
+    origin = f"http://127.0.0.1:{server.server_port}"
+    payload = {
+        "name": "Preview only scenario",
+        "events": [{
+            "id": "order.created",
+            "event_id": "evt_preview_only_001",
+            "payload": {"order_id": "preview_001"},
+            "expect_status": [200],
+        }],
+        "delivery": {"signature_provider": "generic", "signature": "none"},
+        "max_attempts": 1,
+        "backoff_ms": 0,
+    }
+    request = Request(
+        base_url + "/api/scenarios/preview",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Origin": origin,
+            "Content-Type": "application/json",
+            "X-HookStorm-Request": "1",
+        },
+    )
+    with urlopen(request, timeout=5) as response:
+        preview = json.loads(response.read().decode("utf-8"))
+    assert preview["valid"] is True
+    assert preview["name"] == payload["name"]
+    assert preview["events"] == 1
+    assert "name: Preview only scenario" in preview["yaml"]
+    assert "evt_preview_only_001" in preview["yaml"]
+    assert list(tmp_path.glob("*.yaml")) == []
+
+    invalid = Request(
+        base_url + "/api/scenarios/preview",
+        data=json.dumps({"name": "Invalid preview", "events": []}).encode("utf-8"),
+        headers={
+            "Origin": origin,
+            "Content-Type": "application/json",
+            "X-HookStorm-Request": "1",
+        },
+    )
+    with pytest.raises(HTTPError) as error:
+        urlopen(invalid, timeout=5)
+    assert error.value.code == 400
+    assert list(tmp_path.glob("*.yaml")) == []
+
+
+def test_local_ui_can_save_each_starter_template(ui_server, tmp_path) -> None:
+    server, base_url = ui_server
+    origin = f"http://127.0.0.1:{server.server_port}"
+    with urlopen(base_url + "/api/templates", timeout=5) as response:
+        templates = json.loads(response.read().decode("utf-8"))["templates"]
+
+    for template in templates:
+        payload = {
+            "name": f"Template {template['id']}",
+            "events": [{
+                "id": template["event_type"],
+                "event_id": template["event_id"],
+                "payload": template["payload"],
+                "headers": template.get("headers", {}),
+                "expect_status": [200],
+            }],
+            "delivery": {
+                "signature_provider": template["signature_provider"],
+                "signature": "none",
+            },
+            "max_attempts": 1,
+            "backoff_ms": 0,
+        }
+        request = Request(
+            base_url + "/api/scenarios",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={
+                "Origin": origin,
+                "Content-Type": "application/json",
+                "X-HookStorm-Request": "1",
+            },
+        )
+        with urlopen(request, timeout=5) as response:
+            assert response.status == 201
+            created = json.loads(response.read().decode("utf-8"))["scenario"]
+        assert created["valid"] is True
+        saved = load_scenario(tmp_path / created["file"])
+        assert saved["delivery"]["signature_provider"] == template["signature_provider"]
+        assert saved["events"][0]["headers"] == template.get("headers", {})
 
 
 def test_local_ui_exposes_app_sections_and_local_preferences(ui_server) -> None:

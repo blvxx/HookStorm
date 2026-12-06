@@ -604,6 +604,18 @@
         <details class="scenario-builder" id="scenario-builder">
           <summary>Create a scenario with a simple form</summary>
           <form id="scenario-create-form">
+            <label for="scenario-builder-template">Starter template</label>
+            <select id="scenario-builder-template">
+              <option value="">Start from a blank scenario</option>
+              <option value="generic">Generic webhook</option>
+              <option value="stripe">Stripe</option>
+              <option value="github">GitHub</option>
+              <option value="shopify">Shopify</option>
+              <option value="standard-webhooks">Standard Webhooks</option>
+              <option value="slack">Slack</option>
+              <option value="telegram">Telegram</option>
+            </select>
+            <div class="field-help">Templates use synthetic sample data. Review and edit the event before saving.</div>
             <label for="scenario-builder-name">Scenario name</label>
             <input id="scenario-builder-name" type="text" maxlength="120" placeholder="Order webhook smoke test" required>
             <div class="subsection-title">Events</div>
@@ -616,6 +628,8 @@
                 </div>
                 <label>JSON payload</label>
                 <textarea data-field="payload" rows="5" spellcheck="false" required>{"order_id":"order_demo_001","amount":4990,"currency":"USD"}</textarea>
+                <label>Additional event headers (JSON object, optional)</label>
+                <textarea data-field="headers" rows="3" spellcheck="false" placeholder='{"X-Example-Event":"created"}'></textarea>
                 <label>Expected JSON fields (optional)</label>
                 <textarea data-field="expect-json" rows="3" spellcheck="false" placeholder='{"accepted":true}'></textarea>
                 <div class="event-actions"><span class="field-help">Event IDs must be unique within this scenario.</span><button class="secondary remove-event" type="button" disabled>Remove event</button></div>
@@ -634,7 +648,7 @@
             </div>
             <div class="subsection-title">Webhook signature</div>
             <div class="form-grid">
-              <div><label for="scenario-builder-signature-provider">Signature provider</label><select id="scenario-builder-signature-provider"><option value="generic">Generic HMAC</option><option value="stripe">Stripe</option><option value="github">GitHub</option><option value="shopify">Shopify</option><option value="standard_webhooks">Standard Webhooks v1</option></select></div>
+              <div><label for="scenario-builder-signature-provider">Signature provider</label><select id="scenario-builder-signature-provider"><option value="generic">Generic HMAC</option><option value="stripe">Stripe</option><option value="github">GitHub</option><option value="shopify">Shopify</option><option value="standard_webhooks">Standard Webhooks v1</option><option value="slack">Slack</option><option value="telegram">Telegram</option></select></div>
               <div><label for="scenario-builder-signature-mode">Signature mode</label><select id="scenario-builder-signature-mode"><option value="none">No signature</option><option value="valid">Valid signature</option><option value="invalid">Invalid signature</option><option value="missing">Missing signature</option></select></div>
               <div><label for="scenario-builder-signature-offset">Timestamp offset (seconds)</label><input id="scenario-builder-signature-offset" type="number" min="-86400" max="86400" step="1" value="0"></div>
             </div>
@@ -653,6 +667,9 @@
             <textarea id="scenario-builder-verify-json" rows="4" spellcheck="false" placeholder='{"processed_events":1}'></textarea>
             <div class="field-help">The endpoint must expose read-only state for the current run. HookStorm sends X-HookStorm-Run. Credentials are read from environment variables, never from this form. This local console accepts loopback verification URLs only; use the CLI with its explicit remote-target options for remote HTTPS checks.</div>
             <div class="field-help">Use synthetic test data only. Do not put credentials, API keys, or real customer data into a scenario file.</div>
+            <button class="secondary" id="scenario-preview" type="button">Preview YAML</button>
+            <label for="scenario-preview-output">Normalized YAML preview</label>
+            <textarea id="scenario-preview-output" rows="12" spellcheck="false" readonly hidden></textarea>
             <button class="primary" id="scenario-create-submit" type="submit">Validate and save scenario</button>
             <div class="status" id="scenario-create-status" role="status" aria-live="polite"></div>
           </form>
@@ -899,6 +916,16 @@
       "Useful local commands":"Полезные локальные команды",
       "Copy a command when you need to prepare the local test environment.":"Скопируйте команду, когда нужно подготовить локальное тестовое окружение.",
       "Copy":"Копировать",
+      "Preview YAML":"Предпросмотр YAML",
+      "Normalized YAML preview":"Предпросмотр нормализованного YAML",
+      "Previewing and validating the scenario…":"Предпросмотр и проверка сценария…",
+      "Scenario is valid. Preview only — no file was saved.":"Сценарий корректен. Это только предпросмотр — файл не сохранён.",
+      "Starter template":"Стартовый шаблон",
+      "Start from a blank scenario":"Начать с пустого сценария",
+      "Generic webhook":"Универсальный вебхук",
+      "Additional event headers (JSON object, optional)":"Дополнительные заголовки события (необязательный JSON-объект)",
+      "Templates use synthetic sample data. Review and edit the event before saving.":"Шаблоны используют синтетические данные. Проверьте и измените событие перед сохранением.",
+      "Starter template loaded. Review the synthetic event and edit it before saving.":"Стартовый шаблон загружен. Проверьте и измените тестовое событие перед сохранением.",
       "Use a local http:// URL for the default receiver.":"Для приёмника используйте локальный URL http://.",
       "Time display updated. YAML values remain in milliseconds.":"Отображение времени обновлено. В YAML значения остаются в миллисекундах.",
       "Start":"Начало","Tests":"Тесты","Runs":"Запуски","Debug":"Диагностика","Help":"Помощь","Settings":"Настройки",
@@ -2385,6 +2412,14 @@
       payload.dataset.field = "payload";
       payload.value = JSON.stringify(data.payload || {order_id:"order_demo_002",status:"updated"}, null, 2);
       card.append(payloadLabel, payload);
+      const headersLabel = node("label", "", "Additional event headers (JSON object, optional)");
+      const headers = node("textarea");
+      headers.rows = 3;
+      headers.spellcheck = false;
+      headers.dataset.field = "headers";
+      headers.placeholder = '{"X-Example-Event":"created"}';
+      headers.value = data.headers ? JSON.stringify(data.headers, null, 2) : "";
+      card.append(headersLabel, headers);
       const expectedLabel = node("label", "", "Expected JSON fields (optional)");
       const expected = node("textarea");
       expected.rows = 3;
@@ -2406,6 +2441,7 @@
       card.appendChild(actions);
       container.appendChild(card);
       updateEventRemoveButtons();
+      translatePage(card);
     }
 
     function parseJsonValue(value, label) {
@@ -2437,11 +2473,42 @@
           payload: parseJsonValue(field("payload"), "Event " + (index + 1) + " payload"),
           expect_status: statuses
         };
+        const headersField = card.querySelector('[data-field="headers"]');
+        const headers = headersField
+          ? parseJsonObject(headersField.value, "Event " + (index + 1) + " headers", true)
+          : undefined;
+        if (headers) result.headers = headers;
         const expected = parseJsonObject(field("expect-json"), "Event " + (index + 1) + " expected JSON", true);
         if (expected) result.expect_json = expected;
         return result;
       });
     }
+
+    $("scenario-builder-template").addEventListener("change", async () => {
+      const templateId = $("scenario-builder-template").value;
+      if (!templateId) return;
+      try {
+        const response = await api("/api/templates");
+        const template = (response.templates || []).find((item) => item.id === templateId);
+        if (!template) throw new Error("The selected starter template is unavailable.");
+        $("scenario-builder-events").replaceChildren();
+        addScenarioEventCard({
+          id: template.event_type,
+          event_id: template.event_id,
+          payload: template.payload,
+          headers: template.headers,
+          expect_status: [200]
+        });
+        $("scenario-builder-signature-provider").value = template.signature_provider;
+        if (!$("scenario-builder-name").value.trim()) {
+          $("scenario-builder-name").value = templateId === "standard-webhooks"
+            ? "Standard Webhooks test" : templateId.charAt(0).toUpperCase() + templateId.slice(1) + " webhook test";
+        }
+        scenarioCreateStatus("Starter template loaded. Review the synthetic event and edit it before saving.", "success");
+      } catch (error) {
+        scenarioCreateStatus(error.message, "error");
+      }
+    });
 
     $("scenario-add-event").addEventListener("click", () => {
       const count = $("scenario-builder-events").querySelectorAll("[data-event-card]").length;
@@ -2451,49 +2518,75 @@
       }
       addScenarioEventCard();
     });
-    $("scenario-create-form").addEventListener("submit", async (event) => {
+        function collectScenarioPayload() {
+      const body = {
+        name: $("scenario-builder-name").value.trim(),
+        events: collectScenarioEvents(),
+        delivery: {
+          order: $("scenario-builder-order").value,
+          duplicate_count: Number($("scenario-builder-duplicates").value),
+          delay_ms: timeValueMs("scenario-builder-delay"),
+          timeout_ms: timeValueMs("scenario-builder-timeout"),
+          concurrency: Number($("scenario-builder-concurrency").value)
+        },
+        max_attempts: Number($("scenario-builder-attempts").value),
+        backoff_ms: timeValueMs("scenario-builder-backoff")
+      };
+      body.delivery.signature_provider = $("scenario-builder-signature-provider").value;
+      body.delivery.signature = $("scenario-builder-signature-mode").value;
+      body.delivery.signature_timestamp_offset_seconds = Number($("scenario-builder-signature-offset").value);
+      if ($("scenario-builder-verify-enabled").checked) {
+        const verifyStatus = $("scenario-builder-verify-status").value.split(",").map((value) => Number(value.trim()));
+        if (!verifyStatus.length || verifyStatus.some((value) => !Number.isInteger(value) || value < 100 || value > 599)) {
+          throw new Error("Verification statuses must be HTTP codes from 100 to 599.");
+        }
+        const verify = {
+          url: $("scenario-builder-verify-url").value.trim(),
+          expect_status: verifyStatus,
+          expect_json: parseJsonObject($("scenario-builder-verify-json").value, "Expected receiver state", false),
+          timeout_ms: timeValueMs("scenario-builder-verify-timeout")
+        };
+        const authType = $("scenario-builder-verify-auth").value;
+        const envName = $("scenario-builder-verify-env").value.trim();
+        if (authType !== "none") {
+          if (!envName) throw new Error("Enter the environment variable name for verification credentials.");
+          verify.auth = authType === "bearer"
+            ? {type: "bearer", token_env: envName}
+            : {type: "api_key", key_env: envName, header: $("scenario-builder-verify-header").value.trim() || "X-API-Key"};
+        }
+        body.verify = verify;
+      }
+      return body;
+    }
+
+    $("scenario-preview").addEventListener("click", async () => {
+      const button = $("scenario-preview");
+      button.disabled = true;
+      scenarioCreateStatus("Previewing and validating the scenario…", "info");
+      try {
+        const preview = await api("/api/scenarios/preview", {
+          method: "POST",
+          headers: {"Content-Type": "application/json", "X-HookStorm-Request": "1"},
+          body: JSON.stringify(collectScenarioPayload())
+        });
+        const output = $("scenario-preview-output");
+        output.value = preview.yaml;
+        output.hidden = false;
+        scenarioCreateStatus("Scenario is valid. Preview only — no file was saved.", "success");
+      } catch (error) {
+        scenarioCreateStatus(error.message, "error");
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+$("scenario-create-form").addEventListener("submit", async (event) => {
       event.preventDefault();
       const submit = $("scenario-create-submit");
       submit.disabled = true;
       scenarioCreateStatus("Validating events and delivery behavior…", "info");
       try {
-        const body = {
-          name: $("scenario-builder-name").value.trim(),
-          events: collectScenarioEvents(),
-          delivery: {
-            order: $("scenario-builder-order").value,
-            duplicate_count: Number($("scenario-builder-duplicates").value),
-            delay_ms: timeValueMs("scenario-builder-delay"),
-            timeout_ms: timeValueMs("scenario-builder-timeout"),
-            concurrency: Number($("scenario-builder-concurrency").value)
-          },
-          max_attempts: Number($("scenario-builder-attempts").value),
-          backoff_ms: timeValueMs("scenario-builder-backoff")
-        };
-        body.delivery.signature_provider = $("scenario-builder-signature-provider").value;
-        body.delivery.signature = $("scenario-builder-signature-mode").value;
-        body.delivery.signature_timestamp_offset_seconds = Number($("scenario-builder-signature-offset").value);
-        if ($("scenario-builder-verify-enabled").checked) {
-          const verifyStatus = $("scenario-builder-verify-status").value.split(",").map((value) => Number(value.trim()));
-          if (!verifyStatus.length || verifyStatus.some((value) => !Number.isInteger(value) || value < 100 || value > 599)) {
-            throw new Error("Verification statuses must be HTTP codes from 100 to 599.");
-          }
-          const verify = {
-            url: $("scenario-builder-verify-url").value.trim(),
-            expect_status: verifyStatus,
-            expect_json: parseJsonObject($("scenario-builder-verify-json").value, "Expected receiver state", false),
-            timeout_ms: timeValueMs("scenario-builder-verify-timeout")
-          };
-          const authType = $("scenario-builder-verify-auth").value;
-          const envName = $("scenario-builder-verify-env").value.trim();
-          if (authType !== "none") {
-            if (!envName) throw new Error("Enter the environment variable name for verification credentials.");
-            verify.auth = authType === "bearer"
-              ? {type: "bearer", token_env: envName}
-              : {type: "api_key", key_env: envName, header: $("scenario-builder-verify-header").value.trim() || "X-API-Key"};
-          }
-          body.verify = verify;
-        }
+        const body = collectScenarioPayload();
         const created = await api("/api/scenarios", {
           method: "POST",
           headers: {"Content-Type": "application/json", "X-HookStorm-Request": "1"},
