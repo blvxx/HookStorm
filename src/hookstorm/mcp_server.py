@@ -55,15 +55,15 @@ from hookstorm.mcp_replay import (
     _prepare_replay,
     _prepare_replay_batch,
 )
-from hookstorm.mcp_timeline import (
-    _receiver_timeline,
-    _timeline_sort_key,
-    _within_receiver_window,
-)
 from hookstorm.mcp_scenarios import (
     _load_scenario,
     _resolve_scenario_path,  # noqa: F401 - compatibility re-export
     _scenario_root,
+)
+from hookstorm.mcp_timeline import (
+    _receiver_timeline,
+    _timeline_sort_key,
+    _within_receiver_window as _is_within_receiver_window,
 )
 from hookstorm.mcp_selection import (
     _auto_select_provider_source,
@@ -1479,7 +1479,7 @@ def create_server(
                 )
 
         def _within_receiver_window(timestamp: Any) -> bool | None:
-            return _within_receiver_window(timestamp, start_ns=start_ns, end_ns=end_ns)
+            return _is_within_receiver_window(timestamp, start_ns=start_ns, end_ns=end_ns)
 
         provider_evidence: dict[str, Any] | None = None
         provider_timeline: list[dict[str, Any]] = []
