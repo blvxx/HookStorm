@@ -1266,6 +1266,26 @@ def _scenario_request(base_url: str, origin: str, path: str, payload: dict):
     )
 
 
+def test_local_ui_yaml_editor_requires_a_fresh_preview_before_saving(ui_server) -> None:
+    _, base_url = ui_server
+
+    with urlopen(base_url + "/", timeout=5) as response:
+        html = response.read().decode("utf-8")
+        assert response.status == 200
+
+    assert 'id="yaml-editor-save" type="button" disabled' in html
+    assert "let lastYamlPreview = null;" in html
+    assert html.count('addEventListener("input", invalidateYamlPreview)') == 2
+    assert 'yamlEditorRequest("/api/scenarios/import/preview", {preview: true})' in html
+    assert 'lastYamlPreview.source !== $("yaml-editor-source").value' in html
+    assert 'lastYamlPreview.filename !== $("yaml-editor-filename").value' in html
+    assert 'source === $("yaml-editor-source").value' in html
+    assert 'filename === $("yaml-editor-filename").value' in html
+    assert 'box.setAttribute("aria-live", kind === "error" ? "assertive" : "polite")' in html
+    assert "Changes detected. Validate and preview again before saving." in html
+    assert "Обнаружены изменения. Перед сохранением снова проверьте YAML и просмотрите результат." in html
+
+
 def test_local_ui_loads_yaml_and_imports_validated_copy_without_overwriting(ui_server, tmp_path) -> None:
     _write_scenario(tmp_path, "original.yaml")
     server, base_url = ui_server
