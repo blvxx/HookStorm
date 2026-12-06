@@ -511,7 +511,7 @@ def create_server(
                 try:
                     for suffix in range(2, 10_002):
                         try:
-                            with candidate.open("x", encoding="utf-8", newline="\\n") as stream:
+                            with candidate.open("x", encoding="utf-8", newline="\n") as stream:
                                 created = True
                                 stream.write(serialized)
                             break
