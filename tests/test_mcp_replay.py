@@ -153,3 +153,37 @@ def test_prepare_batch_requires_explicit_scenario_and_target_changes() -> None:
     assert summary["scenario_changed"] is True
     assert summary["target_changed"] is True
     assert len(summary["warnings"]) == 2
+
+
+def test_probe_summary_uses_safe_field_allowlist() -> None:
+    from hookstorm.mcp_replay import _probe_summary
+
+    summary = _probe_summary(
+        {
+            "performed": True,
+            "method": "GET",
+            "target": "http://127.0.0.1:8000/state",
+            "status_code": 200,
+            "latency_ms": 12.5,
+            "expected_json": {"processed": False},
+            "passed": True,
+            "event_id": "evt-1",
+            "request_headers": {"Authorization": "Bearer secret"},
+            "response_body": {"customer": "private"},
+            "raw_error": "private diagnostic",
+        }
+    )
+
+    assert summary == {
+        "performed": True,
+        "method": "GET",
+        "target": "http://127.0.0.1:8000/state",
+        "status_code": 200,
+        "latency_ms": 12.5,
+        "expected_json": {"processed": False},
+        "passed": True,
+        "event_id": "evt-1",
+    }
+    assert "request_headers" not in summary
+    assert "response_body" not in summary
+    assert "raw_error" not in summary

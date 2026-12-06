@@ -76,5 +76,5 @@ jobs:
       - name: Lint
         run: ruff check .
       - name: Test provider adapters, MCP tools, and replay safeguards
-        run: pytest tests/test_providers.py tests/test_mcp_server.py tests/test_mcp_diagnostics.py tests/test_mcp_correlations.py tests/test_mcp_scenarios.py tests/test_mcp_replay.py -q
+        run: pytest tests/test_providers.py tests/test_mcp_server.py tests/test_mcp_diagnostics.py tests/test_mcp_correlations.py tests/test_mcp_scenarios.py tests/test_mcp_replay.py tests/test_mcp_timeline.py -q
 
