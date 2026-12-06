@@ -99,7 +99,7 @@ Implementation plan and baseline audit: [PHASE-2-PLAN.md](PHASE-2-PLAN.md).
 - [x] Execution progress: event, attempt, HTTP status, latency and retry reason (live progress merged in PR #162).
 - [ ] Actionable inline field errors and next-step guidance (field-level validation feedback is in progress; existing empty states and category-based run hints are implemented).
 - [x] Preserve all schema-supported advanced YAML fields through the source editor; reject unknown fields through the canonical validator.
-- [ ] Complete first-run UI acceptance gate across startup, scenario selection, preflight, execution, history, downloads, accessibility and narrow-screen behavior.
+- [ ] Complete first-run UI acceptance gate across startup, scenario selection, preflight, execution, history, downloads, accessibility and narrow-screen behavior. A single loopback API integration test now covers preview → save → preflight → run → history → HTML report; manual browser/assistive-technology checks remain outstanding.
 
 **Acceptance:** a new user completes quickstart without manually editing YAML; advanced YAML remains available; UI has no second execution engine; local server remains loopback-only and validates Host/Origin; tests cover first-run and security behavior.
 
