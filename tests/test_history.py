@@ -1426,7 +1426,7 @@ def test_update_run_rejects_changes_to_execution_evidence(tmp_path) -> None:
     original = make_result("run_update_immutable0")
     save_run(original, database)
     changed = get_run("run_update_immutable0", database)
-    changed["deliveries"][0]["passed"] = False
+    changed["deliveries"][0]["event_id"] = "evt_different_execution"
 
     with pytest.raises(HistoryError, match="execution identity"):
         update_run(changed, database)
