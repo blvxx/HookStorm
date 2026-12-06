@@ -257,7 +257,7 @@ def _validate_retry(value: Any) -> dict[str, Any]:
         maximum=300_000,
     )
     jitter = value.get("jitter", "none")
-    if jitter not in {"none", "full"}:
+    if not isinstance(jitter, str) or jitter not in {"none", "full"}:
         raise ScenarioError("retry.jitter must be 'none' or 'full'")
     jitter_seed = _integer(
         value.get("jitter_seed", 0),
