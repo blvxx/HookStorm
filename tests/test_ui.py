@@ -93,6 +93,56 @@ def test_investigation_copy_localizes_empty_states_and_evidence_labels(tmp_path)
     assert '[item.kind, item.source].filter(Boolean).map((value) => localizeText(value))' in script
 
 
+def test_investigation_markdown_export_includes_selected_playbook(tmp_path) -> None:
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node.js is unavailable for the investigation export check")
+
+    resource = package_files("hookstorm").joinpath("web", "index.html")
+    html = resource.read_text(encoding="utf-8")
+    script_start = html.index("<script>") + len("<script>")
+    script_end = html.index("</script>", script_start)
+    script = html[script_start:script_end]
+    function_start = script.index("function investigationMarkdown(data) {")
+    function_end = script.index("\\n    function renderInvestigation", function_start)
+    function_source = script[function_start:function_end]
+    js = "\\n".join(
+        [
+            'const assert = require("node:assert/strict");',
+            function_source,
+            'const output = investigationMarkdown({',
+            '  event_id: "evt_playbook_test", read_only: true, timeline: [],',
+            '  receiver_evidence: {evidence_integrity: {}},',
+            '  investigation_report: {',
+            '    event_id: "evt_playbook_test", status: "unconfirmed",',
+            '    headline: "Evidence review", summary: "Review available evidence.",',
+            '    investigation_playbook: {',
+            '      title: "Duplicate payment", summary: "Check idempotency.",',
+            '      questions: ["Was the event processed twice?"],',
+            '      evidence_to_collect: ["Compare stable event IDs."],',
+            '      safe_next_steps: ["Inspect receiver deduplication."],',
+            '    },',
+            '    findings: [], limitations: [], evidence: {},',
+            '    actions: {recommended_next_steps: []},',
+            '  },',
+            '});',
+            'assert.match(output, /## Investigation playbook/);',
+            'assert.match(output, /Was the event processed twice\\?/);',
+            'assert.match(output, /Compare stable event IDs\\./);',
+            'assert.match(output, /Inspect receiver deduplication\\./);',
+        ]
+    )
+    script_path = tmp_path / "hookstorm-investigation-export.js"
+    script_path.write_text(js, encoding="utf-8")
+    result = subprocess.run(
+        [node, str(script_path)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+
+
 @pytest.fixture
 def ui_server(tmp_path):
     server = create_server(
