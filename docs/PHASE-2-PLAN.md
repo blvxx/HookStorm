@@ -127,6 +127,14 @@ Record each execution in the work log using: date; OS/version; browser/version; 
 
 ## 8. Work log
 
+### 7 December 2026 — investigation export and evidence references
+
+- Corrected the browser Markdown export so the selected investigation playbook is appended only after the output buffer is initialized; the DOM playbook renderer remains in the interactive result view.
+- Added finding-level evidence references to the browser investigation cards and Markdown export, bounded to 20 references per finding.
+- Added Node-backed regression coverage for playbook questions/evidence/safe next steps, exported finding evidence references, and the Russian evidence-reference label.
+- These changes improve investigation traceability but do not complete the manual browser, keyboard, screen-reader, touch, or saved-file acceptance gates.
+
+
 ### 7 December 2026 — investigation result clarity and Russian labels
 
 - The investigation result now shows explicit empty states for findings, proof limitations, recommended next steps, and an empty unified timeline instead of silently omitting those sections.
