@@ -70,6 +70,8 @@ def test_desktop_version_flag_does_not_require_qt(monkeypatch, capsys) -> None:
     monkeypatch.setattr(sys, "argv", ["hookstorm-desktop", "--version"])
     assert main() == 0
     assert capsys.readouterr().out.startswith("HookStorm ")
+
+
 def test_desktop_download_filename_uses_safe_basename() -> None:
     assert _safe_download_filename(r"C:\reports\HookStorm?.json") == "HookStorm_.json"
 
