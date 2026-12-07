@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from hookstorm.investigation_playbooks import build_investigation_playbook
-
 
 _CORRELATION_CONFLICT_FIELDS = {
     "provider_guid_matches_request_header": "GitHub delivery GUID and X-GitHub-Delivery header disagree.",
@@ -84,6 +82,8 @@ def build_evidence_consistency_report(
     HTTP responses from different attempts are observations, not contradictions.
     Stripe Event creation is never treated as endpoint-delivery evidence.
     """
+    from hookstorm.investigation_playbooks import build_investigation_playbook
+
     receiver = _dict(receiver_evidence)
     receiver_integrity = _dict(receiver.get("evidence_integrity"))
     provider = _dict(provider_evidence)
