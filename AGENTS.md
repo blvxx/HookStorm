@@ -5,23 +5,27 @@ This file is the repository-level operating guide for every AI coding agent and 
 ## Required first reads
 
 1. `docs/ROADMAP.md` — the authoritative product vision, phase order, scope, acceptance criteria, non-goals, and execution log.
-2. `docs/architecture.md` — current architecture and security boundaries.
-3. The relevant module documentation and tests before changing behavior.
-4. `CONTRIBUTING.md` for repository conventions.
+2. `docs/COMMERCIAL_STRATEGY.md` — the proposed open-core direction, commercial gates, and explicit limits on starting paid infrastructure.
+3. `docs/LICENSING.md` — current MIT position, contributor-rights limits, and rules for any future proprietary work.
+4. `docs/architecture.md` — current architecture and security boundaries.
+5. The relevant module documentation and tests before changing behavior.
+6. `CONTRIBUTING.md` for repository conventions.
 
-The roadmap is the single source of truth for priorities. Do not invent a parallel roadmap or skip the active phase without explaining the reason and recording an agreed change.
+The roadmap is the single source of truth for engineering priorities and phase order. Commercial strategy does not authorize skipping roadmap gates or starting a hosted service. The licensing document does not itself grant ownership or relicense any code.
 
 ## Current project direction
 
 - Product: local-first webhook reliability testing and evidence-bounded incident investigation.
 - Strategic model: **one Python execution core with CLI, browser UI, optional desktop, pytest, GitHub Action, and MCP interfaces**.
-- Current phase: **Phase 2 — Guided local workflow**. Phase 1 — Core hardening — is complete; the roadmap is authoritative for the remaining Phase 2 acceptance gates and the transition to Phase 3.
-- Do not start hosted SaaS, rewrite the engine, or add unrelated feature families while Phase 2 is active.
+- Current phase and acceptance criteria: always read `docs/ROADMAP.md`; do not duplicate a phase status here because it can become stale.
+- Commercial direction: open-core is a proposal. Existing public Community code remains under its published MIT license. Pro and Enterprise features are hypotheses, not current releases.
+- Do not start hosted SaaS, cloud synchronization, centralized paid infrastructure, telemetry, or a second execution engine until the roadmap and user-validation gates explicitly permit the work.
+- Keep the public Community product useful; do not move existing MIT features behind a paywall.
 
 ## Non-negotiable engineering rules
 
 - Preserve loopback-only defaults. Remote HTTPS and remote plaintext HTTP require their existing explicit opt-ins. Never weaken SSRF, DNS pinning, Host/Origin, TLS, path-containment, timeout, or replay protections to make a test pass.
-- Keep delivery, retry, scenario validation, signing, assertions, history, and security decisions in the Python core. UI, desktop and MCP must not implement parallel execution engines.
+- Keep delivery, retry, scenario validation, signing, assertions, history, reports, and security decisions in the Python core. UI, desktop and MCP must not implement parallel execution engines.
 - Preserve deterministic behavior. New jitter or random behavior must be opt-in and reproducible with an explicit seed. Concurrent execution must not make seeded results depend on scheduler ordering.
 - Keep retries bounded. Do not sleep after the last attempt. Account for worst-case retry delays in run-duration validation.
 - Support HTTP `Retry-After` as delta-seconds and HTTP-date only with explicit documented limits and tests.
@@ -29,8 +33,10 @@ The roadmap is the single source of truth for priorities. Do not invent a parall
 - Replay is a side-effecting operation. Keep it separate from read-only investigation, explicit-confirmation gated, identity-checked, target-restricted, and protected by pre/post business-state checks where required.
 - Do not persist request payloads, response bodies, authorization headers, secrets, or unbounded provider records in history or ordinary reports. Review every schema/result/history change for redaction.
 - Preserve backwards compatibility for existing YAML scenarios, CLI commands, result/report JSON, SQLite history and generated workflows. If a change requires migration or a schema version bump, add it deliberately and document it.
-- Never claim production readiness, live-provider success, independent adoption, or a released version without direct evidence.
+- Never claim production readiness, live-provider success, independent adoption, paid customers, revenue, or a released version without direct evidence.
 - Never publish to PyPI, change repository security settings, or enable external side-effecting integrations without an explicit user request for that specific action.
+- Do not change licenses, copyright notices, author metadata, or contribution terms without an explicit, reviewed task and the checks in `docs/LICENSING.md`.
+- Do not copy Community or third-party code into a proprietary module without verified rights and a dependency/license review.
 
 ## Required implementation workflow
 
