@@ -7,28 +7,49 @@ from typing import Any
 _TEMPLATES: dict[str, dict[str, Any]] = {
     "invalid_signature": {
         "title": "Invalid signature",
-        "summary": "Investigate signature verification without exposing signing material or raw payloads.",
+        "summary": (
+            "Investigate signature verification without exposing signing material "
+            "or raw payloads."
+        ),
         "questions": [
             "Did the receiver identify the expected signature scheme and header?",
-            "Was the exact received body used for verification before any parsing or transformation?",
+            (
+                "Was the exact received body used for verification before any "
+                "parsing or transformation?"
+            ),
             "Were timestamp tolerance, key rotation and environment selection checked?",
-            "Does receiver-side structured evidence identify the failure at the authentication stage?",
+            (
+                "Does receiver-side structured evidence identify the failure "
+                "at the authentication stage?"
+            ),
         ],
         "evidence_to_collect": [
             "Allowlisted receiver error code and authentication stage",
-            "Signature scheme and header-presence metadata only; never the signature or secret value",
+            (
+                "Signature scheme and header-presence metadata only; never the "
+                "signature or secret value"
+            ),
             "Timestamp/clock-skew result and key-version identifier where safely available",
             "Provider delivery identity and receiver request/trace identity",
         ],
         "safe_next_steps": [
-            "Compare receiver configuration and provider signing scheme using secret-free metadata.",
+            (
+                "Compare receiver configuration and provider signing scheme "
+                "using secret-free metadata."
+            ),
             "Verify raw-body handling and timestamp tolerance in an isolated local reproduction.",
-            "Rotate or replace credentials only through the owning secret manager and an approved change process.",
+            (
+                "Rotate or replace credentials only through the owning secret "
+                "manager and an approved change process."
+            ),
         ],
     },
     "duplicate_payment_order": {
         "title": "Duplicate payment or order",
-        "summary": "Determine whether repeated deliveries produced repeated business effects; delivery count alone is not proof of duplicate processing.",
+        "summary": (
+            "Determine whether repeated deliveries produced repeated business "
+            "effects; delivery count alone is not proof of duplicate processing."
+        ),
         "questions": [
             "Do multiple provider attempts share the same stable event or delivery identity?",
             "Does receiver evidence show repeated handler execution or only repeated ingress?",
@@ -42,14 +63,26 @@ _TEMPLATES: dict[str, dict[str, Any]] = {
             "Read-only before/after business-state assertion with explicit completeness",
         ],
         "safe_next_steps": [
-            "Compare delivery attempts with receiver transaction records before asserting duplicate effects.",
-            "Run an isolated local duplicate-delivery scenario with a deterministic idempotency assertion.",
-            "Do not replay a real payment/order event without an independently approved, guarded procedure.",
+            (
+                "Compare delivery attempts with receiver transaction records "
+                "before asserting duplicate effects."
+            ),
+            (
+                "Run an isolated local duplicate-delivery scenario with a "
+                "deterministic idempotency assertion."
+            ),
+            (
+                "Do not replay a real payment/order event without an "
+                "independently approved, guarded procedure."
+            ),
         ],
     },
     "missed_acknowledgement": {
         "title": "Missed acknowledgement",
-        "summary": "Trace whether an acknowledgement was generated, transmitted, received and interpreted across the provider/receiver boundary.",
+        "summary": (
+            "Trace whether an acknowledgement was generated, transmitted, "
+            "received and interpreted across the provider/receiver boundary."
+        ),
         "questions": [
             "Is there provider-side evidence of an attempt and its observed response status?",
             "Does receiver ingress evidence contain the same delivery identity?",
@@ -63,14 +96,26 @@ _TEMPLATES: dict[str, dict[str, Any]] = {
             "Source query windows and completeness for every queried system",
         ],
         "safe_next_steps": [
-            "Compare provider and receiver timestamps while retaining their clock and timestamp basis.",
-            "Inspect gateway/server completion metadata before attributing the missing acknowledgement.",
-            "Treat absent receiver logs as an evidence gap unless source coverage is proven complete.",
+            (
+                "Compare provider and receiver timestamps while retaining "
+                "their clock and timestamp basis."
+            ),
+            (
+                "Inspect gateway/server completion metadata before attributing "
+                "the missing acknowledgement."
+            ),
+            (
+                "Treat absent receiver logs as an evidence gap unless source "
+                "coverage is proven complete."
+            ),
         ],
     },
     "ordering": {
         "title": "Event ordering",
-        "summary": "Compare observed event order across provider, receiver and local traces without assuming timestamps alone establish causal order.",
+        "summary": (
+            "Compare observed event order across provider, receiver and local "
+            "traces without assuming timestamps alone establish causal order."
+        ),
         "questions": [
             "Is there a provider sequence/version or explicit predecessor relation?",
             "Are timestamps generated by comparable clocks and systems?",
@@ -85,15 +130,27 @@ _TEMPLATES: dict[str, dict[str, Any]] = {
         ],
         "safe_next_steps": [
             "Build a per-event timeline and annotate each timestamp's source and basis.",
-            "Compare explicit sequence/version values before concluding that delivery order was violated.",
-            "Reproduce out-of-order delivery locally with a deterministic scenario and state assertion.",
+            (
+                "Compare explicit sequence/version values before concluding "
+                "that delivery order was violated."
+            ),
+            (
+                "Reproduce out-of-order delivery locally with a deterministic "
+                "scenario and state assertion."
+            ),
         ],
     },
     "timeout": {
         "title": "Timeout",
-        "summary": "Locate the timed-out stage and distinguish provider wait limits from receiver, network and downstream timeouts.",
+        "summary": (
+            "Locate the timed-out stage and distinguish provider wait limits "
+            "from receiver, network and downstream timeouts."
+        ),
         "questions": [
-            "Which stage timed out: connect, TLS, request read, handler, downstream call or response write?",
+            (
+                "Which stage timed out: connect, TLS, request read, handler, "
+                "downstream call or response write?"
+            ),
             "Do provider and receiver timeout windows overlap?",
             "Are retry attempts and backoff delays visible with a common event identity?",
             "Did the receiver continue processing after the caller timed out?",
@@ -107,12 +164,18 @@ _TEMPLATES: dict[str, dict[str, Any]] = {
         "safe_next_steps": [
             "Compare stage durations against the configured deadlines for each system.",
             "Inspect downstream spans and server-side completion after client timeout.",
-            "Reproduce slow and delayed responses locally with bounded timeouts and fixed test inputs.",
+            (
+                "Reproduce slow and delayed responses locally with bounded "
+                "timeouts and fixed test inputs."
+            ),
         ],
     },
     "downstream_failure": {
         "title": "Downstream failure",
-        "summary": "Follow the receiver trace into dependencies; a provider delivery failure does not by itself identify a downstream root cause.",
+        "summary": (
+            "Follow the receiver trace into dependencies; a provider delivery "
+            "failure does not by itself identify a downstream root cause."
+        ),
         "questions": [
             "Does a receiver trace identify the downstream dependency and failing span?",
             "Is the dependency error confirmed by its own source, or only inferred from the caller?",
