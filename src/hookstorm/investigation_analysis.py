@@ -1,7 +1,5 @@
 """Deterministic consistency checks and evidence-bounded incident explanations."""
 
-from __future__ import annotations
-
 
 _CORRELATION_CONFLICT_FIELDS = {
     "provider_guid_matches_request_header": "GitHub delivery GUID and X-GitHub-Delivery header disagree.",
