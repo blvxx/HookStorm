@@ -1202,6 +1202,7 @@ def test_local_ui_exposes_sanitized_read_only_mcp_investigation(ui_server, tmp_p
     with urlopen(base_url + "/api/investigations/" + investigation_id, timeout=5) as response:
         reopened = json.loads(response.read().decode("utf-8"))
     assert reopened["investigation"]["event_id"] == "evt_ui_local_001"
+    assert reopened["investigation"]["correlation_graph"]["anchor_event_id"] == "evt_ui_local_001"
 
     compare_request = Request(
         base_url + "/api/investigations/compare",
