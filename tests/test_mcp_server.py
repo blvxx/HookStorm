@@ -2435,6 +2435,6 @@ def test_local_ui_callback_uses_the_existing_unified_investigation_pipeline(
     assert report["local_history"]["matching_runs"] == 1
     assert report["local_history"]["runs"][0]["local_correlation"]["status"] == "confirmed"
     assert report["investigation_report"]["status"] == "unconfirmed"
-    assert report["investigation_report"]["root_cause"]["confidence"] == "not_assigned"
+    assert "confidence" not in report["investigation_report"]["root_cause"]
     assert report["receiver_evidence"]["root_cause"]["confirmed"] is False
     assert report["provider_evidence"] is None
