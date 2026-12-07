@@ -74,18 +74,16 @@ def _annotate_timeline_provenance(
             complete = source_completeness.get(source) if isinstance(source, str) else None
 
         observed_event_id = item.get("event_id")
-        if observed_event_id == event_id:
+        provider_source = source in {
+            "github_repository_webhook_delivery_api",
+            "stripe_events_api",
+            "shopify_cli_app_logs",
+        }
+        if provider_source and provider_identity_match is False:
+            identity_match = "mismatch"
+        elif observed_event_id == event_id:
             identity_match = "exact"
         elif isinstance(observed_event_id, str) and observed_event_id:
-            identity_match = "mismatch"
-        elif (
-            source in {
-                "github_repository_webhook_delivery_api",
-                "stripe_events_api",
-                "shopify_cli_app_logs",
-            }
-            and provider_identity_match is False
-        ):
             identity_match = "mismatch"
         else:
             identity_match = "unverified"
