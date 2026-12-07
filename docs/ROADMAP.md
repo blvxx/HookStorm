@@ -118,7 +118,7 @@ Implementation plan and execution log: [PHASE-3-PLAN.md](PHASE-3-PLAN.md).
 - [ ] Distinguish consistent, conflicting, incomplete and insufficient-evidence states.
 - [ ] Do not invent a confidence score without a validated method.
 - [ ] Incident report with facts, contradictions, confirmed receiver error, unknowns, evidence coverage and safe next steps.
-- [ ] Investigation templates for invalid signature, duplicate payment/order, missed acknowledgement, ordering, timeout and downstream failure.
+- [x] Operator-selected investigation templates for invalid signature, duplicate payment/order, missed acknowledgement, ordering, timeout and downstream failure (PR #181; checklist only, no inferred diagnosis).
 - [ ] Compare investigations and recurring finding IDs with exact source links.
 
 **Acceptance:** every report fact has a source and identity relation; contradictions block definitive claims; provider observations are not presented as receiver root causes; exports exclude payloads/secrets/auth headers/raw response bodies; replay is never started by read-only investigation.
@@ -336,3 +336,14 @@ A task is done only when the applicable items are satisfied:
 - The manual first-run browser/accessibility gate in Phase 2 remains open until performed on a real browser and assistive technology.
 
 **Next Phase 3 increment:** operator-selected incident playbooks for invalid signatures, duplicate payment/order, missed acknowledgements, event ordering, timeouts and downstream failures. A playbook is a checklist only; it must never infer a diagnosis or execute an action.
+
+
+### 7 December 2026 — operator-selected investigation playbooks merged
+
+- **CI-verified and merged:** [PR #181](https://github.com/blvxx/HookStorm/pull/181) adds six explicit operator-selected investigation checklists to the unified report, MCP tool and local browser UI, with Markdown export.
+- Each playbook records `selection=operator_selected`, `diagnosis=not_inferred` and `read_only=true`; unknown IDs are rejected before evidence queries. No replay, provider writes, payload collection or secret handling is introduced.
+- All seven PR CI jobs passed on final head [03cc7b86](https://github.com/blvxx/HookStorm/commit/03cc7b86934f0e2fd2ab868cc0338effa3db365a), including MCP tests, Linux/Python 3.11–3.14, Windows/macOS tests, lint, package builds and installed-artifact smoke tests.
+- Webhook integration run [47722193506](https://github.com/blvxx/HookStorm/actions/runs/47722193506) passed.
+- Merge commit: [9a1058a4](https://github.com/blvxx/HookStorm/commit/9a1058a45c7139d25e7ea5a0ce5ca9f85c91ae90).
+- The separate Windows desktop workflow [47722193468](https://github.com/blvxx/HookStorm/actions/runs/47722193468) had completed the self-contained app build and executable verification; installer compilation was still running at merge time and is tracked separately.
+- Next: compare investigations with stable finding IDs and exact evidence references; recurring findings must link to their source investigation and evidence item. Missing or expired evidence references must be reported as unavailable, never reconstructed by guesswork.
