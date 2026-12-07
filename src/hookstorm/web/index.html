@@ -2473,18 +2473,6 @@
       const integrity = receiver.evidence_integrity || {};
       const provider = data.provider_evidence || {};
       const evidence = report.evidence || {};
-      const playbook = report.investigation_playbook || null;
-      if (playbook && typeof playbook === "object") {
-        lines.push("", "## Investigation playbook", "", playbook.title || "Investigation playbook", "",
-          playbook.summary || "", "", "### Questions to answer", "");
-        for (const item of (playbook.questions || []).slice(0, 8)) lines.push("- " + item);
-        lines.push("", "### Evidence to collect", "");
-        for (const item of (playbook.evidence_to_collect || []).slice(0, 8)) lines.push("- " + item);
-        lines.push("", "### Safe next steps", "");
-        for (const item of (playbook.safe_next_steps || []).slice(0, 8)) lines.push("- " + item);
-        lines.push("", "_Operator-selected checklist; no diagnosis was inferred and no action was executed._", "");
-      }
-
       const findings = Array.isArray(report.findings) ? report.findings : [];
       const limitations = Array.isArray(report.limitations) ? report.limitations : [];
       const nextSteps = report.actions && Array.isArray(report.actions.recommended_next_steps)
@@ -2509,6 +2497,18 @@
         "- Divergences: " + (evidence.divergence_count || 0), "",
         "## Findings", ""
       ];
+      const playbook = report.investigation_playbook || null;
+      if (playbook && typeof playbook === "object") {
+        lines.push("", "## Investigation playbook", "", playbook.title || "Investigation playbook", "",
+          playbook.summary || "", "", "### Questions to answer", "");
+        for (const item of (playbook.questions || []).slice(0, 8)) lines.push("- " + item);
+        lines.push("", "### Evidence to collect", "");
+        for (const item of (playbook.evidence_to_collect || []).slice(0, 8)) lines.push("- " + item);
+        lines.push("", "### Safe next steps", "");
+        for (const item of (playbook.safe_next_steps || []).slice(0, 8)) lines.push("- " + item);
+        lines.push("", "_Operator-selected checklist; no diagnosis was inferred and no action was executed._", "");
+      }
+
       if (findings.length) {
         for (const finding of findings.slice(0, 30)) {
           lines.push("- **" + (finding.status || "observed") + "** — " +
