@@ -1664,6 +1664,46 @@ def get_investigation(
         connection.close()
 
 
+def _evidence_reference(result: dict[str, Any], reference: object) -> dict[str, Any]:
+    """Resolve a saved report path without returning the referenced evidence payload."""
+    if not isinstance(reference, str) or not reference or len(reference) > 240:
+        return {"path": None, "availability": "unavailable"}
+    current: Any = result
+    for component in reference.split("."):
+        match = re.fullmatch(r"([A-Za-z0-9_]+)(?:\[(\d{1,4})\])?", component)
+        if match is None or not isinstance(current, dict) or match.group(1) not in current:
+            return {"path": reference, "availability": "unavailable"}
+        current = current[match.group(1)]
+        if match.group(2) is not None:
+            index = int(match.group(2))
+            if not isinstance(current, list) or index >= len(current):
+                return {"path": reference, "availability": "unavailable"}
+            current = current[index]
+    metadata: dict[str, Any] = {"path": reference, "availability": "available"}
+    if isinstance(current, dict):
+        for key in ("source", "timestamp", "timestamp_basis", "kind", "status"):
+            value = current.get(key)
+            if isinstance(value, str) and value and len(value) <= 160:
+                metadata[key] = value
+    return metadata
+
+
+def _finding_link(
+    finding: dict[str, Any], investigation_id: str, result: dict[str, Any]
+) -> dict[str, Any]:
+    identity = finding.get("id") or finding.get("code") or finding.get("title")
+    refs = finding.get("evidence_refs", [])
+    safe_refs = refs[:5] if isinstance(refs, list) else []
+    return {
+        "finding_id": identity[:160] if isinstance(identity, str) else "unknown_finding",
+        "title": finding.get("title") if isinstance(finding.get("title"), str) else None,
+        "status": finding.get("status") if isinstance(finding.get("status"), str) else None,
+        "investigation_id": investigation_id,
+        "event_id": result.get("event_id"),
+        "evidence": [_evidence_reference(result, item) for item in safe_refs],
+    }
+
+
 def compare_investigations(
     baseline_id: str, current_id: str, path: str | Path | None = None
 ) -> dict[str, Any]:
@@ -1711,6 +1751,21 @@ def compare_investigations(
         return found
 
     before, after = keys(old_report), keys(new_report)
+
+    def finding_map(report: dict[str, Any]) -> dict[str, dict[str, Any]]:
+        mapped: dict[str, dict[str, Any]] = {}
+        items = report.get("findings", [])
+        if isinstance(items, list):
+            for item in items[:100]:
+                if not isinstance(item, dict):
+                    continue
+                identity = item.get("id") or item.get("code") or item.get("title")
+                if isinstance(identity, str) and identity and identity[:160] not in mapped:
+                    mapped[identity[:160]] = item
+        return mapped
+
+    old_findings = finding_map(old_report)
+    new_findings = finding_map(new_report)
     return {
         "event_id": current.get("event_id"),
         "baseline_id": baseline_id,
@@ -1721,6 +1776,23 @@ def compare_investigations(
         "new_findings": sorted(after - before),
         "resolved_findings": sorted(before - after),
         "unchanged_findings": sorted(before & after),
+        "finding_changes": {
+            "new": [
+                _finding_link(new_findings[item], current_id, current)
+                for item in sorted(after - before)
+            ],
+            "resolved": [
+                _finding_link(old_findings[item], baseline_id, baseline)
+                for item in sorted(before - after)
+            ],
+            "unchanged": [
+                {
+                    "baseline": _finding_link(old_findings[item], baseline_id, baseline),
+                    "current": _finding_link(new_findings[item], current_id, current),
+                }
+                for item in sorted(before & after)
+            ],
+        },
     }
 
 
@@ -1739,7 +1811,7 @@ def recurring_investigation_findings(
     try:
         _initialize(connection)
         rows = connection.execute(
-            """SELECT event_id, created_at, result_json FROM investigations
+            """SELECT investigation_id, event_id, created_at, result_json FROM investigations
                ORDER BY created_at DESC, rowid DESC LIMIT ?""",
             (limit,),
         ).fetchall()
@@ -1765,11 +1837,21 @@ def recurring_investigation_findings(
                 seen.add(identity)
                 group = groups.setdefault(
                     identity,
-                    {"finding": identity, "occurrences": 0, "event_ids": [], "latest_at": row["created_at"]},
+                    {
+                        "finding": identity,
+                        "occurrences": 0,
+                        "event_ids": [],
+                        "latest_at": row["created_at"],
+                        "source_occurrences": [],
+                    },
                 )
                 group["occurrences"] += 1
                 if row["event_id"] not in group["event_ids"] and len(group["event_ids"]) < 20:
                     group["event_ids"].append(row["event_id"])
+                if len(group["source_occurrences"]) < 10:
+                    group["source_occurrences"].append(
+                        _finding_link(finding, row["investigation_id"], result)
+                    )
         recurring = [item for item in groups.values() if item["occurrences"] >= minimum_occurrences]
         recurring.sort(key=lambda item: (-item["occurrences"], item["finding"]))
         return {

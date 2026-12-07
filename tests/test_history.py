@@ -1209,12 +1209,14 @@ def test_recurring_investigation_findings_groups_stable_ids(tmp_path) -> None:
 
     result = history_module.recurring_investigation_findings(db)
     assert result["scanned_investigations"] == 3
-    assert result["recurring_findings"] == [{
-        "finding": "receiver_missing",
-        "occurrences": 2,
-        "event_ids": ["evt_repeat_002", "evt_repeat_001"],
-        "latest_at": result["recurring_findings"][0]["latest_at"],
-    }]
+    recurring = result["recurring_findings"]
+    assert len(recurring) == 1
+    assert recurring[0]["finding"] == "receiver_missing"
+    assert recurring[0]["occurrences"] == 2
+    assert recurring[0]["event_ids"] == ["evt_repeat_002", "evt_repeat_001"]
+    assert len(recurring[0]["source_occurrences"]) == 2
+    assert all(item["investigation_id"] for item in recurring[0]["source_occurrences"])
+    assert all(item["finding_id"] == "receiver_missing" for item in recurring[0]["source_occurrences"])
 
 
 def test_get_investigation_rejects_invalid_id_and_unknown_id(tmp_path) -> None:
@@ -1486,3 +1488,75 @@ def test_update_run_rejects_changes_to_execution_evidence(tmp_path) -> None:
         update_run(changed, database)
 
     assert get_run("run_update_immutable0", database)["deliveries"] == original["deliveries"]
+
+
+def test_investigation_comparison_links_findings_to_exact_saved_paths(tmp_path) -> None:
+    db = tmp_path / "finding-links.sqlite3"
+    baseline = _investigation_snapshot(
+        "evt_link_001", status="incomplete", finding="old_finding"
+    )
+    baseline["receiver_evidence"]["root_cause"] = {
+        "source": "receiver_jsonl",
+        "timestamp": "2026-12-07T10:00:00Z",
+        "payload": "must-not-be-returned",
+        "authorization": "Bearer must-not-be-returned",
+    }
+    baseline["investigation_report"]["findings"][0]["evidence_refs"] = [
+        "receiver_evidence.root_cause"
+    ]
+    baseline_id = history_module.save_investigation(baseline, db)
+
+    current = _investigation_snapshot(
+        "evt_link_001", status="confirmed", finding="new_finding"
+    )
+    current["investigation_report"]["findings"][0]["evidence_refs"] = [
+        "receiver_evidence.missing_record"
+    ]
+    current_id = history_module.save_investigation(current, db)
+
+    comparison = history_module.compare_investigations(baseline_id, current_id, db)
+    new_link = comparison["finding_changes"]["new"][0]
+    old_link = comparison["finding_changes"]["resolved"][0]
+
+    assert new_link["finding_id"] == "new_finding"
+    assert new_link["investigation_id"] == current_id
+    assert new_link["event_id"] == "evt_link_001"
+    assert new_link["evidence"] == [{
+        "path": "receiver_evidence.missing_record",
+        "availability": "unavailable",
+    }]
+    assert old_link["finding_id"] == "old_finding"
+    assert old_link["investigation_id"] == baseline_id
+    assert old_link["evidence"] == [{
+        "path": "receiver_evidence.root_cause",
+        "availability": "available",
+        "source": "receiver_jsonl",
+        "timestamp": "2026-12-07T10:00:00Z",
+    }]
+    assert "must-not-be-returned" not in json.dumps(old_link)
+
+
+def test_recurring_findings_include_source_investigation_and_evidence_status(tmp_path) -> None:
+    db = tmp_path / "recurring-links.sqlite3"
+    first = _investigation_snapshot(
+        "evt_recurring_link_001", status="incomplete", finding="receiver_missing"
+    )
+    first["investigation_report"]["findings"][0]["evidence_refs"] = [
+        "receiver_evidence.evidence_integrity"
+    ]
+    history_module.save_investigation(first, db)
+
+    second = _investigation_snapshot(
+        "evt_recurring_link_002", status="incomplete", finding="receiver_missing"
+    )
+    second["investigation_report"]["findings"][0]["evidence_refs"] = [
+        "receiver_evidence.no_longer_present"
+    ]
+    history_module.save_investigation(second, db)
+
+    recurring = history_module.recurring_investigation_findings(db)["recurring_findings"][0]
+    assert len(recurring["source_occurrences"]) == 2
+    by_event = {item["event_id"]: item for item in recurring["source_occurrences"]}
+    assert by_event["evt_recurring_link_001"]["evidence"][0]["availability"] == "available"
+    assert by_event["evt_recurring_link_002"]["evidence"][0]["availability"] == "unavailable"
+    assert all(item["investigation_id"] for item in recurring["source_occurrences"])

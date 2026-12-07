@@ -103,6 +103,11 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         assert "Investigation playbook" in html
         assert "Operator-selected checklist only." in html
         assert 'playbook.evidence_to_collect' in html
+        assert "function openSavedInvestigation(investigationId)" in html
+        assert "item.source_occurrences" in html
+        assert "occurrence.investigation_id" in html
+        assert "finding.evidence" in html
+        assert "Open source report" in html
         assert 'aria-label", localizeText("Identity correlation graph")' in html
         assert 'lines.push("", "## Identity correlation graph", "")' in html
         assert "Start with three small steps" in html
