@@ -108,6 +108,10 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         assert "occurrence.investigation_id" in html
         assert "finding.evidence" in html
         assert "Open source report" in html
+        assert "item.timestamp_basis" in html
+        assert "item.source_complete" in html
+        assert "item.identity_match" in html
+        assert "item.timestamp_status" in html
         assert 'aria-label", localizeText("Identity correlation graph")' in html
         assert 'lines.push("", "## Identity correlation graph", "")' in html
         assert "Start with three small steps" in html
