@@ -161,6 +161,19 @@ def build_correlation_graph(
                 if source not in edge["sources"] and len(edge["sources"]) < 20:
                     edge["sources"].append(source)
 
+    for edge_key, edge in edges.items():
+        final_statuses = {
+            nodes[edge_key[0]]["identity_match"],
+            nodes[edge_key[1]]["identity_match"],
+        }
+        edge["match_status"] = (
+            "mismatch"
+            if "mismatch" in final_statuses
+            else "exact"
+            if final_statuses == {"exact"}
+            else "related_unverified"
+        )
+
     node_values = list(nodes.values())[:_MAX_NODES]
     edge_values = list(edges.values())[:_MAX_EDGES]
     if len(nodes) > _MAX_NODES or len(edges) > _MAX_EDGES or len(timeline) > 400:
