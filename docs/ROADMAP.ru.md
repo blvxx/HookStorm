@@ -116,14 +116,14 @@ CLI, локальная Web UI, desktop shell, pytest-плагин, GitHub Actio
 
 **Цель:** сделать расследование событий наглядным, объяснимым и основанным на источниках.
 
-- [ ] Единая временная шкала provider, receiver, local run и trace observations.
-- [ ] Correlation graph: event ID, provider delivery ID, request ID, trace ID и local run ID.
-- [ ] Отображение источника, времени, полноты, identity match и ограничений каждого доказательства.
-- [ ] Чёткие состояния: consistent, conflicting, incomplete, insufficient evidence.
-- [ ] Не показывать искусственный confidence score без валидированной методики.
+- [x] Единая временная шкала provider, receiver, local run и trace observations; provenance источников реализован в `5d857bbd`.
+- [x] Correlation graph: event ID, provider delivery ID, request ID, trace ID и local run ID (PR #180).
+- [x] Отображение источника, времени, полноты, identity match и ограничений каждого доказательства; неизвестные значения остаются явными.
+- [x] Чёткие состояния: consistent, conflicting, incomplete, insufficient evidence.
+- [x] Не показывать искусственный confidence score без валидированной методики; неподтверждённое поле confidence удалено в PR #183.
 - [ ] Incident report: facts, contradictions, confirmed receiver error, unknowns, evidence coverage, safe next steps.
-- [ ] Шаблоны расследований для invalid signature, duplicate payment/order, missed acknowledgement, ordering, timeout и downstream failure.
-- [ ] Сравнение инцидентов и повторяющиеся finding IDs с точной ссылкой на источник.
+- [x] Шаблоны расследований для invalid signature, duplicate payment/order, missed acknowledgement, ordering, timeout и downstream failure (PR #181).
+- [x] Сравнение инцидентов и повторяющиеся finding IDs с точной ссылкой на источник (PR #182).
 
 **Критерии завершения:**
 

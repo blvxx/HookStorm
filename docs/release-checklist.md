@@ -14,6 +14,9 @@ HookStorm remains in the alpha pre-release stage. The package version is recorde
 - [ ] Verify investigation history persistence, report reopening, snapshot comparison, and recurring-finding summaries against an upgraded existing SQLite database.
 - [ ] Inspect saved investigation JSON and Markdown exports for payloads, response bodies, headers, credentials, and unbounded provider records.
 - [ ] Review README installation instructions, supported Python versions, security defaults, and known limitations.
+- [ ] Confirm the English and Russian README both lead with a runnable source install, describe the quickstart outcome, distinguish the current source version from the latest published GitHub pre-release, and identify the active roadmap phase.
+- [ ] Verify the documented Windows PowerShell and macOS/Linux commands from clean Python 3.11+ environments, including the quickstart and local receiver example.
+- [ ] Open every first-screen README documentation link and confirm it leads to the matching language and current workflow.
 - [ ] Confirm no credentials, private endpoint URLs, local database files, or generated reports are included in the release artifacts.
 
 ## GitHub release
@@ -34,6 +37,13 @@ Before enabling PyPI publication:
 - Publish only from a GitHub Release event after verifying the tag points to the reviewed commit.
 - Set the repository Actions variable `PUBLISH_TO_PYPI` to `true` only after confirming the Trusted Publisher and project ownership; remove or set it to `false` to disable future PyPI uploads.
 - Verify the uploaded artifacts by installing the released version in a fresh environment.
+
+## Optional Windows desktop beta
+
+- [ ] Build the desktop app and installer from the exact reviewed commit; confirm the packaged `--version`, UI/download smoke checks, and installer compilation pass.
+- [ ] Record the installer and compressed artifact sizes. The current CI bundle is large and unsigned; do not present it as a supported public installer.
+- [ ] Verify first install, upgrade over an existing install, uninstall, and user-data retention on a clean Windows profile. Confirm backup/restore steps and report download behavior.
+- [ ] Before public distribution, decide whether the package size is acceptable, sign the installer, publish a SHA-256 checksum, and provide installation and uninstall instructions.
 
 ## Post-release verification
 

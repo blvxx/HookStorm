@@ -100,12 +100,12 @@ def _parser() -> argparse.ArgumentParser:
     init.add_argument(
         "--max-attempts",
         type=int,
-        help="total delivery attempts including the first request (1–10; interactive default: 1)",
+        help="total delivery attempts including the first request (1-10; interactive default: 1)",
     )
     init.add_argument(
         "--duplicate-count",
         type=int,
-        help="additional deliveries of the same event (0–100; interactive default: 0)",
+        help="additional deliveries of the same event (0-100; interactive default: 0)",
     )
     init.add_argument("--no-workflow", action="store_true", help="create only the YAML scenario")
     init.add_argument("--force", action="store_true", help="overwrite generated files if they exist")
@@ -148,7 +148,7 @@ def _parser() -> argparse.ArgumentParser:
     _add_execution_arguments(watch)
     watch.add_argument(
         "--interval", type=float, default=1.0,
-        help="file polling interval in seconds (0.2–60; default: 1)",
+        help="file polling interval in seconds (0.2-60; default: 1)",
     )
 
     demo = subparsers.add_parser(
@@ -246,7 +246,7 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help="show DNS addresses, per-address timing, and TLS certificate details (implies --connect)",
     )
-    doctor.add_argument("--timeout", type=float, default=5.0, help="socket timeout in seconds (0.1–30; default: 5)")
+    doctor.add_argument("--timeout", type=float, default=5.0, help="socket timeout in seconds (0.1-30; default: 5)")
     doctor.add_argument(
         "--format",
         choices=("text", "json"),
@@ -288,7 +288,7 @@ def _print_injected_fault(delivery: dict, attempt: dict, index: int) -> None:
     attempt_number = attempt.get("attempt", index)
     detail = attempt.get("error") or "No HTTP acknowledgement was observed"
     print(
-        f"   attempt {attempt_number}: {fault} · {delivery['event_id']} · {detail}"
+        f"   attempt {attempt_number}: {fault} | {delivery['event_id']} | {detail}"
     )
 
 
@@ -313,7 +313,7 @@ def _diagnostic_hint(error: str | None) -> str | None:
 def _print_summary(result: dict) -> None:
     summary = result["summary"]
     state = "PASS" if summary["success"] else "FAIL"
-    print(f"\nHookStorm · {state} · {result['scenario']}")
+    print(f"\nHookStorm | {state} | {result['scenario']}")
     print(f"Target: {result['target']}")
     print(
         f"Deliveries: {summary['passed']}/{summary['total_deliveries']} passed  |  "
@@ -324,7 +324,7 @@ def _print_summary(result: dict) -> None:
         print(f"Injected faults: {len(injected_attempts)}")
     for delivery in result["deliveries"]:
         latest = delivery["attempts"][-1]
-        mark = "✓" if delivery["passed"] else "✗"
+        mark = "PASS" if delivery["passed"] else "FAIL"
         status = latest["status_code"] if latest["status_code"] is not None else "ERR"
         print(
             f" {mark} {delivery['event_type']} [{delivery['event_id']}] "
@@ -344,7 +344,7 @@ def _print_summary(result: dict) -> None:
                 print("   Next step: Check the receiver's route and HTTP status expectations.")
     verification = result.get("verification")
     if verification is not None:
-        verify_mark = "✓" if verification["passed"] else "✗"
+        verify_mark = "PASS" if verification["passed"] else "FAIL"
         verify_status = (
             verification["status_code"]
             if verification["status_code"] is not None
@@ -372,7 +372,7 @@ def _history_list_command(args: argparse.Namespace) -> int:
             f"{item['pass_rate_pct']:>7.2f}%  {delivery_count:<10} "
             f"{item['p95_latency_ms']:>8.2f} ms  {item['scenario']}"
         )
-        print(f"  {item['started_at']} · {item['duration_ms']:.0f} ms · {item['target']}")
+        print(f"  {item['started_at']} | {item['duration_ms']:.0f} ms | {item['target']}")
     return 0
 
 
@@ -380,16 +380,16 @@ def _history_show_command(args: argparse.Namespace) -> int:
     result = get_run(args.run_id, args.db)
     metrics = result_metrics(result)
     state = "PASS" if result["summary"]["success"] else "FAIL"
-    print(f"Run {result['run_id']} · {state} · {result['scenario']}")
+    print(f"Run {result['run_id']} | {state} | {result['scenario']}")
     print(f"Started: {result['started_at']}")
     print(f"Target:  {result['target']}")
     print(
-        f"Deliveries: {metrics['passed']}/{metrics['total_deliveries']} passed · "
-        f"Attempts: {metrics['attempts']} · Duration: {metrics['duration_ms']:.0f} ms"
+        f"Deliveries: {metrics['passed']}/{metrics['total_deliveries']} passed | "
+        f"Attempts: {metrics['attempts']} | Duration: {metrics['duration_ms']:.0f} ms"
     )
     print(
-        f"Pass rate: {metrics['pass_rate_pct']:.2f}% · "
-        f"p50: {metrics['p50_latency_ms']:.2f} ms · "
+        f"Pass rate: {metrics['pass_rate_pct']:.2f}% | "
+        f"p50: {metrics['p50_latency_ms']:.2f} ms | "
         f"p95: {metrics['p95_latency_ms']:.2f} ms"
     )
     injected_attempts = _injected_attempts(result)
@@ -526,7 +526,7 @@ def _prompt_choice(prompt: str, choices: tuple[str, ...], default: str) -> str:
 
 def _prompt_integer(prompt: str, default: int, *, minimum: int, maximum: int) -> int:
     while True:
-        answer = _prompt_text(f"{prompt} [{minimum}–{maximum}]", str(default))
+        answer = _prompt_text(f"{prompt} [{minimum}-{maximum}]", str(default))
         try:
             value = int(answer)
         except ValueError:
@@ -661,7 +661,7 @@ def _quickstart_command(args: argparse.Namespace) -> int:
         )
         return demo_status
 
-    print(chr(10) + "HookStorm quickstart · READY")
+    print(chr(10) + "HookStorm quickstart | READY")
     print("Your installation passed a local retry/duplicate self-test.")
     print("The demo used a temporary 127.0.0.1 receiver; no external endpoint was contacted.")
     print(f"Starter scenario: {args.scenario_path}")
@@ -726,7 +726,7 @@ def _execute_scenario(args: argparse.Namespace) -> int:
             state = "PASS" if delivery["passed"] else "FAIL"
             print(
                 f"HookStorm progress: {completed_deliveries}/{total_deliveries} "
-                f"· {delivery['event_type']} · {state}",
+                f"| {delivery['event_type']} | {state}",
                 file=sys.stderr,
                 flush=True,
             )
@@ -818,9 +818,9 @@ def _doctor_command(args: argparse.Namespace) -> int:
     if args.format == "json":
         sys.stdout.write(json.dumps(document, ensure_ascii=False, indent=2) + "\n")
     else:
-        print(f"HookStorm doctor · {args.scenario}")
+        print(f"HookStorm doctor | {args.scenario}")
         for check in checks:
-            mark = {"PASS": "✓", "FAIL": "✗", "WARN": "!", "INFO": "i"}[check.status]
+            mark = {"PASS": "PASS", "FAIL": "FAIL", "WARN": "!", "INFO": "i"}[check.status]
             print(f" {mark} {check.label}: {check.message}")
             if args.verbose:
                 for detail in check.details:

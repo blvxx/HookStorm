@@ -103,10 +103,10 @@ events:
 
     summary = result["summary"]
     state = "PASS" if summary["success"] else "FAIL"
-    print(f"HookStorm demo · {state}")
+    print(f"HookStorm demo | {state}")
     print(
-        f"Deliveries: {summary['passed']}/{summary['total_deliveries']} passed · "
-        f"HTTP attempts: {summary['attempts']} · Duration: {result['duration_ms']:.0f} ms"
+        f"Deliveries: {summary['passed']}/{summary['total_deliveries']} passed | "
+        f"HTTP attempts: {summary['attempts']} | Duration: {result['duration_ms']:.0f} ms"
     )
     print("This demo ran against a temporary 127.0.0.1 receiver; no external endpoint was contacted.")
     print(f"Report: {report_path.resolve()}")

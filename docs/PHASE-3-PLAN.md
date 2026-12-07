@@ -98,3 +98,10 @@ This plan tracks implementation and acceptance evidence. A checkbox is marked co
 - PR #188 passed all eight required CI checks before squash merge. PR #189 was squash-merged after its CI matrix completed successfully.
 - **In progress:** [PR #190](https://github.com/blvxx/HookStorm/pull/190) repairs the browser Markdown export and adds regression coverage for export structure. Its CI caught an outdated UI assertion; the export section marker was restored without removing graph content. The latest commit is awaiting a fresh full CI result, so the export acceptance gate remains open.
 - The incident-report checklist remains open until the latest UI/export changes pass the full matrix and the remaining privacy and manual accessibility checks are recorded.
+
+### 7 December 2026 — finding evidence references in browser report (PR #187; CI pending)
+
+- Added bounded per-finding evidence-reference display to the local investigation result cards and Markdown export, preserving the exact saved evidence paths rather than asking operators to infer them from a summary.
+- Added a Node-backed export regression test and a Russian translation assertion.
+- This is a presentation and traceability increment only. It does not by itself complete the incident-report acceptance gate: source attribution, contradictions, confirmed receiver error, unknowns, evidence coverage and safe next steps still require a full report-level audit and acceptance tests.
+

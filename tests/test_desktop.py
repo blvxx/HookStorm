@@ -4,7 +4,7 @@ import re
 import tomllib
 from pathlib import Path
 
-from hookstorm.desktop import user_data_directory
+from hookstorm.desktop import _safe_download_filename, user_data_directory
 
 
 def test_windows_installer_fallback_version_matches_project_version() -> None:
@@ -70,3 +70,14 @@ def test_desktop_version_flag_does_not_require_qt(monkeypatch, capsys) -> None:
     monkeypatch.setattr(sys, "argv", ["hookstorm-desktop", "--version"])
     assert main() == 0
     assert capsys.readouterr().out.startswith("HookStorm ")
+
+
+def test_desktop_download_filename_uses_safe_basename() -> None:
+    assert _safe_download_filename(r"C:\reports\HookStorm?.json") == "HookStorm_.json"
+
+
+def test_desktop_download_filename_handles_empty_and_reserved_names() -> None:
+    assert _safe_download_filename("../") == "hookstorm-report"
+    assert _safe_download_filename("CON") == "_CON"
+    assert len(_safe_download_filename("a" * 220 + ".json")) <= 180
+
