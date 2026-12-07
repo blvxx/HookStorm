@@ -18,7 +18,7 @@ This plan tracks implementation and acceptance evidence. A checkbox is marked co
 - [ ] Incident report presents sourced facts, contradictions, confirmed receiver error, unknowns, evidence coverage and safe next steps.
 - [x] Operator-selected playbooks for invalid signature, duplicate payment/order, missed acknowledgement, ordering, timeout and downstream failure (PR #181).
 - [x] Playbook content remains a checklist; it does not assert a cause or alter evidence (PR #181).
-- [x] Markdown and JSON exports preserve source references and proof boundaries for the playbook and existing report fields (PR #181; exact per-finding source links remain in the comparison increment).
+- [x] Markdown and JSON exports preserve source references and proof boundaries for playbooks, report fields and per-finding evidence links (PR #181, PR #187).
 
 ### Investigation comparison
 - [x] Compare investigations using stable finding IDs and exact evidence references (PR #182).
@@ -96,12 +96,18 @@ This plan tracks implementation and acceptance evidence. A checkbox is marked co
 - **Merged:** [PR #188](https://github.com/blvxx/HookStorm/pull/188) adds an explicit `unknowns` section to the unified incident report. Missing or incomplete provider observations, unconfirmed receiver cause, unavailable delivery-attempt history, bounded local-history lookback and truncated timeline are recorded as unknowns rather than silently treated as negative evidence. Each unknown carries bounded evidence references.
 - **Merged:** [PR #189](https://github.com/blvxx/HookStorm/pull/189) requires an explicit `identity_match=true` before provider observations can be treated as verified delivery evidence. Complete observations with an unverified or mismatched provider identity remain unknown.
 - PR #188 passed all eight required CI checks before squash merge. PR #189 was squash-merged after its CI matrix completed successfully.
-- **In progress:** [PR #190](https://github.com/blvxx/HookStorm/pull/190) repairs the browser Markdown export and adds regression coverage for export structure. Its CI caught an outdated UI assertion; the export section marker was restored without removing graph content. The latest commit is awaiting a fresh full CI result, so the export acceptance gate remains open.
-- The incident-report checklist remains open until the latest UI/export changes pass the full matrix and the remaining privacy and manual accessibility checks are recorded.
+- [PR #190](https://github.com/blvxx/HookStorm/pull/190) was closed as superseded; its Markdown-export repair and regression coverage were carried into PR #187.
+ 
+### 7 December 2026 — guided workflow and investigation export hardening merged
 
-### 7 December 2026 — finding evidence references in browser report (PR #187; CI pending)
-
-- Added bounded per-finding evidence-reference display to the local investigation result cards and Markdown export, preserving the exact saved evidence paths rather than asking operators to infer them from a summary.
-- Added a Node-backed export regression test and a Russian translation assertion.
-- This is a presentation and traceability increment only. It does not by itself complete the incident-report acceptance gate: source attribution, contradictions, confirmed receiver error, unknowns, evidence coverage and safe next steps still require a full report-level audit and acceptance tests.
+- **Merged:** [PR #187](https://github.com/blvxx/HookStorm/pull/187) was squash-merged into `main` at [37f859e1](https://github.com/blvxx/HookStorm/commit/37f859e16a57c43ee2f5ce951b02bc8c48ae1f31).
+- The change set consolidates guided workflow UX, first-run onboarding, the local browser console, desktop packaging updates, CLI encoding compatibility, documentation and release-readiness work.
+- Investigation result cards preserve per-finding evidence references; the rendered report retains the identity-correlation graph and operator-selected playbook.
+- The Markdown exporter is a pure formatter, separate from DOM rendering. It exports sourced unknowns, contradictions, receiver-side proof boundaries, provider identity match, graph relationships, playbook steps and timeline provenance.
+- Added regression coverage for JavaScript syntax, export structure, localization and exclusion of unapproved raw payloads, response bodies, headers and local-history secrets.
+- All **9 check runs** on PR head `931a5662a8ffde37eac8b375f62e19cdf86adba4` succeeded: seven CI matrix/MCP jobs, the local webhook integration job and the Windows desktop build/installer job. This includes Linux Python 3.11–3.14, Windows, macOS and MCP.
+- The Windows desktop CI build succeeded. Its artifact remains for review; a successful CI build is not a substitute for clean-machine install, upgrade and uninstall acceptance.
+- After merge, `main` points to `37f859e16a57c43ee2f5ce951b02bc8c48ae1f31`. The post-merge push CI and webhook workflows were started and were still running/queued when this log was updated (runs [47855781602](https://github.com/blvxx/HookStorm/actions/runs/47855781602) and [47855781652](https://github.com/blvxx/HookStorm/actions/runs/47855781652)).
+- Phase 3 remains **active**. Manual browser, keyboard-navigation, screen-reader, narrow-screen and bilingual acceptance has not been recorded; the incident-report acceptance checkbox remains open until those checks and the remaining report-level review are documented.
+- No GitHub Release, PyPI publication or Pages deployment was performed.
 
