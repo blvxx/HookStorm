@@ -171,4 +171,4 @@ def test_unified_report_does_not_promote_insufficient_evidence_to_confirmation()
 
     assert report["status"] == "insufficient_evidence"
     assert report["root_cause"]["cause"] is None
-    assert report["root_cause"]["confidence"] == "not_assigned"
+    assert "confidence" not in report["root_cause"]
