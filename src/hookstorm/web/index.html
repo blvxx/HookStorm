@@ -2216,6 +2216,17 @@
       }
     }
 
+    async function openSavedInvestigation(investigationId) {
+      try {
+        const saved = await api("/api/investigations/" + encodeURIComponent(investigationId));
+        renderInvestigation(saved.investigation);
+        revealInvestigationPanel();
+        investigationStatus("Loaded saved investigation from local history.", "success");
+      } catch (error) {
+        investigationStatus(error.message, "error");
+      }
+    }
+
     function renderInvestigationHistory(items) {
       savedInvestigations = Array.isArray(items) ? items : [];
       const list = $("saved-investigations");
@@ -2245,16 +2256,7 @@
         info.appendChild(node("div", "history-meta", item.created_at + (item.run_id ? " · run " + item.run_id : "")));
         const open = node("button", "secondary", "Open report");
         open.type = "button";
-        open.addEventListener("click", async () => {
-          try {
-            const saved = await api("/api/investigations/" + encodeURIComponent(item.investigation_id));
-            renderInvestigation(saved.investigation);
-            revealInvestigationPanel();
-            investigationStatus("Loaded saved investigation from local history.", "success");
-          } catch (error) {
-            investigationStatus(error.message, "error");
-          }
-        });
+        open.addEventListener("click", () => openSavedInvestigation(item.investigation_id));
         row.append(info, open);
         list.appendChild(row);
       }
@@ -2276,6 +2278,18 @@
           const card = node("section", "evidence-card");
           card.appendChild(node("h4", "", item.finding));
           card.appendChild(node("p", "", item.occurrences + " occurrence(s) across " + item.event_ids.length + " event ID(s)"));
+          for (const occurrence of (item.source_occurrences || []).slice(0, 20)) {
+            const source = node("div", "history-meta");
+            source.appendChild(node("span", "", occurrence.event_id + " · " + occurrence.investigation_id));
+            for (const evidence of (occurrence.evidence || []).slice(0, 5)) {
+              source.appendChild(node("div", "", evidence.path + " · " + evidence.availability));
+            }
+            const openSource = node("button", "secondary", "Open source report");
+            openSource.type = "button";
+            openSource.addEventListener("click", () => openSavedInvestigation(occurrence.investigation_id));
+            source.appendChild(openSource);
+            card.appendChild(source);
+          }
           target.appendChild(card);
         }
       }
@@ -2293,13 +2307,38 @@
         target.appendChild(card);
       }
       for (const entry of [
-        ["New findings", data.new_findings || []],
-        ["Resolved findings", data.resolved_findings || []],
-        ["Unchanged findings", data.unchanged_findings || []]
+        ["New findings", data.new_findings || [], (data.finding_changes || {}).new || []],
+        ["Resolved findings", data.resolved_findings || [], (data.finding_changes || {}).resolved || []]
       ]) {
         const card = node("div", "comparison-delta");
         card.appendChild(node("strong", "", entry[0]));
         card.appendChild(node("p", "", entry[1].length ? entry[1].join(", ") : "None"));
+        for (const finding of entry[2]) {
+          card.appendChild(node("p", "", finding.title || finding.finding_id));
+          for (const evidence of (finding.evidence || []).slice(0, 5)) {
+            card.appendChild(node("div", "history-meta", evidence.path + " · " + evidence.availability));
+          }
+          const openSource = node("button", "secondary", "Open source report");
+          openSource.type = "button";
+          openSource.addEventListener("click", () => openSavedInvestigation(finding.investigation_id));
+          card.appendChild(openSource);
+        }
+        target.appendChild(card);
+      }
+      const unchanged = ((data.finding_changes || {}).unchanged || []);
+      if (unchanged.length) {
+        const card = node("div", "comparison-delta");
+        card.appendChild(node("strong", "", "Unchanged findings"));
+        for (const pair of unchanged) {
+          card.appendChild(node("p", "", pair.current.title || pair.current.finding_id));
+          for (const finding of [pair.baseline, pair.current]) {
+            const label = finding.investigation_id === data.baseline_id ? "Baseline" : "Current";
+            const openSource = node("button", "secondary", "Open " + label + " source");
+            openSource.type = "button";
+            openSource.addEventListener("click", () => openSavedInvestigation(finding.investigation_id));
+            card.appendChild(openSource);
+          }
+        }
         target.appendChild(card);
       }
     }
