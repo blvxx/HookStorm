@@ -74,6 +74,7 @@ def test_investigation_copy_localizes_empty_states_and_evidence_labels(tmp_path)
             'assert.equal(localizeText("Unified timeline · 2 event(s)"), "Общая временная шкала · 2 события");',
             'assert.equal(localizeText("Receiver source selection · " + localizeText("selected")), "Выбор источников приёмника · выбран");',
             'assert.equal(localizeText("Source complete"), "Источник полон");',
+            'assert.equal(localizeText("Evidence references"), "Ссылки на доказательства");',
             'assert.equal(localizeText("This screen never executes replay."), "На этой странице повторный запуск не выполняется.");',
         ]
     )
