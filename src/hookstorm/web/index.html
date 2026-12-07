@@ -2503,8 +2503,8 @@
         lines.push("", "_Operator-selected checklist; no diagnosis was inferred and no action was executed._");
       }
 
-      lines.push("", "## Identity correlation graph", "",
-        "- Graph status: " + (graph.status || "insufficient_evidence"));
+      lines.push("", "## Identity correlation graph", "");
+      lines.push("- Graph status: " + (graph.status || "insufficient_evidence"));
       const graphNodes = Array.isArray(graph.nodes) ? graph.nodes : [];
       const graphEdges = Array.isArray(graph.edges) ? graph.edges : [];
       if (graphNodes.length) {
