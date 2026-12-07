@@ -7,9 +7,10 @@ This file is the repository-level operating guide for every AI coding agent and 
 1. `docs/ROADMAP.md` — the authoritative product vision, phase order, scope, acceptance criteria, non-goals, and execution log.
 2. `docs/COMMERCIAL_STRATEGY.md` — the proposed open-core direction, commercial gates, and explicit limits on starting paid infrastructure.
 3. `docs/LICENSING.md` — current MIT position, contributor-rights limits, and rules for any future proprietary work.
-4. `docs/architecture.md` — current architecture and security boundaries.
-5. The relevant module documentation and tests before changing behavior.
-6. `CONTRIBUTING.md` for repository conventions.
+4. `docs/LICENSING_AUDIT.md` — dated preliminary repository audit, its evidence, desktop licensing concerns, and unresolved checks.
+5. `docs/architecture.md` — current architecture and security boundaries.
+6. The relevant module documentation and tests before changing behavior.
+7. `CONTRIBUTING.md` for repository conventions.
 
 The roadmap is the single source of truth for engineering priorities and phase order. Commercial strategy does not authorize skipping roadmap gates or starting a hosted service. The licensing document does not itself grant ownership or relicense any code.
 
@@ -37,6 +38,7 @@ The roadmap is the single source of truth for engineering priorities and phase o
 - Never publish to PyPI, change repository security settings, or enable external side-effecting integrations without an explicit user request for that specific action.
 - Do not change licenses, copyright notices, author metadata, or contribution terms without an explicit, reviewed task and the checks in `docs/LICENSING.md`.
 - Do not copy Community or third-party code into a proprietary module without verified rights and a dependency/license review.
+- Before a proprietary desktop build, resolve the Qt/PySide6 module/license checks and the Inno Setup commercial-use check recorded in `docs/LICENSING_AUDIT.md`.
 
 ## Required implementation workflow
 
