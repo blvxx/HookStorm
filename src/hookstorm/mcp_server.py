@@ -73,6 +73,7 @@ from hookstorm.mcp_selection import (
 )
 from hookstorm.mcp_shopify_tools import register_shopify_tool
 from hookstorm.mcp_timeline import (
+    _annotate_timeline_provenance,
     _receiver_timeline,
     _timeline_sort_key,
     _within_receiver_window,
@@ -1287,6 +1288,30 @@ def create_server(
 
         receiver_timeline = _receiver_timeline(source_records)
         timeline = receiver_timeline + timeline + provider_timeline
+        source_completeness: dict[str, bool | None] = {}
+        for source_report in source_reports:
+            complete = (
+                source_report.get("complete") is True
+                and source_report.get("ignored_records", 0) == 0
+                and source_report.get("truncated") is not True
+                and source_report.get("has_warnings") is not True
+            )
+            for source_key in (source_report.get("source"), source_report.get("name")):
+                if isinstance(source_key, str) and source_key:
+                    source_completeness[source_key] = complete
+        provider_identity_match = (
+            provider_evidence.get("identity_match")
+            if isinstance(provider_evidence, dict)
+            and isinstance(provider_evidence.get("identity_match"), bool)
+            else None
+        )
+        timeline = _annotate_timeline_provenance(
+            timeline,
+            source_completeness=source_completeness,
+            event_id=query.event_id,
+            provider_identity_match=provider_identity_match,
+            local_history_complete=len(summaries) < lookback_runs,
+        )
 
         timeline.sort(key=_timeline_sort_key)
         timeline_truncated = len(timeline) > 400
