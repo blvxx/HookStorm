@@ -98,6 +98,7 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         assert "Identity correlation graph" in html
         assert "correlation_graph" in html
         assert "correlation-edges" in html
+        assert 'lines.push("", "## Investigation playbook"' in html
         assert 'id="investigation-template"' in html
         assert "Investigation playbook" in html
         assert "Operator-selected checklist only." in html
