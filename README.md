@@ -89,7 +89,7 @@ The example receiver returns HTTP 503 once and accepts the retry. The report is 
 - [GitHub Action](docs/github-action.md), [pytest integration](docs/pytest-integration.md), and [GitHub Pages demo](docs/demo-pages.md).
 - [Product roadmap](docs/ROADMAP.md) — Phase 2, Guided local workflow, is active.
 
-For the optional investigation panel, install the MCP extra with python -m pip install 'hookstorm[mcp]'; see [MCP source configuration](docs/mcp-server.md). The planned desktop application is described in the [desktop app roadmap](docs/desktop-app-roadmap.md).
+For the optional investigation panel, install the MCP extra with python -m pip install 'hookstorm[mcp]'; see [MCP source configuration](docs/mcp-server.md). A Windows desktop prototype and unsigned per-user installer are built in CI for review and demos. Clean-machine install, upgrade, and uninstall checks are still open, so this is not a public desktop release; see the [desktop app roadmap](docs/desktop-app-roadmap.md).
 
 ## Test lifecycle
 

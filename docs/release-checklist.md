@@ -38,6 +38,13 @@ Before enabling PyPI publication:
 - Set the repository Actions variable `PUBLISH_TO_PYPI` to `true` only after confirming the Trusted Publisher and project ownership; remove or set it to `false` to disable future PyPI uploads.
 - Verify the uploaded artifacts by installing the released version in a fresh environment.
 
+## Optional Windows desktop beta
+
+- [ ] Build the desktop app and installer from the exact reviewed commit; confirm the packaged `--version`, UI/download smoke checks, and installer compilation pass.
+- [ ] Record the installer and compressed artifact sizes. The current CI bundle is large and unsigned; do not present it as a supported public installer.
+- [ ] Verify first install, upgrade over an existing install, uninstall, and user-data retention on a clean Windows profile. Confirm backup/restore steps and report download behavior.
+- [ ] Before public distribution, decide whether the package size is acceptable, sign the installer, publish a SHA-256 checksum, and provide installation and uninstall instructions.
+
 ## Post-release verification
 
 - [ ] Install the published artifact in a clean environment on Python 3.11+.

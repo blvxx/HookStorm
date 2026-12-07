@@ -25,7 +25,7 @@ The repository includes:
 - A local browser UI started with `hookstorm ui`.
 - Scenario selection, loopback-only run controls, sanitized run history, delivery details, and report downloads.
 - An optional investigation panel backed by the existing MCP integration.
-- An initial optional native desktop shell in `hookstorm.desktop` (prototype; not yet a packaged installer).
+- An optional native desktop shell in `hookstorm.desktop`; Windows CI builds a self-contained app folder and an unsigned per-user Inno Setup installer. Clean-machine installation and lifecycle behavior are not yet verified.
 
 The browser UI is the first graphical product surface. The desktop prototype embeds that same UI in a native window and supervises the existing local Python server. It does not create a second execution engine.
 
@@ -48,7 +48,19 @@ The prototype:
 - Stops the local server when the window closes.
 - Keeps desktop dependencies out of the core installation.
 
-This is a technology spike, not a final framework commitment. PySide6/Qt WebEngine increases the packaged application size; Windows packaging and clean-machine behavior must be measured before deciding whether to keep it or compare a Tauri sidecar implementation.
+The Windows workflow also runs the packaged executable's version and UI/download smoke checks, then compiles the installer. These are build-runner checks, not clean-machine install, upgrade, or uninstall acceptance. The most recent recorded workflow artifact was about 462 MB compressed, so distribution size remains a real constraint. CI artifacts expire and are unsigned; treat them as review/demo builds, not public releases.
+
+This is a technology spike, not a final framework commitment. PySide6/Qt WebEngine increases the packaged application size; measure clean-machine behavior and distribution size before deciding whether to keep it or compare a Tauri sidecar implementation.
+
+## Windows demo build: current limits
+
+- The installer is per-user and does not require administrator rights. It installs the program under `%LOCALAPPDATA%\Programs\HookStorm`.
+- The application stores scenarios, evidence files, and `history.sqlite3` under `%LOCALAPPDATA%\HookStorm`. There is no built-in backup/restore workflow yet; close HookStorm before copying this folder for a manual backup.
+- The data directory is outside the install directory, so uninstalling the app is expected to leave user data in place. Verify that behavior on a clean Windows profile before promising it to users.
+- The Windows installer is currently unsigned. Windows may show a security prompt; do not describe the CI artifact as a public installer.
+- The current workflow artifact is temporary and expires after 14 days. Rebuild a fresh artifact for each demo; do not link an expired run or present it as a supported release.
+
+Before a customer-facing desktop beta, verify first install, upgrade over an existing install, uninstall, data retention, and report download on a clean Windows machine. Record the Windows version, installer commit, and result in the release checklist.
 
 ## Recommended architecture
 

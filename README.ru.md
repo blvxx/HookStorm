@@ -91,7 +91,7 @@ hookstorm run examples/payment-retry.yaml --target http://127.0.0.1:8000/webhook
 - [GitHub Action](docs/github-action.md), [pytest-интеграция](docs/pytest-integration.md) и [демо на GitHub Pages](docs/demo-pages.md).
 - [Дорожная карта](docs/ROADMAP.ru.md) — активен этап Phase 2: Guided local workflow.
 
-Для панели расследований установите дополнительный пакет MCP командой python -m pip install 'hookstorm[mcp]'; см. [настройку источников MCP](docs/mcp-server.md). Планируемое desktop-приложение описано в [плане desktop-приложения](docs/desktop-app-roadmap.md).
+Для панели расследований установите дополнительный пакет MCP командой python -m pip install 'hookstorm[mcp]'; см. [настройку источников MCP](docs/mcp-server.md). CI собирает прототип приложения Windows и неподписанный установщик без прав администратора для ревью и демонстраций. Установка, обновление и удаление на чистой машине пока не проверены, поэтому это ещё не публичный desktop-релиз; подробности — в [плане desktop-приложения](docs/desktop-app-roadmap.md).
 
 ## Цикл тестирования
 

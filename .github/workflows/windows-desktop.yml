@@ -5,10 +5,11 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - "src/hookstorm/desktop.py"
-      - "src/hookstorm/ui.py"
+      - "src/hookstorm/**"
       - "tests/test_desktop.py"
+      - "tests/test_ui.py"
       - "packaging/**"
+      - "pyproject.toml"
       - ".github/workflows/windows-desktop.yml"
 
 permissions:
