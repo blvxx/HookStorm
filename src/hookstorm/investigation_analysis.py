@@ -82,8 +82,6 @@ def build_evidence_consistency_report(
     HTTP responses from different attempts are observations, not contradictions.
     Stripe Event creation is never treated as endpoint-delivery evidence.
     """
-    from hookstorm.investigation_playbooks import build_investigation_playbook
-
     receiver = _dict(receiver_evidence)
     receiver_integrity = _dict(receiver.get("evidence_integrity"))
     provider = _dict(provider_evidence)
@@ -914,6 +912,8 @@ def build_unified_investigation_report(
     This is a presentation layer only: it does not infer new causes, alter source
     evidence, execute replay, or expose payloads, headers, response bodies, or secrets.
     """
+    from hookstorm.investigation_playbooks import build_investigation_playbook
+
     receiver = _dict(receiver_evidence)
     receiver_integrity = _dict(receiver.get("evidence_integrity"))
     provider = _dict(provider_evidence)
