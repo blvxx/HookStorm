@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from hookstorm.mcp_correlation_graph import build_correlation_graph
+
 
 def _investigation_view(result: dict[str, Any]) -> dict[str, Any]:
     """Return only the bounded, privacy-safe investigation presentation model."""
@@ -125,8 +127,34 @@ def _investigation_view(result: dict[str, Any]) -> dict[str, Any]:
         if isinstance(item, dict)
     ]
 
+    identity_filters = result.get("identity_filters")
+    safe_identity_filters = {
+        key: value
+        for key, value in (
+            identity_filters.items() if isinstance(identity_filters, dict) else []
+        )
+        if key in {"provider_delivery_id", "request_id"}
+        and isinstance(value, str)
+        and 0 < len(value) <= 256
+    }
+    correlation_graph = build_correlation_graph(
+        event_id=result.get("event_id", ""),
+        timeline=timeline,
+        identity_filters=safe_identity_filters,
+        receiver_source_reports=(
+            receiver_view.get("source_reports", [])
+            if isinstance(receiver_view, dict)
+            else []
+        ),
+        provider_evidence=provider_view,
+        local_history=history_view,
+        timeline_truncated=result.get("timeline_truncated") is True,
+    )
+
     return {
         "event_id": result.get("event_id"),
+        "identity_filters": safe_identity_filters,
+        "correlation_graph": correlation_graph,
         "investigation_report": result.get("investigation_report"),
         "receiver_evidence": receiver_view,
         "provider_evidence": provider_view,

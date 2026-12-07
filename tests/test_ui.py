@@ -95,6 +95,11 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         assert "Переключить язык на английский" in html
         assert "Download JSON" in html
         assert "Download Markdown" in html
+        assert "Identity correlation graph" in html
+        assert "correlation_graph" in html
+        assert "correlation-edges" in html
+        assert 'aria-label", localizeText("Identity correlation graph")' in html
+        assert 'lines.push("", "## Identity correlation graph", "")' in html
         assert "Start with three small steps" in html
         assert "hookstorm demo" in html
         assert "python examples/receiver.py" in html
@@ -1163,6 +1168,9 @@ def test_local_ui_exposes_sanitized_read_only_mcp_investigation(ui_server, tmp_p
     assert investigation["read_only"] is True
     assert investigation["investigation_report"]["status"] == "unconfirmed"
     assert investigation["timeline"][0]["kind"] == "provider_delivery_attempt"
+    assert investigation["correlation_graph"]["anchor_event_id"] == "evt_ui_local_001"
+    assert investigation["correlation_graph"]["nodes"][0]["type"] == "event_id"
+    assert investigation["correlation_graph"]["read_only"] is True
     assert "do-not-return-this-record" not in json.dumps(investigation)
     assert "do-not-return-provider-payload" not in json.dumps(investigation)
     assert "do-not-return-body" not in json.dumps(investigation)
@@ -1194,6 +1202,7 @@ def test_local_ui_exposes_sanitized_read_only_mcp_investigation(ui_server, tmp_p
     with urlopen(base_url + "/api/investigations/" + investigation_id, timeout=5) as response:
         reopened = json.loads(response.read().decode("utf-8"))
     assert reopened["investigation"]["event_id"] == "evt_ui_local_001"
+    assert reopened["investigation"]["correlation_graph"]["anchor_event_id"] == "evt_ui_local_001"
 
     compare_request = Request(
         base_url + "/api/investigations/compare",
