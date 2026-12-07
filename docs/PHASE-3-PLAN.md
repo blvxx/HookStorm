@@ -9,9 +9,9 @@ This plan tracks implementation and acceptance evidence. A checkbox is marked co
 ## Scope and status
 
 ### Evidence timeline and identity model
-- [ ] Unified timeline presents provider, receiver, local run and trace observations with source-specific timestamp basis.
+- [x] Unified timeline presents provider, receiver, local run and trace observations with source-specific timestamp basis.
 - [x] Bounded correlation graph for event ID, provider delivery ID, request ID, trace ID and local run ID (PR #180).
-- [ ] Every evidence item exposes source, timestamp, completeness, identity match and limitations where those attributes are available.
+- [x] Every evidence item exposes source, timestamp, completeness, identity match and limitations where those attributes are available.
 - [x] Distinguish exact, mismatched and unverified identity links in the graph; no confidence score.
 
 ### Incident explanation and playbooks
@@ -81,3 +81,12 @@ This plan tracks implementation and acceptance evidence. A checkbox is marked co
 - Add explicit source completeness and identity-match state where available; use `unknown`/null when the source cannot prove a value.
 - Keep a strict field allowlist, deterministic ordering, and the existing 400-entry bound.
 - Add tests for source provenance, incomplete sources, unknown identity, invalid timestamps, truncation and sensitive-field exclusion.
+
+### 7 December 2026 — unified timeline provenance verified
+
+- Timeline provenance is implemented on main at [5d857bbd](https://github.com/blvxx/HookStorm/commit/5d857bbd19f246fc67076640ebde14cd04615f4e).
+- Provider, receiver, local-history and trace timeline entries retain source-specific timestamp basis, completeness, identity-match and timestamp-validity metadata where available; unknowns remain explicit.
+- Incomplete sources add limitations; provider identity mismatch takes precedence over a matching Event ID when provider delivery identity disagrees.
+- UI renders provenance metadata without exposing payloads, headers or secrets.
+- All seven CI jobs passed on main in [run 47725714180](https://github.com/blvxx/HookStorm/actions/runs/47725714180), including MCP, Linux/Python 3.11–3.14, Windows and macOS package/test jobs.
+- Manual real-browser and assistive-technology acceptance remains a separate outstanding gate; CI success does not claim that manual review is complete.
