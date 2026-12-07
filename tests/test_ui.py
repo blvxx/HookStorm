@@ -34,7 +34,7 @@ def test_investigation_markdown_export_has_no_ui_rendering_fragments() -> None:
     assert exporter.count("const graph =") == 1
     assert "investigationResult.appendChild" not in exporter
     assert 'lines.push("", "## Investigation playbook"' in exporter
-    assert 'lines.push("", "## Unknowns"' in exporter
+    assert 'appendList("Unknowns"' in exporter
 
 
 @pytest.fixture
