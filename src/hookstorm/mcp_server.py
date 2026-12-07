@@ -30,6 +30,7 @@ from hookstorm.history import (
     update_replay_attempt,
     update_run,
 )
+from hookstorm.investigation_playbooks import build_investigation_playbook
 from hookstorm.investigation_analysis import (
     build_evidence_consistency_report,
     build_replay_recommendation,
@@ -615,6 +616,7 @@ def create_server(
         investigation_template: str | None = None,
     ) -> dict[str, Any]:
         """Build one evidence-bounded receiver, provider, and local-run timeline."""
+        build_investigation_playbook(investigation_template)
         if (run_id is None) != (scenario_path is None):
             raise ValueError("run_id and scenario_path must be supplied together")
         if (
