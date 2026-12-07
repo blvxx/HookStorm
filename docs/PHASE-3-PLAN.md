@@ -21,9 +21,9 @@ This plan tracks implementation and acceptance evidence. A checkbox is marked co
 - [x] Markdown and JSON exports preserve source references and proof boundaries for the playbook and existing report fields (PR #181; exact per-finding source links remain in the comparison increment).
 
 ### Investigation comparison
-- [ ] Compare investigations using stable finding IDs and exact evidence references.
-- [ ] Recurring findings link back to the source investigation and evidence item.
-- [ ] Missing or expired source records are shown as unavailable, never replaced with guessed references.
+- [x] Compare investigations using stable finding IDs and exact evidence references (PR #182).
+- [x] Recurring findings link back to the source investigation and evidence item (PR #182).
+- [x] Missing or expired source records are shown as unavailable, never replaced with guessed references (PR #182).
 
 ## Safety and compatibility requirements
 
@@ -62,3 +62,22 @@ This plan tracks implementation and acceptance evidence. A checkbox is marked co
 - All seven CI jobs passed on final PR head `03cc7b86934f0e2fd2ab868cc0338effa3db365a`, including MCP, Linux/Python 3.11–3.14, Windows and macOS package smoke tests.
 - Webhook integration run [47722193506](https://github.com/blvxx/HookStorm/actions/runs/47722193506) passed.
 - Windows desktop workflow run [47722193468](https://github.com/blvxx/HookStorm/actions/runs/47722193468) had passed app build and executable verification; installer compilation was still running when PR #181 was merged. Track the installer result separately; it is not represented as a completed release artifact.
+
+
+### 7 December 2026 — finding provenance and evidence links merged
+
+- **CI-verified and merged:** [PR #182](https://github.com/blvxx/HookStorm/pull/182) adds structured source links to new, resolved and unchanged finding comparisons.
+- Recurring findings now retain bounded source occurrences with the originating investigation ID, event ID and exact saved evidence path.
+- Evidence paths are resolved only against the exact saved snapshot. Missing paths are explicitly `unavailable`; no replacement reference is inferred.
+- Only allowlisted metadata (source, timestamp, timestamp basis, kind and status) is exposed. Payloads, authorization values and other sensitive fields remain excluded.
+- UI comparison and recurring-finding views can open the originating saved investigation.
+- All seven CI jobs passed on final PR head [523cdf02](https://github.com/blvxx/HookStorm/commit/523cdf02d6b8f771a95095a930970182f529240f); webhook integration passed.
+- Merge commit: [d7aef13e](https://github.com/blvxx/HookStorm/commit/d7aef13e75d2634dcbe2b16665c6c10af3d3ba38).
+
+### Next implementation slice — unified timeline provenance
+
+- Audit provider, receiver, local-run and trace timeline construction as one schema.
+- Preserve each source's timestamp basis; do not normalize away whether a timestamp came from a receiver log, provider API, or HookStorm local history.
+- Add explicit source completeness and identity-match state where available; use `unknown`/null when the source cannot prove a value.
+- Keep a strict field allowlist, deterministic ordering, and the existing 400-entry bound.
+- Add tests for source provenance, incomplete sources, unknown identity, invalid timestamps, truncation and sensitive-field exclusion.
