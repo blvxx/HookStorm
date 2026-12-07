@@ -1501,6 +1501,9 @@ def test_investigation_comparison_links_findings_to_exact_saved_paths(tmp_path) 
         "payload": "must-not-be-returned",
         "authorization": "Bearer must-not-be-returned",
     }
+    baseline["investigation_report"]["findings"][0]["evidence_refs"] = [
+        "receiver_evidence.root_cause"
+    ]
     baseline_id = history_module.save_investigation(baseline, db)
 
     current = _investigation_snapshot(
