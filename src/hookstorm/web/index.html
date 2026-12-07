@@ -2888,7 +2888,7 @@
         for (const item of contradictions.slice(0, 50)) {
           const card = node("section", "evidence-card");
           card.setAttribute("role", "listitem");
-          card.appendChild(node("span", "state-tag conflicting", localizeText("conflicting")));
+          card.appendChild(node("span", "state-tag conflicted", localizeText("conflicting")));
           card.appendChild(node("h4", "", localizeText(item.id || "Contradiction")));
           card.appendChild(node("p", "", localizeText(item.detail || "Conflicting observations.")));
           if (item.scope) {
