@@ -986,7 +986,7 @@ def build_unified_investigation_report(
     # Keep unknowns separate from contradictions: an unavailable source is not
     # evidence that the corresponding event or delivery did not happen.
     unknowns: list[dict[str, object]] = []
-    if not source_summaries or receiver_integrity.get("complete") is not True:
+    if status != "confirmed" or receiver_integrity.get("complete") is False:
         unknowns.append(
             {
                 "id": "receiver_cause",
