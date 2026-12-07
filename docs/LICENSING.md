@@ -104,6 +104,16 @@ Before accepting contributions intended to be distributed under both MIT and pro
 
 A CLA does not automatically transfer copyright: the exact grant must be read and approved. Do not use a Developer Certificate of Origin (DCO) as a substitute for broader relicensing rights unless counsel confirms that it grants the rights the project needs.
 
+
+
+## Preliminary audit result — 7 December 2026
+
+The initial repository review is documented in [LICENSING_AUDIT.md](LICENSING_AUDIT.md). It reviewed 470 default-branch commit records and 195 pull requests. The visible author metadata shows blvxx and Dependabot, with no external human GitHub author in the records reviewed. No Co-authored-by or Signed-off-by trailers were found in the reviewed commit messages.
+
+This is evidence about repository metadata, **not legal proof of ownership**. The report identifies open items in the desktop bundle (Qt/PySide6 and Inno Setup), a missing dependency lock/SBOM, and the need to verify code and asset provenance outside GitHub history.
+
+The current MIT notice and package author metadata remain unchanged pending confirmation of the legal rights holders. Do not treat this preliminary report as a complete chain-of-title opinion.
+
 ## 6. Rights and dependency audit checklist
 
 Complete this before creating or selling a proprietary edition.
