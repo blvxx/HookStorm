@@ -108,3 +108,22 @@ def test_later_identity_mismatch_overrides_earlier_exact_edge() -> None:
 
     assert graph["status"] == "conflicting"
     assert all(edge["match_status"] == "mismatch" for edge in graph["edges"])
+
+
+def test_local_run_is_exactly_linked_only_when_event_is_in_same_history_record() -> None:
+    graph = build_correlation_graph(
+        event_id="evt_expected",
+        timeline=[
+            {
+                "source": "hookstorm_local_history",
+                "kind": "hookstorm_run",
+                "event_id": "evt_expected",
+                "run_id": "run_123",
+            }
+        ],
+        local_history={"lookback_may_be_incomplete": False},
+    )
+
+    run_node = next(node for node in graph["nodes"] if node["type"] == "local_run_id")
+    assert run_node["identity_match"] == "exact"
+    assert graph["edges"][0]["match_status"] == "exact"
