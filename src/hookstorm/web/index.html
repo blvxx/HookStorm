@@ -2428,108 +2428,11 @@
       const integrity = receiver.evidence_integrity || {};
       const provider = data.provider_evidence || {};
       const evidence = report.evidence || {};
-      const playbook = report.investigation_playbook || null;
-      if (playbook && typeof playbook === "object") {
-        const playbookSection = node("section", "playbook-section");
-        playbookSection.setAttribute("aria-label", localizeText("Investigation playbook"));
-        playbookSection.appendChild(node("h4", "", localizeText(playbook.title || "Investigation playbook")));
-        playbookSection.appendChild(node("p", "playbook-summary", localizeText(playbook.summary || "")));
-        const playbookGroups = [
-          ["Questions to answer", playbook.questions],
-          ["Evidence to collect", playbook.evidence_to_collect],
-          ["Safe next steps", playbook.safe_next_steps]
-        ];
-        for (const [heading, entries] of playbookGroups) {
-          if (!Array.isArray(entries) || !entries.length) continue;
-          const group = node("div", "playbook-group");
-          group.appendChild(node("h5", "", localizeText(heading)));
-          const list = node("ul", "");
-          for (const entry of entries.slice(0, 8)) list.appendChild(node("li", "", localizeText(entry)));
-          group.appendChild(list);
-          playbookSection.appendChild(group);
-        }
-        playbookSection.appendChild(node("p", "playbook-proof-note", localizeText("Operator-selected checklist only. No diagnosis was inferred and no action was executed.")));
-        investigationResult.appendChild(playbookSection);
-      }
-
-      const playbook = report.investigation_playbook || null;
-      if (playbook && typeof playbook === "object") {
-        lines.push("", "## Investigation playbook", "", playbook.title || "Investigation playbook", "",
-          playbook.summary || "", "", "### Questions to answer", "");
-        for (const item of (playbook.questions || []).slice(0, 8)) lines.push("- " + item);
-        lines.push("", "### Evidence to collect", "");
-        for (const item of (playbook.evidence_to_collect || []).slice(0, 8)) lines.push("- " + item);
-        lines.push("", "### Safe next steps", "");
-        for (const item of (playbook.safe_next_steps || []).slice(0, 8)) lines.push("- " + item);
-        lines.push("", "_Operator-selected checklist; no diagnosis was inferred and no action was executed._", "");
-      }
+      const rootCause = report.root_cause || {};
       const graph = data.correlation_graph || {};
-      const graphNodes = Array.isArray(graph.nodes) ? graph.nodes : [];
-      const graphEdges = Array.isArray(graph.edges) ? graph.edges : [];
-      const graphSection = node("section", "correlation-section");
-      graphSection.setAttribute("aria-label", localizeText("Identity correlation graph"));
-      const graphHeading = node("div", "correlation-heading");
-      graphHeading.appendChild(node("h4", "", localizeText("Identity correlation graph")));
-      graphHeading.appendChild(node("span", "state-tag " + (graph.status || "insufficient_evidence"), localizeText(graph.status || "insufficient_evidence")));
-      graphSection.appendChild(graphHeading);
-      graphSection.appendChild(node("p", "correlation-note", localizeText("Links show identifiers observed together in one evidence record. They do not prove causation.")));
-      if (!graphNodes.length) {
-        graphSection.appendChild(node("div", "empty", localizeText("No supported identity links are available for this investigation.")));
-      } else {
-        const nodeGrid = node("div", "correlation-nodes");
-        nodeGrid.setAttribute("role", "list");
-        nodeGrid.setAttribute("aria-label", localizeText("Observed identity nodes"));
-        for (const item of graphNodes) {
-          const card = node("article", "correlation-node");
-          card.setAttribute("role", "listitem");
-          card.appendChild(node("span", "correlation-node-type", localizeText(item.label || item.type || "Identity")));
-          card.appendChild(node("strong", "correlation-node-value", item.value || "—"));
-          card.appendChild(node("span", "correlation-node-status", localizeText(item.identity_match || "related_unverified")));
-          const meta = [
-            Array.isArray(item.sources) ? item.sources.join(", ") : "",
-            Array.isArray(item.timestamps) ? item.timestamps.join(", ") : "",
-            item.complete === true ? localizeText("complete") : item.complete === false ? localizeText("incomplete") : localizeText("completeness unknown"),
-            Array.isArray(item.evidence_refs) ? item.evidence_refs.join(", ") : ""
-          ].filter(Boolean).join(" · ");
-          card.appendChild(node("span", "correlation-node-meta", meta));
-          nodeGrid.appendChild(card);
-        }
-        graphSection.appendChild(nodeGrid);
-        const edgeHeading = node("div", "correlation-edge-heading", localizeText("Observed relationships") + " · " + graphEdges.length);
-        graphSection.appendChild(edgeHeading);
-        if (!graphEdges.length) {
-          graphSection.appendChild(node("p", "correlation-note", localizeText("No identifiers were observed together in the same source record.")));
-        } else {
-          const edgeList = node("div", "correlation-edges");
-          edgeList.setAttribute("role", "list");
-          for (const edge of graphEdges.slice(0, 100)) {
-            const row = node("div", "correlation-edge");
-            row.setAttribute("role", "listitem");
-            const left = graphNodes.find((item) => item.id === edge.from);
-            const right = graphNodes.find((item) => item.id === edge.to);
-            row.appendChild(node("span", "correlation-edge-value", (left ? left.label + ": " + left.value : edge.from)));
-            row.appendChild(node("span", "correlation-edge-arrow", "↔"));
-            row.appendChild(node("span", "correlation-edge-value", (right ? right.label + ": " + right.value : edge.to)));
-            row.appendChild(node("span", "correlation-edge-status", localizeText(edge.match_status || "related_unverified")));
-            row.appendChild(node("span", "correlation-edge-meta", [
-              (edge.sources || []).join(", "),
-              (edge.timestamps || []).join(", "),
-              (edge.evidence_refs || []).join(", ")
-            ].filter(Boolean).join(" · ")));
-            edgeList.appendChild(row);
-          }
-          graphSection.appendChild(edgeList);
-        }
-      }
-      const graphLimitations = Array.isArray(graph.limitations) ? graph.limitations : [];
-      if (graphLimitations.length) {
-        const graphNotes = node("ul", "correlation-limitations");
-        for (const item of graphLimitations.slice(0, 10)) graphNotes.appendChild(node("li", "", localizeText(item)));
-        graphSection.appendChild(graphNotes);
-      }
-      investigationResult.appendChild(graphSection);
-
+      const playbook = report.investigation_playbook || null;
       const findings = Array.isArray(report.findings) ? report.findings : [];
+      const unknowns = Array.isArray(report.unknowns) ? report.unknowns : [];
       const limitations = Array.isArray(report.limitations) ? report.limitations : [];
       const nextSteps = report.actions && Array.isArray(report.actions.recommended_next_steps)
         ? report.actions.recommended_next_steps : [];
@@ -2538,37 +2441,75 @@
         "# HookStorm delivery investigation", "",
         "- Event ID: " + (report.event_id || data.event_id || "unknown"),
         "- Status: " + (report.status || "unconfirmed"),
-        "- Read-only: " + (data.read_only ? "yes" : "no"), "",
+        "- Read-only: " + (report.read_only === true || data.read_only === true ? "yes" : "no"), "",
         "## Summary", "",
         report.headline || "Investigation assembled", "",
         report.summary || "No summary was provided.", "",
         "## Evidence overview", "",
         "- Receiver records: " + (receiver.matching_record_count || 0),
         "- Receiver evidence complete: " + (integrity.complete === true ? "yes" : "no"),
-        "- Receiver root cause confirmed: " + (((receiver.root_cause || {}).confirmed) ? "yes" : "no"),
+        "- Receiver root cause confirmed: " + (receiver.root_cause && receiver.root_cause.confirmed ? "yes" : "no"),
         "- Provider: " + (provider.provider || "not queried"),
         "- Provider status: " + (provider.status || "not available"),
+        "- Provider identity match: " + (provider.identity_match === true ? "yes" : provider.identity_match === false ? "no" : "unknown"),
         "- Evidence consistency: " + (evidence.consistency_status || "insufficient_evidence"),
         "- Contradictions: " + (evidence.contradiction_count || 0),
-        "- Divergences: " + (evidence.divergence_count || 0), "",
-        "## Findings", ""
+        "- Divergences: " + (evidence.divergence_count || 0), ""
       ];
-      if (findings.length) {
-        for (const finding of findings.slice(0, 30)) {
-          lines.push("- **" + (finding.status || "observed") + "** — " +
-            (finding.title || finding.id || "Finding") + ": " + (finding.detail || ""));
+
+      const appendList = (heading, items, limit, formatter) => {
+        lines.push("", "## " + heading, "");
+        if (!Array.isArray(items) || !items.length) {
+          lines.push("- None recorded.");
+          return;
         }
+        for (const item of items.slice(0, limit)) {
+          lines.push("- " + (formatter ? formatter(item) : String(item)));
+        }
+      };
+      const refsText = (refs) => Array.isArray(refs) && refs.length
+        ? " (evidence: " + refs.slice(0, 20).join(", ") + ")"
+        : "";
+
+      if (rootCause.cause && typeof rootCause.cause === "object") {
+        lines.push("## Confirmed receiver-side cause", "",
+          "- Code: " + (rootCause.cause.code || "not specified"),
+          "- Stage: " + (rootCause.cause.stage || "not specified"),
+          "- Explanation: " + (rootCause.cause.explanation || "No explanation recorded."));
       } else {
-        lines.push("- No findings were reported.");
+        lines.push("## Receiver-side cause", "", "- No receiver-side root cause is confirmed.");
       }
-      const graph = data.correlation_graph || {};
+
+      appendList("Findings", findings, 100, (item) =>
+        "**" + (item.status || "observed") + "** — " +
+        (item.title || item.id || "Finding") + ": " + (item.detail || "") +
+        refsText(item.evidence_refs));
+      appendList("Unknowns", unknowns, 50, (item) =>
+        (item.id || "unknown") + ": " + (item.detail || "Not established.") +
+        refsText(item.evidence_refs));
+      appendList("Contradictions", Array.isArray(rootCause.conflicts) ? rootCause.conflicts : [], 50, (item) =>
+        (item.id || "contradiction") + ": " + (item.detail || "Conflicting observations.") +
+        refsText(item.evidence_refs));
+
+      if (playbook && typeof playbook === "object") {
+        lines.push("", "## Investigation playbook", "",
+          playbook.title || "Investigation playbook", "",
+          playbook.summary || "", "", "### Questions to answer", "");
+        for (const item of (playbook.questions || []).slice(0, 8)) lines.push("- " + item);
+        lines.push("", "### Evidence to collect", "");
+        for (const item of (playbook.evidence_to_collect || []).slice(0, 8)) lines.push("- " + item);
+        lines.push("", "### Safe next steps", "");
+        for (const item of (playbook.safe_next_steps || []).slice(0, 8)) lines.push("- " + item);
+        lines.push("", "_Operator-selected checklist; no diagnosis was inferred and no action was executed._");
+      }
+
+      lines.push("", "## Identity correlation graph", "",
+        "- Graph status: " + (graph.status || "insufficient_evidence"));
       const graphNodes = Array.isArray(graph.nodes) ? graph.nodes : [];
       const graphEdges = Array.isArray(graph.edges) ? graph.edges : [];
-      lines.push("", "## Identity correlation graph", "");
-      lines.push("- Graph status: " + (graph.status || "insufficient_evidence"));
       if (graphNodes.length) {
         for (const item of graphNodes.slice(0, 100)) {
-          lines.push("- " + (item.label || item.type || "Identity") + ": " + item.value +
+          lines.push("- " + (item.label || item.type || "Identity") + ": " + (item.value || "unknown") +
             " — " + (item.identity_match || "related_unverified") +
             " — sources: " + (item.sources || []).join(", ") +
             " — timestamps: " + (item.timestamps || []).join(", ") +
@@ -2580,25 +2521,39 @@
       }
       for (const edge of graphEdges.slice(0, 100)) {
         lines.push("- Relationship: " + edge.from + " ↔ " + edge.to +
-          " — " + edge.match_status + " — sources: " + (edge.sources || []).join(", ") +
+          " — " + (edge.match_status || "unverified") +
+          " — sources: " + (edge.sources || []).join(", ") +
           " — timestamps: " + (edge.timestamps || []).join(", ") +
           " — evidence: " + (edge.evidence_refs || []).join(", "));
       }
       for (const item of (Array.isArray(graph.limitations) ? graph.limitations : []).slice(0, 20)) {
         lines.push("- Graph limitation: " + item);
       }
+
+      appendList("Receiver evidence sources", evidence.receiver_sources, 50, (item) =>
+        (item.source || "unknown source") + " — status: " + (item.status || "unknown") +
+        " — complete: " + (item.complete === true ? "yes" : "no") +
+        " — matching records: " + (item.matching_record_count || 0));
+      if (provider && Object.keys(provider).length) {
+        lines.push("", "## Provider observation", "",
+          "- Source: " + (provider.source || "unknown"),
+          "- Delivery-attempt history available: " +
+            (provider.delivery_attempt_history_available === true ? "yes" :
+              provider.delivery_attempt_history_available === false ? "no" : "unknown"));
+      }
+
       lines.push("", "## Limitations and proof boundaries", "");
       if (limitations.length) {
-        for (const item of limitations.slice(0, 20)) lines.push("- " + item);
+        for (const item of limitations.slice(0, 50)) lines.push("- " + item);
       } else {
         lines.push("- No limitations were listed.");
       }
-      lines.push("", "## Recommended next steps", "");
-      if (nextSteps.length) {
-        for (const item of nextSteps.slice(0, 10)) lines.push("- " + item);
-      } else {
-        lines.push("- No next steps were listed.");
+      const proofBoundaries = report.proof_boundaries || {};
+      for (const [key, value] of Object.entries(proofBoundaries)) {
+        if (typeof value === "string" && value) lines.push("- " + key + ": " + value);
       }
+
+      appendList("Recommended next steps", nextSteps, 10);
       lines.push("", "## Unified timeline", "");
       if (timeline.length) {
         for (const item of timeline.slice(0, 100)) {
@@ -2610,17 +2565,24 @@
             item.status_code != null ? ("HTTP " + item.status_code) : "",
             item.outcome || "", item.error_code || ""
           ].filter(Boolean).join(" · ");
+          const provenance = [
+            item.timestamp_basis ? ("timestamp basis: " + item.timestamp_basis) : "",
+            item.completeness ? ("completeness: " + item.completeness) : "",
+            item.identity_match ? ("identity: " + item.identity_match) : ""
+          ].filter(Boolean).join(" · ");
           lines.push("- " + (item.timestamp || "Timestamp unavailable") + " — " +
             ([item.kind, item.source].filter(Boolean).join(" · ") || "Evidence record") +
-            (identity ? " — " + identity : ""));
+            (identity ? " — " + identity : "") +
+            (provenance ? " — " + provenance : ""));
         }
       } else {
         lines.push("- No timeline records matched.");
       }
-      if (timeline.length > 100 || data.timeline_truncated) {
+      if (timeline.length > 100 || data.timeline_truncated || (report.timeline && report.timeline.truncated)) {
         lines.push("", "Note: the exported timeline is bounded; not every source record is necessarily shown.");
       }
-      lines.push("", "---", "Generated locally by HookStorm. Provider observations are not, by themselves, proof of receiver-side root cause.");
+      lines.push("", "---",
+        "Generated locally by HookStorm. Provider observations are not, by themselves, proof of receiver-side root cause.");
       return lines.join(String.fromCharCode(10)) + String.fromCharCode(10);
     }
 
