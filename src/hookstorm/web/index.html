@@ -868,6 +868,19 @@
             <div class="field-help">The MCP correlation check compares the scenario fingerprint stored in the run.</div>
           </div>
           <div>
+            <label for="investigation-template">Investigation playbook</label>
+            <select id="investigation-template">
+              <option value="">General investigation</option>
+              <option value="invalid_signature">Invalid signature</option>
+              <option value="duplicate_payment_order">Duplicate payment or order</option>
+              <option value="missed_acknowledgement">Missed acknowledgement</option>
+              <option value="ordering">Event ordering</option>
+              <option value="timeout">Timeout</option>
+              <option value="downstream_failure">Downstream failure</option>
+            </select>
+            <div class="field-help">Adds a focused checklist; it does not infer a diagnosis or change the read-only investigation.</div>
+          </div>
+          <div>
             <label for="investigation-provider">Provider source</label>
             <select id="investigation-provider">
               <option value="auto" selected>Auto-select configured provider</option>
@@ -2746,6 +2759,7 @@
         end: toIso(endValue),
         sources: selectedSources,
         provider_source: $("investigation-provider").value,
+        investigation_template: $("investigation-template").value || null,
         evidence_path: $("investigation-evidence-path").value.trim() || null,
         otel_evidence_path: $("investigation-otel-path").value.trim() || null,
         request_id: $("investigation-request-id").value.trim() || null,
