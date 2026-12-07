@@ -120,22 +120,22 @@ Complete this before creating or selling a proprietary edition.
 
 ### Code ownership and provenance
 
-- [ ] Export the list of repository contributors and inspect commit history.
-- [ ] Identify every author of substantial code, tests, documentation, and assets.
+- [x] Review the visible default-branch commit and pull-request history. See [LICENSING_AUDIT.md](LICENSING_AUDIT.md).
+- [x] Check reviewed commit messages for Co-authored-by and Signed-off-by trailers; none were found in the snapshot reviewed.\n- [ ] Identify the legal author/rightsholder for all substantial code, tests, documentation, and assets; GitHub metadata is not sufficient.
 - [ ] Review merged and unmerged pull requests for third-party contributions.
-- [ ] Confirm whether any employer, client, contractor, or other party may own relevant work.
+- [ ] Confirm whether any employer, client, contractor, or other party may own relevant work.\n- [ ] Review external snippets, examples, copied code, and AI-assisted source provenance.
 - [ ] Record written assignments or licenses where needed.
 - [ ] Resolve the mismatch between the current `HookStorm Contributors` copyright notice and any future decision to name a specific rights holder. Do not change the notice until supported by evidence.
 
 ### Dependencies and assets
 
-- [ ] Generate a complete direct and transitive dependency inventory for core and optional extras.
-- [ ] Review licenses for runtime, development, MCP, desktop, build, and bundled assets.
+- [x] Inventory declared direct dependencies, optional extras, CI tools, and desktop packaging tools. See [LICENSING_AUDIT.md](LICENSING_AUDIT.md).\n- [x] Check upstream license metadata for the declared direct Python dependencies and selected build tools.\n- [ ] Generate a complete resolved direct and transitive dependency inventory for core and optional extras.
+- [ ] Review all licenses for runtime, development, MCP, desktop, build, and bundled assets.\n- [ ] Verify the actual Qt/PySide6 modules included in the Windows desktop bundle and choose an LGPL-compliant or commercial distribution path.\n- [ ] Resolve the Inno Setup commercial-use/license position before a paid installer release.
 - [ ] Record required notices, attribution, source-distribution, and other conditions.
 - [ ] Review copied examples, snippets, templates, icons, fonts, screenshots, and generated assets.
-- [ ] Keep a machine-readable SBOM or equivalent dependency-license record for releases.
+- [ ] Add a machine-readable SBOM and third-party notices to release artifacts.
 
-The current `pyproject.toml` includes runtime dependencies such as HTTPX, HTTPCore, PyYAML, and idna, plus optional pytest, MCP, and PySide6 dependencies. This list is not a complete license audit; transitive dependencies and bundled assets must also be checked.
+The current `pyproject.toml` includes runtime dependencies such as HTTPX, HTTPCore, PyYAML, and idna, plus optional pytest, MCP, and PySide6 dependencies. The Windows build also uses PyInstaller and Inno Setup. The preliminary audit records upstream license information checked for these declared components, but no lockfile or SBOM is present; transitive package and exact bundled-binary review remain open.
 
 ### Brand and distribution
 
