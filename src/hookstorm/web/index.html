@@ -2366,7 +2366,12 @@
           card.appendChild(node("span", "correlation-node-type", localizeText(item.label || item.type || "Identity")));
           card.appendChild(node("strong", "correlation-node-value", item.value || "—"));
           card.appendChild(node("span", "correlation-node-status", localizeText(item.identity_match || "related_unverified")));
-          const meta = [Array.isArray(item.sources) ? item.sources.join(", ") : "", item.complete === true ? localizeText("complete") : item.complete === false ? localizeText("incomplete") : localizeText("completeness unknown")].filter(Boolean).join(" · ");
+          const meta = [
+            Array.isArray(item.sources) ? item.sources.join(", ") : "",
+            Array.isArray(item.timestamps) ? item.timestamps.join(", ") : "",
+            item.complete === true ? localizeText("complete") : item.complete === false ? localizeText("incomplete") : localizeText("completeness unknown"),
+            Array.isArray(item.evidence_refs) ? item.evidence_refs.join(", ") : ""
+          ].filter(Boolean).join(" · ");
           card.appendChild(node("span", "correlation-node-meta", meta));
           nodeGrid.appendChild(card);
         }
@@ -2387,7 +2392,11 @@
             row.appendChild(node("span", "correlation-edge-arrow", "↔"));
             row.appendChild(node("span", "correlation-edge-value", (right ? right.label + ": " + right.value : edge.to)));
             row.appendChild(node("span", "correlation-edge-status", localizeText(edge.match_status || "related_unverified")));
-            row.appendChild(node("span", "correlation-edge-meta", (edge.sources || []).join(", ") + " · " + (edge.evidence_refs || []).join(", ")));
+            row.appendChild(node("span", "correlation-edge-meta", [
+              (edge.sources || []).join(", "),
+              (edge.timestamps || []).join(", "),
+              (edge.evidence_refs || []).join(", ")
+            ].filter(Boolean).join(" · ")));
             edgeList.appendChild(row);
           }
           graphSection.appendChild(edgeList);
@@ -2432,6 +2441,32 @@
         }
       } else {
         lines.push("- No findings were reported.");
+      }
+      const graph = data.correlation_graph || {};
+      const graphNodes = Array.isArray(graph.nodes) ? graph.nodes : [];
+      const graphEdges = Array.isArray(graph.edges) ? graph.edges : [];
+      lines.push("", "## Identity correlation graph", "");
+      lines.push("- Graph status: " + (graph.status || "insufficient_evidence"));
+      if (graphNodes.length) {
+        for (const item of graphNodes.slice(0, 100)) {
+          lines.push("- " + (item.label || item.type || "Identity") + ": " + item.value +
+            " — " + (item.identity_match || "related_unverified") +
+            " — sources: " + (item.sources || []).join(", ") +
+            " — timestamps: " + (item.timestamps || []).join(", ") +
+            " — complete: " + (item.complete === true ? "yes" : item.complete === false ? "no" : "unknown") +
+            " — evidence: " + (item.evidence_refs || []).join(", "));
+        }
+      } else {
+        lines.push("- No supported identity nodes were available.");
+      }
+      for (const edge of graphEdges.slice(0, 100)) {
+        lines.push("- Relationship: " + edge.from + " ↔ " + edge.to +
+          " — " + edge.match_status + " — sources: " + (edge.sources || []).join(", ") +
+          " — timestamps: " + (edge.timestamps || []).join(", ") +
+          " — evidence: " + (edge.evidence_refs || []).join(", "));
+      }
+      for (const item of (Array.isArray(graph.limitations) ? graph.limitations : []).slice(0, 20)) {
+        lines.push("- Graph limitation: " + item);
       }
       lines.push("", "## Limitations and proof boundaries", "");
       if (limitations.length) {
