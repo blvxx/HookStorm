@@ -1,5 +1,7 @@
 """Deterministic consistency checks and evidence-bounded incident explanations."""
 
+from hookstorm.investigation_playbooks import build_investigation_playbook
+
 
 _CORRELATION_CONFLICT_FIELDS = {
     "provider_guid_matches_request_header": "GitHub delivery GUID and X-GitHub-Delivery header disagree.",
@@ -903,6 +905,7 @@ def build_unified_investigation_report(
     timeline_truncated: bool,
     query_window: dict[str, object],
     proof_boundaries: dict[str, object],
+    investigation_template: str | None = None,
 ) -> dict[str, object]:
     """Build a bounded, versioned incident summary from existing deterministic evidence.
 
@@ -916,6 +919,7 @@ def build_unified_investigation_report(
     consistency = _dict(consistency_report)
     root = _dict(root_cause_explanation)
     replay = _dict(replay_recommendation)
+    playbook = build_investigation_playbook(investigation_template)
     provider_attempts = _list(provider.get("records"))
 
     status = root.get("status")
@@ -1148,6 +1152,7 @@ def build_unified_investigation_report(
             "conflicts": contradictions,
         },
         "findings": findings[:100],
+        "investigation_playbook": playbook,
         "evidence": {
             "consistency_status": consistency.get("status", "insufficient_evidence"),
             "receiver_integrity": {
