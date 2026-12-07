@@ -1773,3 +1773,44 @@ def test_investigation_markdown_export_has_no_ui_rendering_fragments() -> None:
     assert "investigationResult.appendChild" not in exporter
     assert 'lines.push("", "## Investigation playbook"' in exporter
     assert 'appendList("Unknowns"' in exporter
+
+
+def test_investigation_markdown_export_excludes_unapproved_raw_fields(tmp_path) -> None:
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node.js is unavailable for the investigation export privacy check")
+
+    resource = package_files("hookstorm").joinpath("web", "index.html")
+    html = resource.read_text(encoding="utf-8")
+    start = html.index("function investigationMarkdown(data) {")
+    end = html.index("function renderInvestigation(data) {", start)
+    exporter = html[start:end]
+    js = "\\n".join(
+        [
+            'const assert = require("node:assert/strict");',
+            exporter,
+            'const output = investigationMarkdown({',
+            '  event_id: "evt_privacy_test", read_only: true, timeline: [',
+            '    {kind: "provider_delivery_attempt", timestamp: "2026-12-07T10:00:00Z", body: "RAW_TIMELINE_BODY_SECRET", payload: "RAW_TIMELINE_PAYLOAD_SECRET", headers: {Authorization: "RAW_TIMELINE_HEADER_SECRET"}},',
+            '  ],',
+            '  receiver_evidence: {matching_record_count: 1, evidence_integrity: {complete: true}, records: [{payload: "RAW_RECEIVER_PAYLOAD_SECRET"}]},',
+            '  provider_evidence: {provider: "github", status: "observed", source: "provider_api", records: [{payload: "RAW_PROVIDER_PAYLOAD_SECRET", headers: {secret: "RAW_PROVIDER_HEADER_SECRET"}}]},',
+            '  local_history: {runs: [{secret: "RAW_LOCAL_HISTORY_SECRET", payload: "RAW_LOCAL_PAYLOAD_SECRET"}]},',
+            '  investigation_report: {event_id: "evt_privacy_test", status: "unconfirmed", headline: "Privacy check", summary: "Only allowlisted evidence metadata is exported.", evidence: {}, findings: [], unknowns: [], limitations: [], actions: {recommended_next_steps: []}},',
+            '});',
+            'for (const secret of ["RAW_TIMELINE_BODY_SECRET", "RAW_TIMELINE_PAYLOAD_SECRET", "RAW_TIMELINE_HEADER_SECRET", "RAW_RECEIVER_PAYLOAD_SECRET", "RAW_PROVIDER_PAYLOAD_SECRET", "RAW_PROVIDER_HEADER_SECRET", "RAW_LOCAL_HISTORY_SECRET", "RAW_LOCAL_PAYLOAD_SECRET"]) {',
+            '  assert.equal(output.includes(secret), false, "Unexpected raw field in Markdown export: " + secret);',
+            '}',
+            'assert.match(output, /Identity correlation graph/);',
+            'assert.match(output, /Unified timeline/);',
+        ]
+    )
+    script_path = tmp_path / "hookstorm-investigation-export-privacy.js"
+    script_path.write_text(js, encoding="utf-8")
+    result = subprocess.run(
+        [node, str(script_path)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
