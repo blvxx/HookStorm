@@ -2810,6 +2810,13 @@
             item.passed === true ? "PASS" : item.passed === false ? "FAIL" : "",
           ].filter(Boolean).join(" · ");
           detail.appendChild(node("div", "timeline-meta", identity || "Observation recorded; no additional identity fields."));
+          const provenance = [
+            item.timestamp_basis ? ("Time basis: " + item.timestamp_basis) : "",
+            item.source_complete === true ? "Source complete" : item.source_complete === false ? "Source incomplete" : "Source completeness unknown",
+            item.identity_match ? ("Identity: " + item.identity_match) : "",
+            item.timestamp_status ? ("Timestamp: " + item.timestamp_status) : "",
+          ].filter(Boolean).join(" · ");
+          if (provenance) detail.appendChild(node("div", "timeline-meta", provenance));
           if (item.diagnosis && item.diagnosis.next_step) detail.appendChild(node("div", "timeline-meta", item.diagnosis.next_step));
           entry.appendChild(detail);
           timelineList.appendChild(entry);
