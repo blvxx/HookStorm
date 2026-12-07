@@ -112,11 +112,11 @@ Implementation plan and execution log: [PHASE-3-PLAN.md](PHASE-3-PLAN.md).
 
 **Goal:** make event investigation visual, explainable and source-grounded.
 
-- [ ] Unified timeline for provider, receiver, local run and trace observations.
+- [x] Unified timeline for provider, receiver, local run and trace observations (timeline provenance verified on main in `5d857bbd`).
 - [x] Correlation graph for event ID, provider delivery ID, request ID, trace ID and local run ID (PR #180; evidence-linked, bounded, and read-only).
-- [ ] Show source, timestamp, completeness, identity match and limitations for every evidence item.
-- [ ] Distinguish consistent, conflicting, incomplete and insufficient-evidence states.
-- [ ] Do not invent a confidence score without a validated method.
+- [x] Show source, timestamp, completeness, identity match and limitations for every evidence item (source-specific provenance implemented; unknown values remain explicit).
+- [x] Distinguish consistent, conflicting, incomplete and insufficient-evidence states through the evidence consistency engine.
+- [x] Do not invent a confidence score without a validated method; the unvalidated confidence field was removed in PR #183.
 - [ ] Incident report with facts, contradictions, confirmed receiver error, unknowns, evidence coverage and safe next steps.
 - [x] Operator-selected investigation templates for invalid signature, duplicate payment/order, missed acknowledgement, ordering, timeout and downstream failure (PR #181; checklist only, no inferred diagnosis).
 - [x] Compare investigations and recurring finding IDs with exact source links (PR #182; exact saved evidence paths and unavailable-state handling).
