@@ -1005,6 +1005,7 @@ def build_unified_investigation_report(
     elif (
         provider.get("status") != "observed"
         or provider.get("complete") is not True
+        or provider.get("identity_match") is not True
     ):
         unknowns.append(
             {

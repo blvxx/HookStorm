@@ -57,7 +57,7 @@ def _base_inputs():
     return receiver, history, consistency, root, replay
 
 
-def _build(*, status_override=None, timeline_truncated=False, attempt=None):
+def _build(*, status_override=None, timeline_truncated=False, attempt=None, provider=None):
     receiver, history, consistency, root, replay = _base_inputs()
     if status_override == "conflicted":
         consistency["status"] = "conflicting"
@@ -93,7 +93,7 @@ def _build(*, status_override=None, timeline_truncated=False, attempt=None):
     return build_unified_investigation_report(
         event_id="evt_123",
         receiver_evidence=receiver,
-        provider_evidence=None,
+        provider_evidence=provider,
         local_history=history,
         consistency_report=consistency,
         root_cause_explanation=root,
@@ -190,4 +190,23 @@ def test_confirmed_receiver_cause_is_not_relabelled_as_unknown():
 
     assert all(item["id"] != "receiver_cause" for item in report["unknowns"])
     assert "provider_delivery" in {item["id"] for item in report["unknowns"]}
+
+
+def test_unified_report_marks_unverified_provider_identity_as_unknown():
+    report = _build(
+        provider={
+            "source": "github_repository_webhook_delivery_api",
+            "provider": "github",
+            "status": "observed",
+            "complete": True,
+            "identity_match": False,
+            "count": 1,
+            "records": [{}],
+        }
+    )
+
+    unknown = next(item for item in report["unknowns"] if item["id"] == "provider_delivery")
+
+    assert "incomplete or do not establish" in unknown["detail"]
+    assert unknown["evidence_refs"] == ["provider_evidence"]
 
