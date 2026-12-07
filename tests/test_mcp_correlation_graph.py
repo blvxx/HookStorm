@@ -86,3 +86,25 @@ def test_graph_bounds_nodes_edges_and_evidence_references() -> None:
     assert graph["node_count"] <= 250
     assert graph["edge_count"] <= 400
     assert graph["truncated"] is True
+
+
+def test_later_identity_mismatch_overrides_earlier_exact_edge() -> None:
+    graph = build_correlation_graph(
+        event_id="evt_expected",
+        identity_filters={"provider_delivery_id": "wh_expected"},
+        timeline=[
+            {
+                "source": "receiver",
+                "event_id": "evt_expected",
+                "provider_delivery_id": "wh_expected",
+            },
+            {
+                "source": "provider",
+                "event_id": "evt_expected",
+                "provider_delivery_id": "wh_other",
+            },
+        ],
+    )
+
+    assert graph["status"] == "conflicting"
+    assert all(edge["match_status"] == "mismatch" for edge in graph["edges"])
