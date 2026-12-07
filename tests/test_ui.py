@@ -218,8 +218,8 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         assert "Переключить язык на английский" in html
         assert "Download JSON" in html
         assert "Download Markdown" in html
-    assert "finding.evidence_refs" in html
-    assert "Evidence references" in html
+        assert "finding.evidence_refs" in html
+        assert "Evidence references" in html
         assert "Identity correlation graph" in html
         assert "correlation_graph" in html
         assert "correlation-edges" in html
