@@ -492,7 +492,7 @@
     .command-search{display:block;width:calc(100% - 32px);margin:0 16px 10px}.command-results{max-height:390px;overflow:auto;padding:0 10px 10px}.command-option{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;padding:11px 12px;border:0;border-radius:8px;background:transparent;color:var(--app-text);text-align:left}
     .command-option:hover,.command-option:focus-visible{background:var(--app-surface-raised)}.command-option small{display:block;margin-top:3px;color:var(--app-subtle);font-size:10px}.command-empty{padding:18px 12px;color:var(--app-muted);font-size:12px}
     .command-dialog-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 18px;border-top:1px solid var(--app-line);color:var(--app-subtle);font-size:10px}.shortcuts-dialog{width:min(460px,calc(100vw - 28px));padding-bottom:12px}.shortcuts-dialog .shortcut-list{padding:0 20px}.command-dialog-foot{margin-top:8px}
-    @media(max-width:900px){body[data-appearance] .app-layout{grid-template-columns:1fr}body[data-appearance] .app-sidebar{position:sticky;z-index:30;height:auto;min-height:0;flex-direction:row;align-items:center;gap:16px;padding:12px 18px;border-right:0;border-bottom:1px solid var(--app-line)}.sidebar-brand{flex:0 0 auto;padding:0}.sidebar-brand .mark{width:34px;height:34px;flex-basis:34px}.sidebar-brand-copy small{display:none}.sidebar-nav{display:flex;flex:1;gap:3px;min-width:0;overflow-x:auto}.nav-item{width:auto;min-height:36px;flex:0 0 auto;gap:7px;padding:7px 9px}.nav-icon{width:auto}.sidebar-footer{display:none}.app-main-shell{padding:0 24px}body[data-appearance] .app-topbar{min-height:94px}body[data-appearance] .shell.app-content{padding-top:28px}}
+    @media(max-width:900px){body[data-appearance] .app-layout{grid-template-columns:minmax(0,1fr)}body[data-appearance] .app-sidebar{position:sticky;z-index:30;height:auto;min-height:0;min-width:0;flex-direction:row;align-items:center;gap:16px;padding:12px 18px;border-right:0;border-bottom:1px solid var(--app-line)}.sidebar-brand{flex:0 0 auto;padding:0}.sidebar-brand .mark{width:34px;height:34px;flex-basis:34px}.sidebar-brand-copy small{display:none}.sidebar-nav{display:flex;flex:1;gap:3px;min-width:0;overflow-x:auto}.nav-item{width:auto;min-height:36px;flex:0 0 auto;gap:7px;padding:7px 9px}.nav-icon{width:auto}.sidebar-footer{display:none}.app-main-shell{padding:0 24px}body[data-appearance] .app-topbar{min-height:94px}body[data-appearance] .shell.app-content{padding-top:28px}}
     @media(max-width:620px){body[data-appearance] .app-sidebar{align-items:flex-start;flex-direction:column;gap:10px;padding:11px 14px 9px}.sidebar-nav{width:100%}.nav-item{font-size:11px}.app-main-shell{padding:0 15px}body[data-appearance] .app-topbar{align-items:flex-start;flex-direction:column;gap:12px;padding:19px 0 16px}.header-actions{width:100%}.command-open{flex:1;justify-content:space-between}body[data-appearance] .shell.app-content{padding-top:22px}.reference-grid{grid-template-columns:1fr}.settings-section{grid-template-columns:1fr;gap:12px}.shortcut-list>div{align-items:flex-start;flex-direction:column;gap:6px;padding:10px 0}.toast-region{right:12px;bottom:12px}}
     @media(prefers-reduced-motion:reduce){.toast,.toast.leaving{animation:none!important;transition:none!important}}
 
@@ -624,7 +624,7 @@
     </aside>
     <div class="app-main-shell">
       <header class="app-topbar">
-        <div class="page-heading"><div class="eyebrow">HOOKSTORM WORKSPACE</div><h1 id="page-title">Start</h1><p class="subhead" id="page-subtitle">Your local webhook testing workspace</p></div>
+        <div class="page-heading"><div class="eyebrow">HOOKSTORM WORKSPACE</div><h1 id="page-title" tabindex="-1">Start</h1><p class="subhead" id="page-subtitle">Your local webhook testing workspace</p></div>
         <div class="header-actions">
           <button class="command-open" id="command-open" type="button" aria-label="Open command palette"><span class="command-open-label">Search or jump to…</span><kbd>Ctrl K</kbd></button>
           <button class="lang-toggle" id="language-toggle" type="button" aria-label="Switch language to Russian">RU</button>
@@ -716,21 +716,21 @@
             <div class="field-help">Give this scenario a recognizable name. It will be saved as a YAML file.</div>
             <div class="subsection-title">Events</div>
             <div id="scenario-builder-events" class="scenario-events">
-              <section class="builder-event" data-event-card>
+              <section class="builder-event" id="scenario-builder-event-initial" data-event-card>
                 <div class="form-grid">
-                  <div><label>Event type</label><input data-field="event-type" type="text" maxlength="256" value="order.created" required><div class="field-help">Use the event name your receiver expects, for example order.created.</div></div>
-                  <div><label>Event ID</label><input data-field="event-id" type="text" maxlength="256" value="evt_order_created_001" required><div class="field-help">Use a unique ID. Retries and duplicate deliveries keep this same ID.</div></div>
-                  <div><label>Expected HTTP status codes</label><input data-field="expect-status" type="text" value="200" placeholder="200 or 200, 201" required><div class="field-help">Responses counted as successful, usually 200 or 204.</div></div>
+                  <div><label for="scenario-builder-event-initial-event-type">Event type</label><input id="scenario-builder-event-initial-event-type" aria-describedby="scenario-builder-event-initial-event-type-help" data-field="event-type" type="text" maxlength="256" value="order.created" required><div class="field-help" id="scenario-builder-event-initial-event-type-help">Use the event name your receiver expects, for example order.created.</div></div>
+                  <div><label for="scenario-builder-event-initial-event-id">Event ID</label><input id="scenario-builder-event-initial-event-id" aria-describedby="scenario-builder-event-initial-event-id-help scenario-builder-event-initial-event-id-unique-help" data-field="event-id" type="text" maxlength="256" value="evt_order_created_001" required><div class="field-help" id="scenario-builder-event-initial-event-id-help">Use a unique ID. Retries and duplicate deliveries keep this same ID.</div></div>
+                  <div><label for="scenario-builder-event-initial-expect-status">Expected HTTP status codes</label><input id="scenario-builder-event-initial-expect-status" aria-describedby="scenario-builder-event-initial-expect-status-help" data-field="expect-status" type="text" value="200" placeholder="200 or 200, 201" required><div class="field-help" id="scenario-builder-event-initial-expect-status-help">Responses counted as successful, usually 200 or 204.</div></div>
                 </div>
-                <label>JSON payload</label>
-                <textarea data-field="payload" rows="5" spellcheck="false" required>{"order_id":"order_demo_001","amount":4990,"currency":"USD"}</textarea>
-                <div class="field-help">The sample event body sent to your receiver. Use test values, not real customer data.</div>
-                <label>Additional event headers (JSON object, optional)</label>
-                <textarea data-field="headers" rows="3" spellcheck="false" placeholder='{"X-Example-Event":"created"}'></textarea>
-                <label>Expected JSON fields (optional)</label>
-                <textarea data-field="expect-json" rows="3" spellcheck="false" placeholder='{"accepted":true}'></textarea>
-                <div class="field-help">Optional checks against fields in the JSON response returned by your receiver.</div>
-                <div class="event-actions"><span class="field-help">Event IDs must be unique within this scenario.</span><button class="secondary remove-event" type="button" disabled>Remove event</button></div>
+                <label for="scenario-builder-event-initial-payload">JSON payload</label>
+                <textarea id="scenario-builder-event-initial-payload" aria-describedby="scenario-builder-event-initial-payload-help" data-field="payload" rows="5" spellcheck="false" required>{"order_id":"order_demo_001","amount":4990,"currency":"USD"}</textarea>
+                <div class="field-help" id="scenario-builder-event-initial-payload-help">The sample event body sent to your receiver. Use test values, not real customer data.</div>
+                <label for="scenario-builder-event-initial-headers">Additional event headers (JSON object, optional)</label>
+                <textarea id="scenario-builder-event-initial-headers" data-field="headers" rows="3" spellcheck="false" placeholder='{"X-Example-Event":"created"}'></textarea>
+                <label for="scenario-builder-event-initial-expect-json">Expected JSON fields (optional)</label>
+                <textarea id="scenario-builder-event-initial-expect-json" aria-describedby="scenario-builder-event-initial-expect-json-help" data-field="expect-json" rows="3" spellcheck="false" placeholder='{"accepted":true}'></textarea>
+                <div class="field-help" id="scenario-builder-event-initial-expect-json-help">Optional checks against fields in the JSON response returned by your receiver.</div>
+                <div class="event-actions"><span class="field-help" id="scenario-builder-event-initial-event-id-unique-help">Event IDs must be unique within this scenario.</span><button class="secondary remove-event" type="button" disabled>Remove event</button></div>
               </section>
             </div>
             <button class="secondary" id="scenario-add-event" type="button">+ Add another event</button>
@@ -1421,6 +1421,25 @@
       "Review the local verification endpoint and its expected response. This check is read-only and does not change receiver state.": "Проверьте локальный endpoint и ожидаемый ответ. Проверка выполняется только для чтения и не меняет состояние приёмника.",
       "Findings": "Наблюдения",
       "No findings were reported.": "Наблюдений нет.",
+      "Investigation assembled": "Расследование собрано",
+      "Review the evidence and proof boundaries below.": "Изучите доказательства и ограничения выводов ниже.",
+      "Matching records": "Совпавших записей",
+      "Root cause": "Причина сбоя",
+      "not confirmed": "не подтверждена",
+      "Records": "Записей",
+      "Matching": "Совпадений",
+      "Returned": "Получено",
+      "Selected": "Выбрано",
+      "Source": "Источник",
+      "none": "нет",
+      "no endpoint delivery-attempt history": "история попыток доставки endpoint недоступна",
+      "No provider record was queried.": "Записи провайдера не запрашивались.",
+      "Provider selection": "Выбор провайдера",
+      "Matching runs": "Совпавших запусков",
+      "No exact local scenario link is available.": "Точная связь с локальным сценарием отсутствует.",
+      "This confirms identity linkage only, not receiver root cause.": "Это подтверждает только связь идентификаторов, но не причину сбоя у получателя.",
+      "Contradictions": "Противоречий",
+      "Divergences": "Расхождений",
       "Limitations and proof boundaries": "Ограничения и границы доказательств",
       "No limitations were listed.": "Ограничения не указаны.",
       "Recommended next steps": "Рекомендуемые следующие шаги",
@@ -1436,11 +1455,37 @@
       "No provider record was queried. Provider selection:": "Записи провайдера не запрашивались. Выбор провайдера:",
       "Local run / scenario correlation": "Связь локального запуска и сценария",
       "Evidence consistency": "Согласованность доказательств",
+      "Evidence references": "Ссылки на доказательства",
       "Receiver source coverage": "Покрытие источников приёмника",
       "Source selection and coverage": "Выбор источников и покрытие",
       "No receiver evidence sources were selected.": "Источники данных приёмника не выбраны.",
       "Observation recorded; no additional identity fields.": "Наблюдение сохранено; дополнительных идентификаторов нет.",
       "The combined timeline was truncated at the server safety limit.": "Общая временная шкала сокращена до безопасного лимита сервера.",
+      "No records matched the selected event and time window. The local run remains available above.": "Для выбранного события и временного окна записи не найдены. Локальный запуск доступен выше.",
+      "Showing the first 100 timeline entries. The source report remains bounded to 400 entries.": "Показаны первые 100 записей временной шкалы. В исходном отчёте сохранено не более 400 записей.",
+      "Source complete": "Источник полон",
+      "Source incomplete": "Источник неполон",
+      "Source completeness unknown": "Полнота источника неизвестна",
+      "Time basis": "Основа времени",
+      "Identity": "Идентификатор",
+      "Timestamp": "Временная метка",
+      "event": "событие",
+      "request": "запрос",
+      "Guarded replay": "Защищённый повторный запуск",
+      "This screen never executes replay.": "На этой странице повторный запуск не выполняется.",
+      "selected": "выбран",
+      "no_configured_sources": "нет настроенных источников",
+      "not_requested": "не запрашивался",
+      "queried": "запрошен",
+      "error": "ошибка",
+      "partial": "частично",
+      "no_match": "совпадений нет",
+      "identity_mismatch": "идентификатор не совпадает",
+      "unmatched": "не сопоставлено",
+      "ambiguous": "неоднозначно",
+      "not_configured": "не настроено",
+      "not_verified": "не проверено",
+      "Candidates": "Кандидаты",
       "Event": "Событие",
       "Read-only": "Только чтение",
       "Complete": "Полнота",
@@ -1550,7 +1595,7 @@
           const n = Number(match[2]);
           const noun = n % 10 === 1 && n % 100 !== 11 ? "событие" :
             n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14) ? "события" : "событий";
-          translated = match[1] + " · " + n + " " + noun;
+          translated = (RU_TRANSLATIONS[match[1]] || match[1]) + " · " + n + " " + noun;
         }
         match = trimmed.match(/^(.+) · invalid YAML$/);
         if (match) translated = match[1] + " · некорректный YAML";
@@ -1702,6 +1747,7 @@
       setLocalizedText($("page-title"),pageMeta[next].title);setLocalizedText($("page-subtitle"),pageMeta[next].subtitle);
     }
     function navigateToPage(page){if(!Object.prototype.hasOwnProperty.call(pageMeta,page))return;const hash="#"+page;if(window.location.hash!==hash)window.location.hash=hash;applyActivePage(page);}
+    function navigateFromCommandPalette(page){navigateToPage(page);$("page-title").focus();}
     function showToast(message,kind){
       const region=$("toast-region");if(!region)return;const toast=node("div","toast "+(kind||"info")),content=node("div","toast-message",message),close=node("button","toast-close","×");const isError=kind==="error";toast.setAttribute("role",isError?"alert":"status");toast.setAttribute("aria-live",isError?"assertive":"polite");
       close.type="button";close.setAttribute("aria-label","Dismiss notification");close.addEventListener("click",()=>toast.remove());toast.append(content,close);region.appendChild(toast);
@@ -1714,19 +1760,19 @@
     }
     function commandItemsFor(query){
       const items=[
-        {label:"Go to Start",detail:"Page",keywords:"home dashboard",action:()=>navigateToPage("start")},
-        {label:"Go to Tests",detail:"Page",keywords:"scenarios create",action:()=>navigateToPage("tests")},
-        {label:"Go to Runs",detail:"Page",keywords:"history reports",action:()=>navigateToPage("runs")},
-        {label:"Go to Debug",detail:"Page",keywords:"investigation failures",action:()=>navigateToPage("debug")},
-        {label:"Go to Help",detail:"Page",keywords:"glossary shortcuts",action:()=>navigateToPage("help")},
-        {label:"Go to Settings",detail:"Page",keywords:"preferences theme",action:()=>navigateToPage("settings")},
-        {label:"New test",detail:"Action",keywords:"create scenario",action:()=>{navigateToPage("tests");$("scenario-builder").open=true;$("scenario-builder-name").focus();}},
-        {label:"Run selected test",detail:"Action",keywords:"execute send webhook",action:()=>{if(!scenarioSelect.value||!targetInput.value.trim()){navigateToPage("tests");showToast("Choose a test in the Tests section first.","info");scenarioSelect.focus();return;}navigateToPage("tests");runButton.click();}},
-        {label:"Refresh recent data",detail:"Action",keywords:"reload update",action:()=>refreshAll()}
+        {label:"Go to Start",detail:"Page",keywords:"home dashboard главная домой старт",action:()=>navigateFromCommandPalette("start")},
+        {label:"Go to Tests",detail:"Page",keywords:"scenarios create тесты сценарий сценарии",action:()=>navigateFromCommandPalette("tests")},
+        {label:"Go to Runs",detail:"Page",keywords:"history reports история отчеты запуски",action:()=>navigateFromCommandPalette("runs")},
+        {label:"Go to Debug",detail:"Page",keywords:"investigation failures расследование сбои отладка диагностика",action:()=>navigateFromCommandPalette("debug")},
+        {label:"Go to Help",detail:"Page",keywords:"glossary shortcuts справка помощь горячие клавиши",action:()=>navigateFromCommandPalette("help")},
+        {label:"Go to Settings",detail:"Page",keywords:"preferences theme настройки предпочтения тема",action:()=>navigateFromCommandPalette("settings")},
+        {label:"New test",detail:"Action",keywords:"create scenario создать сценарий новый тест",action:()=>{navigateToPage("tests");$("scenario-builder").open=true;$("scenario-builder-name").focus();}},
+        {label:"Run selected test",detail:"Action",keywords:"execute send webhook запустить тест запуск",action:()=>{if(!scenarioSelect.value||!targetInput.value.trim()){navigateToPage("tests");showToast("Choose a test in the Tests section first.","info");scenarioSelect.focus();return;}navigateToPage("tests");runButton.click();}},
+        {label:"Refresh recent data",detail:"Action",keywords:"reload update обновить данные",action:()=>refreshAll()}
       ];
       for(const item of scenarioItems)if(item.valid)items.push({label:"Open test: "+item.name,detail:item.file,keywords:item.name+" "+item.file,action:()=>{navigateToPage("tests");scenarioSelect.value=item.file;updateRunButton();}});
       for(const item of runItems)items.push({label:"Open run: "+(item.scenario||"Run"),detail:item.run_id,keywords:(item.scenario||"")+" "+item.run_id,action:()=>{navigateToPage("runs");showRun(item.run_id);}});
-      const needle=String(query||"").trim().toLowerCase();return needle?items.filter(item=>(item.label+" "+item.detail+" "+item.keywords).toLowerCase().includes(needle)):items;
+      const needle=String(query||"").trim().toLowerCase();return needle?items.filter(item=>[item.label,localizeText(item.label),item.detail,localizeText(item.detail),item.keywords].join(" ").toLowerCase().includes(needle)):items;
     }
     function renderCommandResults(query){
       const results=$("command-results");if(!results)return;results.replaceChildren();const matches=commandItemsFor(query).slice(0,12);
@@ -2428,107 +2474,6 @@
       const integrity = receiver.evidence_integrity || {};
       const provider = data.provider_evidence || {};
       const evidence = report.evidence || {};
-      const playbook = report.investigation_playbook || null;
-      if (playbook && typeof playbook === "object") {
-        const playbookSection = node("section", "playbook-section");
-        playbookSection.setAttribute("aria-label", localizeText("Investigation playbook"));
-        playbookSection.appendChild(node("h4", "", localizeText(playbook.title || "Investigation playbook")));
-        playbookSection.appendChild(node("p", "playbook-summary", localizeText(playbook.summary || "")));
-        const playbookGroups = [
-          ["Questions to answer", playbook.questions],
-          ["Evidence to collect", playbook.evidence_to_collect],
-          ["Safe next steps", playbook.safe_next_steps]
-        ];
-        for (const [heading, entries] of playbookGroups) {
-          if (!Array.isArray(entries) || !entries.length) continue;
-          const group = node("div", "playbook-group");
-          group.appendChild(node("h5", "", localizeText(heading)));
-          const list = node("ul", "");
-          for (const entry of entries.slice(0, 8)) list.appendChild(node("li", "", localizeText(entry)));
-          group.appendChild(list);
-          playbookSection.appendChild(group);
-        }
-        playbookSection.appendChild(node("p", "playbook-proof-note", localizeText("Operator-selected checklist only. No diagnosis was inferred and no action was executed.")));
-        investigationResult.appendChild(playbookSection);
-      }
-
-      const playbook = report.investigation_playbook || null;
-      if (playbook && typeof playbook === "object") {
-        lines.push("", "## Investigation playbook", "", playbook.title || "Investigation playbook", "",
-          playbook.summary || "", "", "### Questions to answer", "");
-        for (const item of (playbook.questions || []).slice(0, 8)) lines.push("- " + item);
-        lines.push("", "### Evidence to collect", "");
-        for (const item of (playbook.evidence_to_collect || []).slice(0, 8)) lines.push("- " + item);
-        lines.push("", "### Safe next steps", "");
-        for (const item of (playbook.safe_next_steps || []).slice(0, 8)) lines.push("- " + item);
-        lines.push("", "_Operator-selected checklist; no diagnosis was inferred and no action was executed._", "");
-      }
-      const graph = data.correlation_graph || {};
-      const graphNodes = Array.isArray(graph.nodes) ? graph.nodes : [];
-      const graphEdges = Array.isArray(graph.edges) ? graph.edges : [];
-      const graphSection = node("section", "correlation-section");
-      graphSection.setAttribute("aria-label", localizeText("Identity correlation graph"));
-      const graphHeading = node("div", "correlation-heading");
-      graphHeading.appendChild(node("h4", "", localizeText("Identity correlation graph")));
-      graphHeading.appendChild(node("span", "state-tag " + (graph.status || "insufficient_evidence"), localizeText(graph.status || "insufficient_evidence")));
-      graphSection.appendChild(graphHeading);
-      graphSection.appendChild(node("p", "correlation-note", localizeText("Links show identifiers observed together in one evidence record. They do not prove causation.")));
-      if (!graphNodes.length) {
-        graphSection.appendChild(node("div", "empty", localizeText("No supported identity links are available for this investigation.")));
-      } else {
-        const nodeGrid = node("div", "correlation-nodes");
-        nodeGrid.setAttribute("role", "list");
-        nodeGrid.setAttribute("aria-label", localizeText("Observed identity nodes"));
-        for (const item of graphNodes) {
-          const card = node("article", "correlation-node");
-          card.setAttribute("role", "listitem");
-          card.appendChild(node("span", "correlation-node-type", localizeText(item.label || item.type || "Identity")));
-          card.appendChild(node("strong", "correlation-node-value", item.value || "—"));
-          card.appendChild(node("span", "correlation-node-status", localizeText(item.identity_match || "related_unverified")));
-          const meta = [
-            Array.isArray(item.sources) ? item.sources.join(", ") : "",
-            Array.isArray(item.timestamps) ? item.timestamps.join(", ") : "",
-            item.complete === true ? localizeText("complete") : item.complete === false ? localizeText("incomplete") : localizeText("completeness unknown"),
-            Array.isArray(item.evidence_refs) ? item.evidence_refs.join(", ") : ""
-          ].filter(Boolean).join(" · ");
-          card.appendChild(node("span", "correlation-node-meta", meta));
-          nodeGrid.appendChild(card);
-        }
-        graphSection.appendChild(nodeGrid);
-        const edgeHeading = node("div", "correlation-edge-heading", localizeText("Observed relationships") + " · " + graphEdges.length);
-        graphSection.appendChild(edgeHeading);
-        if (!graphEdges.length) {
-          graphSection.appendChild(node("p", "correlation-note", localizeText("No identifiers were observed together in the same source record.")));
-        } else {
-          const edgeList = node("div", "correlation-edges");
-          edgeList.setAttribute("role", "list");
-          for (const edge of graphEdges.slice(0, 100)) {
-            const row = node("div", "correlation-edge");
-            row.setAttribute("role", "listitem");
-            const left = graphNodes.find((item) => item.id === edge.from);
-            const right = graphNodes.find((item) => item.id === edge.to);
-            row.appendChild(node("span", "correlation-edge-value", (left ? left.label + ": " + left.value : edge.from)));
-            row.appendChild(node("span", "correlation-edge-arrow", "↔"));
-            row.appendChild(node("span", "correlation-edge-value", (right ? right.label + ": " + right.value : edge.to)));
-            row.appendChild(node("span", "correlation-edge-status", localizeText(edge.match_status || "related_unverified")));
-            row.appendChild(node("span", "correlation-edge-meta", [
-              (edge.sources || []).join(", "),
-              (edge.timestamps || []).join(", "),
-              (edge.evidence_refs || []).join(", ")
-            ].filter(Boolean).join(" · ")));
-            edgeList.appendChild(row);
-          }
-          graphSection.appendChild(edgeList);
-        }
-      }
-      const graphLimitations = Array.isArray(graph.limitations) ? graph.limitations : [];
-      if (graphLimitations.length) {
-        const graphNotes = node("ul", "correlation-limitations");
-        for (const item of graphLimitations.slice(0, 10)) graphNotes.appendChild(node("li", "", localizeText(item)));
-        graphSection.appendChild(graphNotes);
-      }
-      investigationResult.appendChild(graphSection);
-
       const findings = Array.isArray(report.findings) ? report.findings : [];
       const limitations = Array.isArray(report.limitations) ? report.limitations : [];
       const nextSteps = report.actions && Array.isArray(report.actions.recommended_next_steps)
@@ -2553,10 +2498,24 @@
         "- Divergences: " + (evidence.divergence_count || 0), "",
         "## Findings", ""
       ];
+      const playbook = report.investigation_playbook || null;
+      if (playbook && typeof playbook === "object") {
+        lines.push("", "## Investigation playbook", "", playbook.title || "Investigation playbook", "",
+          playbook.summary || "", "", "### Questions to answer", "");
+        for (const item of (playbook.questions || []).slice(0, 8)) lines.push("- " + item);
+        lines.push("", "### Evidence to collect", "");
+        for (const item of (playbook.evidence_to_collect || []).slice(0, 8)) lines.push("- " + item);
+        lines.push("", "### Safe next steps", "");
+        for (const item of (playbook.safe_next_steps || []).slice(0, 8)) lines.push("- " + item);
+        lines.push("", "_Operator-selected checklist; no diagnosis was inferred and no action was executed._", "");
+      }
+
       if (findings.length) {
         for (const finding of findings.slice(0, 30)) {
           lines.push("- **" + (finding.status || "observed") + "** — " +
             (finding.title || finding.id || "Finding") + ": " + (finding.detail || ""));
+          const evidenceRefs = Array.isArray(finding.evidence_refs) ? finding.evidence_refs : [];
+          if (evidenceRefs.length) lines.push("  - Evidence references: " + evidenceRefs.slice(0, 20).join(", "));
         }
       } else {
         lines.push("- No findings were reported.");
@@ -2629,10 +2588,10 @@
       investigationResult.replaceChildren();
       const report = data.investigation_report || {};
       const evidence = report.evidence || {};
-      const rootCause = report.root_cause || {};
       const state = report.status || "unconfirmed";
+      const metric = (label, value) => localizeText(label) + ": " + localizeText(value);
       const summary = node("section", "investigation-summary");
-      summary.appendChild(node("span", "state-tag " + state, state.replaceAll("_", " ")));
+      summary.appendChild(node("span", "state-tag " + state, localizeText(state).replaceAll("_", " ")));
       summary.appendChild(node("h3", "", report.headline || "Investigation assembled"));
       summary.appendChild(node("p", "", report.summary || "Review the evidence and proof boundaries below."));
       summary.appendChild(node("p", "detail-meta", "Event: " + (report.event_id || data.event_id || "—") + " · Read-only: " + (data.read_only ? "yes" : "no")));
@@ -2668,64 +2627,174 @@
       appendTextCard(
         summaryGrid,
         "Receiver evidence",
-        "Matching records: " + (receiver.matching_record_count || 0) +
-          " · Complete: " + (integrity.complete === true ? "yes" : "no") +
-          " · Root cause: " + ((receiver.root_cause || {}).confirmed ? "confirmed" : "not confirmed")
+        [
+          metric("Matching records", receiver.matching_record_count || 0),
+          metric("Complete", integrity.complete === true ? "yes" : "no"),
+          metric("Root cause", (receiver.root_cause || {}).confirmed ? "confirmed" : "not confirmed")
+        ].join(" · ")
       );
       const provider = data.provider_evidence;
       appendTextCard(
         summaryGrid,
         "Provider observation",
         provider
-          ? (provider.provider || "Provider") + " · " + (provider.status || "unknown") +
-            " · Records: " + (provider.count == null ? 0 : provider.count) +
-            (provider.delivery_attempt_history_available === false ? " · no endpoint delivery-attempt history" : "")
-          : "No provider record was queried. Provider selection: " + (((data.provider_selection || {}).status) || "disabled")
+          ? [
+              localizeText(provider.provider || "Provider"),
+              localizeText(provider.status || "unknown"),
+              metric("Records", provider.count == null ? 0 : provider.count),
+              provider.delivery_attempt_history_available === false ? localizeText("no endpoint delivery-attempt history") : ""
+            ].filter(Boolean).join(" · ")
+          : localizeText("No provider record was queried.") + " " + localizeText("Provider selection") + ": " +
+            localizeText(((data.provider_selection || {}).status) || "disabled")
       );
       const localHistory = data.local_history || {};
       const localLinks = Array.isArray(localHistory.runs) ? localHistory.runs : [];
       const correlationLabels = localLinks.map((item) => {
         const link = item.local_correlation || {};
-        return (item.kind || "run") + ": " + (link.status || "not verified");
+        return localizeText(item.kind || "run") + ": " + localizeText(link.status || "not verified");
       });
       appendTextCard(
         summaryGrid,
         "Local run / scenario correlation",
-        "Matching runs: " + (localHistory.matching_runs == null ? 0 : localHistory.matching_runs) +
-          (correlationLabels.length ? " · " + correlationLabels.join("; ") : " · no exact local scenario link available") +
-          " · This confirms identity linkage only, not receiver root cause."
+        [
+          metric("Matching runs", localHistory.matching_runs == null ? 0 : localHistory.matching_runs),
+          correlationLabels.length ? correlationLabels.join("; ") : localizeText("No exact local scenario link is available."),
+          localizeText("This confirms identity linkage only, not receiver root cause.")
+        ].join(" · ")
       );
       appendTextCard(
         summaryGrid,
         "Evidence consistency",
-        (evidence.consistency_status || "insufficient_evidence") +
-          " · Contradictions: " + (evidence.contradiction_count || 0) +
-          " · Divergences: " + (evidence.divergence_count || 0)
+        [
+          localizeText(evidence.consistency_status || "insufficient_evidence"),
+          metric("Contradictions", evidence.contradiction_count || 0),
+          metric("Divergences", evidence.divergence_count || 0)
+        ].join(" · ")
       );
       investigationResult.appendChild(summaryGrid);
 
+      const playbook = report.investigation_playbook || null;
+      if (playbook && typeof playbook === "object") {
+        const playbookSection = node("section", "playbook-section");
+        playbookSection.setAttribute("aria-label", localizeText("Investigation playbook"));
+        playbookSection.appendChild(node("h4", "", localizeText(playbook.title || "Investigation playbook")));
+        playbookSection.appendChild(node("p", "playbook-summary", localizeText(playbook.summary || "")));
+        const playbookGroups = [
+          ["Questions to answer", playbook.questions],
+          ["Evidence to collect", playbook.evidence_to_collect],
+          ["Safe next steps", playbook.safe_next_steps]
+        ];
+        for (const [heading, entries] of playbookGroups) {
+          if (!Array.isArray(entries) || !entries.length) continue;
+          const group = node("div", "playbook-group");
+          group.appendChild(node("h5", "", localizeText(heading)));
+          const list = node("ul", "");
+          for (const entry of entries.slice(0, 8)) list.appendChild(node("li", "", localizeText(entry)));
+          group.appendChild(list);
+          playbookSection.appendChild(group);
+        }
+        playbookSection.appendChild(node("p", "playbook-proof-note", localizeText("Operator-selected checklist only. No diagnosis was inferred and no action was executed.")));
+        investigationResult.appendChild(playbookSection);
+      }
+
+      const graph = data.correlation_graph || {};
+      const graphNodes = Array.isArray(graph.nodes) ? graph.nodes : [];
+      const graphEdges = Array.isArray(graph.edges) ? graph.edges : [];
+      const graphSection = node("section", "correlation-section");
+      graphSection.setAttribute("aria-label", localizeText("Identity correlation graph"));
+      const graphHeading = node("div", "correlation-heading");
+      graphHeading.appendChild(node("h4", "", localizeText("Identity correlation graph")));
+      graphHeading.appendChild(node("span", "state-tag " + (graph.status || "insufficient_evidence"), localizeText(graph.status || "insufficient_evidence")));
+      graphSection.appendChild(graphHeading);
+      graphSection.appendChild(node("p", "correlation-note", localizeText("Links show identifiers observed together in one evidence record. They do not prove causation.")));
+      if (!graphNodes.length) {
+        graphSection.appendChild(node("div", "empty", localizeText("No supported identity links are available for this investigation.")));
+      } else {
+        const nodeGrid = node("div", "correlation-nodes");
+        nodeGrid.setAttribute("role", "list");
+        nodeGrid.setAttribute("aria-label", localizeText("Observed identity nodes"));
+        for (const item of graphNodes) {
+          const card = node("article", "correlation-node");
+          card.setAttribute("role", "listitem");
+          card.appendChild(node("span", "correlation-node-type", localizeText(item.label || item.type || "Identity")));
+          card.appendChild(node("strong", "correlation-node-value", item.value || "—"));
+          card.appendChild(node("span", "correlation-node-status", localizeText(item.identity_match || "related_unverified")));
+          const meta = [
+            Array.isArray(item.sources) ? item.sources.join(", ") : "",
+            Array.isArray(item.timestamps) ? item.timestamps.join(", ") : "",
+            item.complete === true ? localizeText("complete") : item.complete === false ? localizeText("incomplete") : localizeText("completeness unknown"),
+            Array.isArray(item.evidence_refs) ? item.evidence_refs.join(", ") : ""
+          ].filter(Boolean).join(" · ");
+          card.appendChild(node("span", "correlation-node-meta", meta));
+          nodeGrid.appendChild(card);
+        }
+        graphSection.appendChild(nodeGrid);
+        const edgeHeading = node("div", "correlation-edge-heading", localizeText("Observed relationships") + " · " + graphEdges.length);
+        graphSection.appendChild(edgeHeading);
+        if (!graphEdges.length) {
+          graphSection.appendChild(node("p", "correlation-note", localizeText("No identifiers were observed together in the same source record.")));
+        } else {
+          const edgeList = node("div", "correlation-edges");
+          edgeList.setAttribute("role", "list");
+          for (const edge of graphEdges.slice(0, 100)) {
+            const row = node("div", "correlation-edge");
+            row.setAttribute("role", "listitem");
+            const left = graphNodes.find((item) => item.id === edge.from);
+            const right = graphNodes.find((item) => item.id === edge.to);
+            row.appendChild(node("span", "correlation-edge-value", (left ? left.label + ": " + left.value : edge.from)));
+            row.appendChild(node("span", "correlation-edge-arrow", "↔"));
+            row.appendChild(node("span", "correlation-edge-value", (right ? right.label + ": " + right.value : edge.to)));
+            row.appendChild(node("span", "correlation-edge-status", localizeText(edge.match_status || "related_unverified")));
+            row.appendChild(node("span", "correlation-edge-meta", [
+              (edge.sources || []).join(", "),
+              (edge.timestamps || []).join(", "),
+              (edge.evidence_refs || []).join(", ")
+            ].filter(Boolean).join(" · ")));
+            edgeList.appendChild(row);
+          }
+          graphSection.appendChild(edgeList);
+        }
+      }
+      const graphLimitations = Array.isArray(graph.limitations) ? graph.limitations : [];
+      if (graphLimitations.length) {
+        const graphNotes = node("ul", "correlation-limitations");
+        for (const item of graphLimitations.slice(0, 10)) graphNotes.appendChild(node("li", "", localizeText(item)));
+        graphSection.appendChild(graphNotes);
+      }
+      investigationResult.appendChild(graphSection);
+
+
       const findings = Array.isArray(report.findings) ? report.findings : [];
+      investigationResult.appendChild(node("div", "subsection-title", "Findings"));
+      const findingGrid = node("div", "investigation-grid");
       if (findings.length) {
-        investigationResult.appendChild(node("div", "subsection-title", "Findings"));
-        const findingGrid = node("div", "investigation-grid");
         for (const finding of findings.slice(0, 30)) {
           const card = node("section", "evidence-card");
-          card.appendChild(node("span", "state-tag " + (finding.status || "observed"), finding.status || "observed"));
-          card.appendChild(node("h4", "", finding.title || finding.id || "Finding"));
-          card.appendChild(node("p", "", finding.detail || ""));
+          card.appendChild(node("span", "state-tag " + (finding.status || "observed"), localizeText(finding.status || "observed")));
+          card.appendChild(node("h4", "", localizeText(finding.title || finding.id || "Finding")));
+          card.appendChild(node("p", "", localizeText(finding.detail || "")));
+          const evidenceRefs = Array.isArray(finding.evidence_refs) ? finding.evidence_refs : [];
+          if (evidenceRefs.length) {
+            card.appendChild(node("p", "detail-meta",
+              localizeText("Evidence references") + ": " + evidenceRefs.slice(0, 20).join(" · ")));
+          }
           findingGrid.appendChild(card);
         }
-        investigationResult.appendChild(findingGrid);
+      } else {
+        findingGrid.appendChild(node("div", "empty", "No findings were reported."));
       }
+      investigationResult.appendChild(findingGrid);
 
       const sourceCards = [];
       for (const source of (receiver.source_reports || [])) {
         const card = node("section", "evidence-card");
-        card.appendChild(node("h4", "", (source.name || source.source || "Receiver source") + " · " + (source.status || "unknown")));
-        card.appendChild(node("p", "", "Complete: " + (source.complete === true ? "yes" : "no") +
-          " · Matching: " + (source.matching_record_count || 0) +
-          " · Returned: " + (source.returned_record_count || 0) +
-          " · Truncated: " + (source.truncated ? "yes" : "no")));
+        card.appendChild(node("h4", "", (source.name || source.source || "Receiver source") + " · " + localizeText(source.status || "unknown")));
+        card.appendChild(node("p", "", [
+          metric("Complete", source.complete === true ? "yes" : "no"),
+          metric("Matching", source.matching_record_count || 0),
+          metric("Returned", source.returned_record_count || 0),
+          metric("Truncated", source.truncated ? "yes" : "no")
+        ].join(" · ")));
         if (source.error) card.appendChild(node("p", "", source.error));
         sourceCards.push(card);
       }
@@ -2739,47 +2808,55 @@
       const limitations = Array.isArray(report.limitations) ? report.limitations : [];
       const nextSteps = report.actions && Array.isArray(report.actions.recommended_next_steps)
         ? report.actions.recommended_next_steps : [];
-      if (limitations.length || nextSteps.length) {
-        const notesGrid = node("div", "investigation-grid");
-        const limitationCard = node("section", "evidence-card");
-        limitationCard.appendChild(node("h4", "", "Limitations and proof boundaries"));
+      const notesGrid = node("div", "investigation-grid");
+      const limitationCard = node("section", "evidence-card");
+      limitationCard.appendChild(node("h4", "", "Limitations and proof boundaries"));
+      if (limitations.length) {
         const limitationList = node("ul");
-        for (const item of limitations.slice(0, 20)) limitationList.appendChild(node("li", "", item));
+        for (const item of limitations.slice(0, 20)) limitationList.appendChild(node("li", "", localizeText(item)));
         limitationCard.appendChild(limitationList);
-        notesGrid.appendChild(limitationCard);
-        const nextCard = node("section", "evidence-card");
-        nextCard.appendChild(node("h4", "", "Recommended next steps"));
-        const nextList = node("ul");
-        for (const item of nextSteps.slice(0, 10)) nextList.appendChild(node("li", "", item));
-        nextCard.appendChild(nextList);
-        nextCard.appendChild(node("p", "", "Guarded replay: " + ((report.replay || {}).status || "not evaluated") + ". This screen never executes replay."));
-        notesGrid.appendChild(nextCard);
-        investigationResult.appendChild(notesGrid);
+      } else {
+        limitationCard.appendChild(node("p", "", "No limitations were listed."));
       }
+      notesGrid.appendChild(limitationCard);
+      const nextCard = node("section", "evidence-card");
+      nextCard.appendChild(node("h4", "", "Recommended next steps"));
+      if (nextSteps.length) {
+        const nextList = node("ul");
+        for (const item of nextSteps.slice(0, 10)) nextList.appendChild(node("li", "", localizeText(item)));
+        nextCard.appendChild(nextList);
+      } else {
+        nextCard.appendChild(node("p", "", "No next steps were listed."));
+      }
+      nextCard.appendChild(node("p", "", localizeText("Guarded replay") + ": " +
+        localizeText((report.replay || {}).status || "not evaluated") + ". " +
+        localizeText("This screen never executes replay.")));
+      notesGrid.appendChild(nextCard);
+      investigationResult.appendChild(notesGrid);
 
       const sourceSelection = data.source_selection || {};
       const providerSelection = data.provider_selection || {};
       const selectionGrid = node("div", "investigation-grid");
       const sourceSelectionCard = node("section", "evidence-card");
-      sourceSelectionCard.appendChild(node("h4", "", "Receiver source selection · " + (sourceSelection.status || sourceSelection.mode || "unknown")));
+      sourceSelectionCard.appendChild(node("h4", "", "Receiver source selection · " + localizeText(sourceSelection.status || sourceSelection.mode || "unknown")));
       const selectedNames = Array.isArray(sourceSelection.selected) ? sourceSelection.selected : [];
       sourceSelectionCard.appendChild(node("p", "", selectedNames.length
-        ? "Selected: " + selectedNames.join(", ")
+        ? localizeText("Selected") + ": " + selectedNames.join(", ")
         : "No receiver evidence sources were selected."));
       const skippedSources = Array.isArray(sourceSelection.skipped) ? sourceSelection.skipped : [];
       if (skippedSources.length) {
         const skippedList = node("ul");
         for (const skipped of skippedSources.slice(0, 10)) {
-          skippedList.appendChild(node("li", "", (skipped.source || "Source") + ": " + (skipped.reason || "Not selected")));
+          skippedList.appendChild(node("li", "", localizeText(skipped.source || "Source") + ": " + localizeText(skipped.reason || "Not selected")));
         }
         sourceSelectionCard.appendChild(skippedList);
       }
       selectionGrid.appendChild(sourceSelectionCard);
       const providerSelectionCard = node("section", "evidence-card");
-      providerSelectionCard.appendChild(node("h4", "", "Provider source selection · " + (providerSelection.status || providerSelection.mode || "unknown")));
-      providerSelectionCard.appendChild(node("p", "", "Selected: " + (providerSelection.selected || "none") +
+      providerSelectionCard.appendChild(node("h4", "", "Provider source selection · " + localizeText(providerSelection.status || providerSelection.mode || "unknown")));
+      providerSelectionCard.appendChild(node("p", "", localizeText("Selected") + ": " + localizeText(providerSelection.selected || "none") +
         (Array.isArray(providerSelection.candidates) && providerSelection.candidates.length
-          ? " · Candidates: " + providerSelection.candidates.join(", ")
+          ? " · " + localizeText("Candidates") + ": " + providerSelection.candidates.join(", ")
           : "")));
       if (providerSelection.reason) providerSelectionCard.appendChild(node("p", "", providerSelection.reason));
       selectionGrid.appendChild(providerSelectionCard);
@@ -2787,7 +2864,7 @@
       investigationResult.appendChild(selectionGrid);
 
       const timeline = Array.isArray(data.timeline) ? data.timeline : [];
-      investigationResult.appendChild(node("div", "subsection-title", "Unified timeline · " + timeline.length + " event(s)"));
+      investigationResult.appendChild(node("div", "subsection-title", localizeText("Unified timeline") + " · " + timeline.length + " event(s)"));
       if (!timeline.length) {
         investigationResult.appendChild(node("div", "empty", "No records matched the selected event and time window. The local run remains available above."));
       } else {
@@ -2796,25 +2873,25 @@
           const entry = node("div", "timeline-entry");
           entry.appendChild(node("div", "timeline-time", item.timestamp || "Timestamp unavailable"));
           const detail = node("div");
-          const title = [item.kind, item.source].filter(Boolean).join(" · ") || "Evidence record";
+          const title = [item.kind, item.source].filter(Boolean).map((value) => localizeText(value)).join(" · ") || "Evidence record";
           detail.appendChild(node("div", "timeline-title", title));
           const identity = [
             item.provider || "",
             item.event_type || "",
-            item.event_id ? ("event " + item.event_id) : "",
-            item.provider_delivery_id ? ("delivery " + item.provider_delivery_id) : "",
-            item.request_id ? ("request " + item.request_id) : "",
+            item.event_id ? (localizeText("event") + " " + item.event_id) : "",
+            item.provider_delivery_id ? (localizeText("delivery") + " " + item.provider_delivery_id) : "",
+            item.request_id ? (localizeText("request") + " " + item.request_id) : "",
             item.status_code != null ? ("HTTP " + item.status_code) : "",
-            item.outcome || "",
+            localizeText(item.outcome || ""),
             item.error_code || "",
-            item.passed === true ? "PASS" : item.passed === false ? "FAIL" : "",
+            item.passed === true ? localizeText("PASS") : item.passed === false ? localizeText("FAIL") : "",
           ].filter(Boolean).join(" · ");
           detail.appendChild(node("div", "timeline-meta", identity || "Observation recorded; no additional identity fields."));
           const provenance = [
-            item.timestamp_basis ? ("Time basis: " + item.timestamp_basis) : "",
-            item.source_complete === true ? "Source complete" : item.source_complete === false ? "Source incomplete" : "Source completeness unknown",
-            item.identity_match ? ("Identity: " + item.identity_match) : "",
-            item.timestamp_status ? ("Timestamp: " + item.timestamp_status) : "",
+            item.timestamp_basis ? (localizeText("Time basis") + ": " + localizeText(item.timestamp_basis)) : "",
+            localizeText(item.source_complete === true ? "Source complete" : item.source_complete === false ? "Source incomplete" : "Source completeness unknown"),
+            item.identity_match ? (localizeText("Identity") + ": " + localizeText(item.identity_match)) : "",
+            item.timestamp_status ? (localizeText("Timestamp") + ": " + localizeText(item.timestamp_status)) : "",
           ].filter(Boolean).join(" · ");
           if (provenance) detail.appendChild(node("div", "timeline-meta", provenance));
           if (item.diagnosis && item.diagnosis.next_step) detail.appendChild(node("div", "timeline-meta", item.diagnosis.next_step));
@@ -3014,8 +3091,10 @@
       }
     }
 
-    runButton.addEventListener("click", async () => {
+    runButton.addEventListener("click", async (event) => {
       if (!scenarioSelect.value || !targetInput.value.trim()) return;
+      const focusAtRunStart = document.activeElement;
+      const restoreKeyboardFocus = event.detail === 0 && document.activeElement === runButton;
       runButton.disabled = true;
       lastSetupRunSuccess = null;
       updateSetupChecklist();
@@ -3044,6 +3123,7 @@
       } finally {
         window.clearInterval(progressTimer);
         updateRunButton();
+        if (restoreKeyboardFocus && !runButton.disabled && (document.activeElement === document.body || document.activeElement === focusAtRunStart)) runButton.focus();
       }
     });
 
@@ -3159,7 +3239,7 @@
       container.hidden = false;
     }
 
-    async function checkLocalReceiver(includeScenario) {
+    async function checkLocalReceiver(includeScenario, activationEvent) {
       const target = targetInput.value.trim();
       const scenario = scenarioSelect.value;
       const button = includeScenario ? $("setup-preflight") : $("check-receiver");
@@ -3176,6 +3256,8 @@
         scenarioSelect.focus();
         return;
       }
+      const focusAtCheckStart = document.activeElement;
+      const restoreKeyboardFocus = activationEvent?.detail === 0 && document.activeElement === button;
       button.disabled = true;
       lastReceiverReachable = null;
       setReceiverStatus("checking", "Not checked yet");
@@ -3209,11 +3291,12 @@
         showStatus(error.message, "error");
       } finally {
         button.disabled = false;
+        if (restoreKeyboardFocus && (document.activeElement === document.body || document.activeElement === focusAtCheckStart)) button.focus();
       }
     }
 
-    $("check-receiver").addEventListener("click", () => checkLocalReceiver(false));
-    $("setup-preflight").addEventListener("click", () => checkLocalReceiver(true));
+    $("check-receiver").addEventListener("click", (event) => checkLocalReceiver(false, event));
+    $("setup-preflight").addEventListener("click", (event) => checkLocalReceiver(true, event));
     $("setup-choose-scenario").addEventListener("click", () => {
       navigateToPage("tests");
       scenarioSelect.focus();
@@ -3232,6 +3315,7 @@
         return;
       }
       navigateToPage("tests");
+      runButton.focus();
       runButton.click();
     });
     scenarioSelect.addEventListener("change", () => {
@@ -3251,6 +3335,7 @@
     });
 
     let nextScenarioEventNumber = 2;
+    let nextScenarioEventCardNumber = 1;
 
     function updateEventRemoveButtons() {
       const cards = Array.from($("scenario-builder-events").querySelectorAll("[data-event-card]"));
@@ -3259,14 +3344,18 @@
 
     function addScenarioEventCard(initial) {
       const data = initial || {};
+      const focusNewEvent = initial == null;
       const container = $("scenario-builder-events");
       const card = node("section", "builder-event");
+      card.id = "scenario-builder-event-" + nextScenarioEventCardNumber++;
       card.dataset.eventCard = "1";
       const grid = node("div", "form-grid");
       const addInput = (labelText, field, value, type) => {
         const wrap = node("div");
         const label = node("label", "", labelText);
         const input = node("input");
+        input.id = card.id + "-" + field;
+        label.htmlFor = input.id;
         input.type = type || "text";
         input.maxLength = 256;
         input.required = true;
@@ -3284,20 +3373,30 @@
         ["expect-status", "Responses counted as successful, usually 200 or 204."]
       ];
       for (const [field, message] of fieldHints) {
+        const input = grid.querySelector('[data-field="' + field + '"]');
         const hint = node("div", "field-help", message);
-        grid.querySelector('[data-field="' + field + '"]').parentElement.appendChild(hint);
+        hint.id = input.id + "-help";
+        input.setAttribute("aria-describedby", hint.id);
+        input.parentElement.appendChild(hint);
       }
       card.appendChild(grid);
       const payloadLabel = node("label", "", "JSON payload");
       const payload = node("textarea");
+      payload.id = card.id + "-payload";
+      payloadLabel.htmlFor = payload.id;
       payload.rows = 5;
       payload.spellcheck = false;
       payload.required = true;
       payload.dataset.field = "payload";
       payload.value = JSON.stringify(data.payload || {order_id:"order_demo_002",status:"updated"}, null, 2);
-      card.append(payloadLabel, payload, node("div", "field-help", "The sample event body sent to your receiver. Use test values, not real customer data."));
+      const payloadHelp = node("div", "field-help", "The sample event body sent to your receiver. Use test values, not real customer data.");
+      payloadHelp.id = payload.id + "-help";
+      payload.setAttribute("aria-describedby", payloadHelp.id);
+      card.append(payloadLabel, payload, payloadHelp);
       const headersLabel = node("label", "", "Additional event headers (JSON object, optional)");
       const headers = node("textarea");
+      headers.id = card.id + "-headers";
+      headersLabel.htmlFor = headers.id;
       headers.rows = 3;
       headers.spellcheck = false;
       headers.dataset.field = "headers";
@@ -3306,14 +3405,25 @@
       card.append(headersLabel, headers);
       const expectedLabel = node("label", "", "Expected JSON fields (optional)");
       const expected = node("textarea");
+      expected.id = card.id + "-expect-json";
+      expectedLabel.htmlFor = expected.id;
       expected.rows = 3;
       expected.spellcheck = false;
       expected.dataset.field = "expect-json";
       expected.placeholder = '{"accepted":true}';
       expected.value = data.expect_json ? JSON.stringify(data.expect_json, null, 2) : "";
-      card.append(expectedLabel, expected, node("div", "field-help", "Optional checks against fields in the JSON response returned by your receiver."));
+      const expectedHelp = node("div", "field-help", "Optional checks against fields in the JSON response returned by your receiver.");
+      expectedHelp.id = expected.id + "-help";
+      expected.setAttribute("aria-describedby", expectedHelp.id);
+      card.append(expectedLabel, expected, expectedHelp);
       const actions = node("div", "event-actions");
-      actions.appendChild(node("span", "field-help", "Event IDs must be unique."));
+      const eventIdInput = card.querySelector('[data-field="event-id"]');
+      const uniqueEventIdHelp = node("span", "field-help", "Event IDs must be unique.");
+      uniqueEventIdHelp.id = card.id + "-event-id-unique-help";
+      const eventIdDescriptions = (eventIdInput.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+      eventIdDescriptions.push(uniqueEventIdHelp.id);
+      eventIdInput.setAttribute("aria-describedby", eventIdDescriptions.join(" "));
+      actions.appendChild(uniqueEventIdHelp);
       const remove = node("button", "secondary", "Remove event");
       remove.type = "button";
       remove.className = "secondary remove-event";
@@ -3326,6 +3436,7 @@
       container.appendChild(card);
       updateEventRemoveButtons();
       translatePage(card);
+      if (focusNewEvent) card.querySelector('[data-field="event-type"]').focus();
     }
 
     function parseJsonValue(value, label) {
@@ -3445,6 +3556,9 @@
 
     $("scenario-preview").addEventListener("click", async () => {
       const button = $("scenario-preview");
+      const focusAtPreviewStart = document.activeElement;
+      const restoreKeyboardFocus = focusAtPreviewStart === button;
+      let fieldFocused = false;
       button.disabled = true;
       clearScenarioFieldErrors();
       scenarioCreateStatus("Previewing and validating the scenario…", "info");
@@ -3458,17 +3572,22 @@
         output.value = preview.yaml;
         output.hidden = false;
         scenarioCreateStatus("Scenario is valid. Preview only — no file was saved.", "success");
+        if (restoreKeyboardFocus && (document.activeElement === document.body || document.activeElement === focusAtPreviewStart)) output.focus();
       } catch (error) {
         scenarioCreateStatus(error.message, "error");
-        showScenarioFieldError(error.message);
+        fieldFocused = showScenarioFieldError(error.message);
       } finally {
         button.disabled = false;
+        if (restoreKeyboardFocus && !fieldFocused && document.activeElement === document.body) button.focus();
       }
     });
 
 $("scenario-create-form").addEventListener("submit", async (event) => {
       event.preventDefault();
       const submit = $("scenario-create-submit");
+      const focusAtSubmitStart = document.activeElement;
+      let saveCompleted = false;
+      let fieldFocused = false;
       submit.disabled = true;
       clearScenarioFieldErrors();
       scenarioCreateStatus("Validating events and delivery behavior…", "info");
@@ -3483,11 +3602,15 @@ $("scenario-create-form").addEventListener("submit", async (event) => {
         await refreshAll();
         scenarioSelect.value = created.scenario.file;
         updateRunButton();
+        updateSetupChecklist();
+        saveCompleted = true;
       } catch (error) {
         scenarioCreateStatus(error.message, "error");
-        showScenarioFieldError(error.message);
+        fieldFocused = showScenarioFieldError(error.message);
       } finally {
         submit.disabled = false;
+        if (saveCompleted && (document.activeElement === document.body || document.activeElement === focusAtSubmitStart)) scenarioSelect.focus();
+        else if (!fieldFocused && (document.activeElement === document.body || document.activeElement === focusAtSubmitStart)) submit.focus();
       }
     });
 
