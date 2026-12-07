@@ -1,5 +1,7 @@
 """Deterministic consistency checks and evidence-bounded incident explanations."""
 
+from __future__ import annotations
+
 from hookstorm.investigation_playbooks import build_investigation_playbook
 
 
