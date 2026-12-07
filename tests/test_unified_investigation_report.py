@@ -172,3 +172,22 @@ def test_unified_report_does_not_promote_insufficient_evidence_to_confirmation()
     assert report["status"] == "insufficient_evidence"
     assert report["root_cause"]["cause"] is None
     assert "confidence" not in report["root_cause"]
+
+def test_unified_report_lists_unknowns_separately_from_contradictions():
+    report = _build(status_override="incomplete", timeline_truncated=True)
+
+    unknown_ids = {item["id"] for item in report["unknowns"]}
+
+    assert "receiver_cause" in unknown_ids
+    assert "provider_delivery" in unknown_ids
+    assert "timeline_completeness" in unknown_ids
+    assert report["root_cause"]["conflicts"] == []
+    assert all(item["evidence_refs"] for item in report["unknowns"])
+
+
+def test_confirmed_receiver_cause_is_not_relabelled_as_unknown():
+    report = _build()
+
+    assert all(item["id"] != "receiver_cause" for item in report["unknowns"])
+    assert "provider_delivery" in {item["id"] for item in report["unknowns"]}
+
