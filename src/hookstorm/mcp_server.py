@@ -615,7 +615,11 @@ def create_server(
         shopify_client_id: str | None = None,
         investigation_template: str | None = None,
     ) -> dict[str, Any]:
-        """Build one evidence-bounded receiver, provider, and local-run timeline."""
+        """Build an evidence-bounded investigation; an optional template adds a checklist only.
+
+        Templates: invalid_signature, duplicate_payment_order, missed_acknowledgement,
+        ordering, timeout, downstream_failure. No template infers a diagnosis.
+        """
         build_investigation_playbook(investigation_template)
         if (run_id is None) != (scenario_path is None):
             raise ValueError("run_id and scenario_path must be supplied together")
