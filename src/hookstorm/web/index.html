@@ -624,7 +624,7 @@
     </aside>
     <div class="app-main-shell">
       <header class="app-topbar">
-        <div class="page-heading"><div class="eyebrow">HOOKSTORM WORKSPACE</div><h1 id="page-title">Start</h1><p class="subhead" id="page-subtitle">Your local webhook testing workspace</p></div>
+        <div class="page-heading"><div class="eyebrow">HOOKSTORM WORKSPACE</div><h1 id="page-title" tabindex="-1">Start</h1><p class="subhead" id="page-subtitle">Your local webhook testing workspace</p></div>
         <div class="header-actions">
           <button class="command-open" id="command-open" type="button" aria-label="Open command palette"><span class="command-open-label">Search or jump to…</span><kbd>Ctrl K</kbd></button>
           <button class="lang-toggle" id="language-toggle" type="button" aria-label="Switch language to Russian">RU</button>
@@ -716,21 +716,21 @@
             <div class="field-help">Give this scenario a recognizable name. It will be saved as a YAML file.</div>
             <div class="subsection-title">Events</div>
             <div id="scenario-builder-events" class="scenario-events">
-              <section class="builder-event" data-event-card>
+              <section class="builder-event" id="scenario-builder-event-initial" data-event-card>
                 <div class="form-grid">
-                  <div><label>Event type</label><input data-field="event-type" type="text" maxlength="256" value="order.created" required><div class="field-help">Use the event name your receiver expects, for example order.created.</div></div>
-                  <div><label>Event ID</label><input data-field="event-id" type="text" maxlength="256" value="evt_order_created_001" required><div class="field-help">Use a unique ID. Retries and duplicate deliveries keep this same ID.</div></div>
-                  <div><label>Expected HTTP status codes</label><input data-field="expect-status" type="text" value="200" placeholder="200 or 200, 201" required><div class="field-help">Responses counted as successful, usually 200 or 204.</div></div>
+                  <div><label for="scenario-builder-event-initial-event-type">Event type</label><input id="scenario-builder-event-initial-event-type" aria-describedby="scenario-builder-event-initial-event-type-help" data-field="event-type" type="text" maxlength="256" value="order.created" required><div class="field-help" id="scenario-builder-event-initial-event-type-help">Use the event name your receiver expects, for example order.created.</div></div>
+                  <div><label for="scenario-builder-event-initial-event-id">Event ID</label><input id="scenario-builder-event-initial-event-id" aria-describedby="scenario-builder-event-initial-event-id-help scenario-builder-event-initial-event-id-unique-help" data-field="event-id" type="text" maxlength="256" value="evt_order_created_001" required><div class="field-help" id="scenario-builder-event-initial-event-id-help">Use a unique ID. Retries and duplicate deliveries keep this same ID.</div></div>
+                  <div><label for="scenario-builder-event-initial-expect-status">Expected HTTP status codes</label><input id="scenario-builder-event-initial-expect-status" aria-describedby="scenario-builder-event-initial-expect-status-help" data-field="expect-status" type="text" value="200" placeholder="200 or 200, 201" required><div class="field-help" id="scenario-builder-event-initial-expect-status-help">Responses counted as successful, usually 200 or 204.</div></div>
                 </div>
-                <label>JSON payload</label>
-                <textarea data-field="payload" rows="5" spellcheck="false" required>{"order_id":"order_demo_001","amount":4990,"currency":"USD"}</textarea>
-                <div class="field-help">The sample event body sent to your receiver. Use test values, not real customer data.</div>
-                <label>Additional event headers (JSON object, optional)</label>
-                <textarea data-field="headers" rows="3" spellcheck="false" placeholder='{"X-Example-Event":"created"}'></textarea>
-                <label>Expected JSON fields (optional)</label>
-                <textarea data-field="expect-json" rows="3" spellcheck="false" placeholder='{"accepted":true}'></textarea>
-                <div class="field-help">Optional checks against fields in the JSON response returned by your receiver.</div>
-                <div class="event-actions"><span class="field-help">Event IDs must be unique within this scenario.</span><button class="secondary remove-event" type="button" disabled>Remove event</button></div>
+                <label for="scenario-builder-event-initial-payload">JSON payload</label>
+                <textarea id="scenario-builder-event-initial-payload" aria-describedby="scenario-builder-event-initial-payload-help" data-field="payload" rows="5" spellcheck="false" required>{"order_id":"order_demo_001","amount":4990,"currency":"USD"}</textarea>
+                <div class="field-help" id="scenario-builder-event-initial-payload-help">The sample event body sent to your receiver. Use test values, not real customer data.</div>
+                <label for="scenario-builder-event-initial-headers">Additional event headers (JSON object, optional)</label>
+                <textarea id="scenario-builder-event-initial-headers" data-field="headers" rows="3" spellcheck="false" placeholder='{"X-Example-Event":"created"}'></textarea>
+                <label for="scenario-builder-event-initial-expect-json">Expected JSON fields (optional)</label>
+                <textarea id="scenario-builder-event-initial-expect-json" aria-describedby="scenario-builder-event-initial-expect-json-help" data-field="expect-json" rows="3" spellcheck="false" placeholder='{"accepted":true}'></textarea>
+                <div class="field-help" id="scenario-builder-event-initial-expect-json-help">Optional checks against fields in the JSON response returned by your receiver.</div>
+                <div class="event-actions"><span class="field-help" id="scenario-builder-event-initial-event-id-unique-help">Event IDs must be unique within this scenario.</span><button class="secondary remove-event" type="button" disabled>Remove event</button></div>
               </section>
             </div>
             <button class="secondary" id="scenario-add-event" type="button">+ Add another event</button>
@@ -1702,6 +1702,7 @@
       setLocalizedText($("page-title"),pageMeta[next].title);setLocalizedText($("page-subtitle"),pageMeta[next].subtitle);
     }
     function navigateToPage(page){if(!Object.prototype.hasOwnProperty.call(pageMeta,page))return;const hash="#"+page;if(window.location.hash!==hash)window.location.hash=hash;applyActivePage(page);}
+    function navigateFromCommandPalette(page){navigateToPage(page);$("page-title").focus();}
     function showToast(message,kind){
       const region=$("toast-region");if(!region)return;const toast=node("div","toast "+(kind||"info")),content=node("div","toast-message",message),close=node("button","toast-close","×");const isError=kind==="error";toast.setAttribute("role",isError?"alert":"status");toast.setAttribute("aria-live",isError?"assertive":"polite");
       close.type="button";close.setAttribute("aria-label","Dismiss notification");close.addEventListener("click",()=>toast.remove());toast.append(content,close);region.appendChild(toast);
@@ -1714,19 +1715,19 @@
     }
     function commandItemsFor(query){
       const items=[
-        {label:"Go to Start",detail:"Page",keywords:"home dashboard",action:()=>navigateToPage("start")},
-        {label:"Go to Tests",detail:"Page",keywords:"scenarios create",action:()=>navigateToPage("tests")},
-        {label:"Go to Runs",detail:"Page",keywords:"history reports",action:()=>navigateToPage("runs")},
-        {label:"Go to Debug",detail:"Page",keywords:"investigation failures",action:()=>navigateToPage("debug")},
-        {label:"Go to Help",detail:"Page",keywords:"glossary shortcuts",action:()=>navigateToPage("help")},
-        {label:"Go to Settings",detail:"Page",keywords:"preferences theme",action:()=>navigateToPage("settings")},
-        {label:"New test",detail:"Action",keywords:"create scenario",action:()=>{navigateToPage("tests");$("scenario-builder").open=true;$("scenario-builder-name").focus();}},
-        {label:"Run selected test",detail:"Action",keywords:"execute send webhook",action:()=>{if(!scenarioSelect.value||!targetInput.value.trim()){navigateToPage("tests");showToast("Choose a test in the Tests section first.","info");scenarioSelect.focus();return;}navigateToPage("tests");runButton.click();}},
-        {label:"Refresh recent data",detail:"Action",keywords:"reload update",action:()=>refreshAll()}
+        {label:"Go to Start",detail:"Page",keywords:"home dashboard главная домой старт",action:()=>navigateFromCommandPalette("start")},
+        {label:"Go to Tests",detail:"Page",keywords:"scenarios create тесты сценарий сценарии",action:()=>navigateFromCommandPalette("tests")},
+        {label:"Go to Runs",detail:"Page",keywords:"history reports история отчеты запуски",action:()=>navigateFromCommandPalette("runs")},
+        {label:"Go to Debug",detail:"Page",keywords:"investigation failures расследование сбои отладка диагностика",action:()=>navigateFromCommandPalette("debug")},
+        {label:"Go to Help",detail:"Page",keywords:"glossary shortcuts справка помощь горячие клавиши",action:()=>navigateFromCommandPalette("help")},
+        {label:"Go to Settings",detail:"Page",keywords:"preferences theme настройки предпочтения тема",action:()=>navigateFromCommandPalette("settings")},
+        {label:"New test",detail:"Action",keywords:"create scenario создать сценарий новый тест",action:()=>{navigateToPage("tests");$("scenario-builder").open=true;$("scenario-builder-name").focus();}},
+        {label:"Run selected test",detail:"Action",keywords:"execute send webhook запустить тест запуск",action:()=>{if(!scenarioSelect.value||!targetInput.value.trim()){navigateToPage("tests");showToast("Choose a test in the Tests section first.","info");scenarioSelect.focus();return;}navigateToPage("tests");runButton.click();}},
+        {label:"Refresh recent data",detail:"Action",keywords:"reload update обновить данные",action:()=>refreshAll()}
       ];
       for(const item of scenarioItems)if(item.valid)items.push({label:"Open test: "+item.name,detail:item.file,keywords:item.name+" "+item.file,action:()=>{navigateToPage("tests");scenarioSelect.value=item.file;updateRunButton();}});
       for(const item of runItems)items.push({label:"Open run: "+(item.scenario||"Run"),detail:item.run_id,keywords:(item.scenario||"")+" "+item.run_id,action:()=>{navigateToPage("runs");showRun(item.run_id);}});
-      const needle=String(query||"").trim().toLowerCase();return needle?items.filter(item=>(item.label+" "+item.detail+" "+item.keywords).toLowerCase().includes(needle)):items;
+      const needle=String(query||"").trim().toLowerCase();return needle?items.filter(item=>[item.label,localizeText(item.label),item.detail,localizeText(item.detail),item.keywords].join(" ").toLowerCase().includes(needle)):items;
     }
     function renderCommandResults(query){
       const results=$("command-results");if(!results)return;results.replaceChildren();const matches=commandItemsFor(query).slice(0,12);
@@ -3016,8 +3017,10 @@
       }
     }
 
-    runButton.addEventListener("click", async () => {
+    runButton.addEventListener("click", async (event) => {
       if (!scenarioSelect.value || !targetInput.value.trim()) return;
+      const focusAtRunStart = document.activeElement;
+      const restoreKeyboardFocus = event.detail === 0 && document.activeElement === runButton;
       runButton.disabled = true;
       lastSetupRunSuccess = null;
       updateSetupChecklist();
@@ -3046,6 +3049,7 @@
       } finally {
         window.clearInterval(progressTimer);
         updateRunButton();
+        if (restoreKeyboardFocus && !runButton.disabled && (document.activeElement === document.body || document.activeElement === focusAtRunStart)) runButton.focus();
       }
     });
 
@@ -3161,7 +3165,7 @@
       container.hidden = false;
     }
 
-    async function checkLocalReceiver(includeScenario) {
+    async function checkLocalReceiver(includeScenario, activationEvent) {
       const target = targetInput.value.trim();
       const scenario = scenarioSelect.value;
       const button = includeScenario ? $("setup-preflight") : $("check-receiver");
@@ -3178,6 +3182,8 @@
         scenarioSelect.focus();
         return;
       }
+      const focusAtCheckStart = document.activeElement;
+      const restoreKeyboardFocus = activationEvent?.detail === 0 && document.activeElement === button;
       button.disabled = true;
       lastReceiverReachable = null;
       setReceiverStatus("checking", "Not checked yet");
@@ -3211,11 +3217,12 @@
         showStatus(error.message, "error");
       } finally {
         button.disabled = false;
+        if (restoreKeyboardFocus && (document.activeElement === document.body || document.activeElement === focusAtCheckStart)) button.focus();
       }
     }
 
-    $("check-receiver").addEventListener("click", () => checkLocalReceiver(false));
-    $("setup-preflight").addEventListener("click", () => checkLocalReceiver(true));
+    $("check-receiver").addEventListener("click", (event) => checkLocalReceiver(false, event));
+    $("setup-preflight").addEventListener("click", (event) => checkLocalReceiver(true, event));
     $("setup-choose-scenario").addEventListener("click", () => {
       navigateToPage("tests");
       scenarioSelect.focus();
@@ -3234,6 +3241,7 @@
         return;
       }
       navigateToPage("tests");
+      runButton.focus();
       runButton.click();
     });
     scenarioSelect.addEventListener("change", () => {
@@ -3253,6 +3261,7 @@
     });
 
     let nextScenarioEventNumber = 2;
+    let nextScenarioEventCardNumber = 1;
 
     function updateEventRemoveButtons() {
       const cards = Array.from($("scenario-builder-events").querySelectorAll("[data-event-card]"));
@@ -3261,14 +3270,18 @@
 
     function addScenarioEventCard(initial) {
       const data = initial || {};
+      const focusNewEvent = initial == null;
       const container = $("scenario-builder-events");
       const card = node("section", "builder-event");
+      card.id = "scenario-builder-event-" + nextScenarioEventCardNumber++;
       card.dataset.eventCard = "1";
       const grid = node("div", "form-grid");
       const addInput = (labelText, field, value, type) => {
         const wrap = node("div");
         const label = node("label", "", labelText);
         const input = node("input");
+        input.id = card.id + "-" + field;
+        label.htmlFor = input.id;
         input.type = type || "text";
         input.maxLength = 256;
         input.required = true;
@@ -3286,20 +3299,30 @@
         ["expect-status", "Responses counted as successful, usually 200 or 204."]
       ];
       for (const [field, message] of fieldHints) {
+        const input = grid.querySelector('[data-field="' + field + '"]');
         const hint = node("div", "field-help", message);
-        grid.querySelector('[data-field="' + field + '"]').parentElement.appendChild(hint);
+        hint.id = input.id + "-help";
+        input.setAttribute("aria-describedby", hint.id);
+        input.parentElement.appendChild(hint);
       }
       card.appendChild(grid);
       const payloadLabel = node("label", "", "JSON payload");
       const payload = node("textarea");
+      payload.id = card.id + "-payload";
+      payloadLabel.htmlFor = payload.id;
       payload.rows = 5;
       payload.spellcheck = false;
       payload.required = true;
       payload.dataset.field = "payload";
       payload.value = JSON.stringify(data.payload || {order_id:"order_demo_002",status:"updated"}, null, 2);
-      card.append(payloadLabel, payload, node("div", "field-help", "The sample event body sent to your receiver. Use test values, not real customer data."));
+      const payloadHelp = node("div", "field-help", "The sample event body sent to your receiver. Use test values, not real customer data.");
+      payloadHelp.id = payload.id + "-help";
+      payload.setAttribute("aria-describedby", payloadHelp.id);
+      card.append(payloadLabel, payload, payloadHelp);
       const headersLabel = node("label", "", "Additional event headers (JSON object, optional)");
       const headers = node("textarea");
+      headers.id = card.id + "-headers";
+      headersLabel.htmlFor = headers.id;
       headers.rows = 3;
       headers.spellcheck = false;
       headers.dataset.field = "headers";
@@ -3308,14 +3331,25 @@
       card.append(headersLabel, headers);
       const expectedLabel = node("label", "", "Expected JSON fields (optional)");
       const expected = node("textarea");
+      expected.id = card.id + "-expect-json";
+      expectedLabel.htmlFor = expected.id;
       expected.rows = 3;
       expected.spellcheck = false;
       expected.dataset.field = "expect-json";
       expected.placeholder = '{"accepted":true}';
       expected.value = data.expect_json ? JSON.stringify(data.expect_json, null, 2) : "";
-      card.append(expectedLabel, expected, node("div", "field-help", "Optional checks against fields in the JSON response returned by your receiver."));
+      const expectedHelp = node("div", "field-help", "Optional checks against fields in the JSON response returned by your receiver.");
+      expectedHelp.id = expected.id + "-help";
+      expected.setAttribute("aria-describedby", expectedHelp.id);
+      card.append(expectedLabel, expected, expectedHelp);
       const actions = node("div", "event-actions");
-      actions.appendChild(node("span", "field-help", "Event IDs must be unique."));
+      const eventIdInput = card.querySelector('[data-field="event-id"]');
+      const uniqueEventIdHelp = node("span", "field-help", "Event IDs must be unique.");
+      uniqueEventIdHelp.id = card.id + "-event-id-unique-help";
+      const eventIdDescriptions = (eventIdInput.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+      eventIdDescriptions.push(uniqueEventIdHelp.id);
+      eventIdInput.setAttribute("aria-describedby", eventIdDescriptions.join(" "));
+      actions.appendChild(uniqueEventIdHelp);
       const remove = node("button", "secondary", "Remove event");
       remove.type = "button";
       remove.className = "secondary remove-event";
@@ -3328,6 +3362,7 @@
       container.appendChild(card);
       updateEventRemoveButtons();
       translatePage(card);
+      if (focusNewEvent) card.querySelector('[data-field="event-type"]').focus();
     }
 
     function parseJsonValue(value, label) {
@@ -3447,6 +3482,9 @@
 
     $("scenario-preview").addEventListener("click", async () => {
       const button = $("scenario-preview");
+      const focusAtPreviewStart = document.activeElement;
+      const restoreKeyboardFocus = focusAtPreviewStart === button;
+      let fieldFocused = false;
       button.disabled = true;
       clearScenarioFieldErrors();
       scenarioCreateStatus("Previewing and validating the scenario…", "info");
@@ -3460,17 +3498,22 @@
         output.value = preview.yaml;
         output.hidden = false;
         scenarioCreateStatus("Scenario is valid. Preview only — no file was saved.", "success");
+        if (restoreKeyboardFocus && (document.activeElement === document.body || document.activeElement === focusAtPreviewStart)) output.focus();
       } catch (error) {
         scenarioCreateStatus(error.message, "error");
-        showScenarioFieldError(error.message);
+        fieldFocused = showScenarioFieldError(error.message);
       } finally {
         button.disabled = false;
+        if (restoreKeyboardFocus && !fieldFocused && document.activeElement === document.body) button.focus();
       }
     });
 
 $("scenario-create-form").addEventListener("submit", async (event) => {
       event.preventDefault();
       const submit = $("scenario-create-submit");
+      const focusAtSubmitStart = document.activeElement;
+      let saveCompleted = false;
+      let fieldFocused = false;
       submit.disabled = true;
       clearScenarioFieldErrors();
       scenarioCreateStatus("Validating events and delivery behavior…", "info");
@@ -3485,11 +3528,15 @@ $("scenario-create-form").addEventListener("submit", async (event) => {
         await refreshAll();
         scenarioSelect.value = created.scenario.file;
         updateRunButton();
+        updateSetupChecklist();
+        saveCompleted = true;
       } catch (error) {
         scenarioCreateStatus(error.message, "error");
-        showScenarioFieldError(error.message);
+        fieldFocused = showScenarioFieldError(error.message);
       } finally {
         submit.disabled = false;
+        if (saveCompleted && (document.activeElement === document.body || document.activeElement === focusAtSubmitStart)) scenarioSelect.focus();
+        else if (!fieldFocused && (document.activeElement === document.body || document.activeElement === focusAtSubmitStart)) submit.focus();
       }
     });
 

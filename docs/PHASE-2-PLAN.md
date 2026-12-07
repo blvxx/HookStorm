@@ -127,6 +127,15 @@ Record each execution in the work log using: date; OS/version; browser/version; 
 
 ## 8. Work log
 
+### 7 December 2026 — keyboard first-run and command-palette pass (partial)
+
+- Environment: Windows 10 Pro build 19045; Google Chrome 158.0.8127.108; HTML client viewport 2560 × 1313 CSS px; assistive technology: none.
+- In a clean temporary scenarios/history/evidence workspace, used the keyboard to search the Russian command palette for `главная`, `создать сценарий` and `запуски`. Each search found the expected page/action; selecting a page moved focus to its heading.
+- Created `HookStorm Keyboard Focus R5` from the generic template, previewed it, saved it and returned to the scenario selector. Preview moved focus to the YAML output. Preflight passed the scenario and local TCP checks without sending a webhook; focus returned to the preflight button. The first run completed 1/1 with HTTP 200, and focus returned to the Run button.
+- History showed the run and delivery timeline. Keyboard navigation reached the HTML, JSON and JUnit report links. The JUnit link's browser download event did not complete in Chrome automation, so saved-file behavior is still unverified.
+- For run `ae8bfb932a7e4d57a703b417f31079e7`, the three local report endpoints returned HTTP 200 with the expected MIME type, non-empty body and attachment filename; the JUnit response parsed as XML. Endpoint success does not confirm that Chrome saved a file.
+- Also verified that adding an event by keyboard focuses its event-type field, and that dynamic event controls expose their labels and help text. Screen-reader announcements, failure/recovery, narrow/touch behavior and browser report saving remain open; the keyboard-only acceptance item stays unchecked because report saving was not confirmed.
+
 ### 7 December 2026 — Windows Chrome first-run workflow completed
 
 - Environment: Windows 10 Pro build 19045; Google Chrome 158.0.8127.108; HTML client viewport 5120 × 2626 CSS px; assistive technology: none.

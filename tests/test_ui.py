@@ -1599,6 +1599,53 @@ def test_local_ui_language_and_accessibility_contract(ui_server) -> None:
     assert '.header-actions { width: 100%' in html
 
 
+def test_command_palette_search_supports_current_language_and_focuses_page(ui_server) -> None:
+    _, base_url = ui_server
+    with urlopen(base_url + "/", timeout=5) as response:
+        html = response.read().decode("utf-8")
+
+    assert '<h1 id="page-title" tabindex="-1">' in html
+    assert 'function navigateFromCommandPalette(page)' in html
+    assert 'action:()=>navigateFromCommandPalette("start")' in html
+    assert 'localizeText(item.label)' in html
+    assert 'keywords:"home dashboard главная домой старт"' in html
+
+
+def test_scenario_builder_fields_have_associated_labels_and_help(ui_server) -> None:
+    _, base_url = ui_server
+    with urlopen(base_url + "/", timeout=5) as response:
+        html = response.read().decode("utf-8")
+
+    for field in ("event-type", "event-id", "expect-status", "payload", "headers", "expect-json"):
+        field_id = f"scenario-builder-event-initial-{field}"
+        assert f'<label for="{field_id}">' in html
+        assert f'id="{field_id}"' in html
+
+    assert 'aria-describedby="scenario-builder-event-initial-event-id-help scenario-builder-event-initial-event-id-unique-help"' in html
+    assert "input.id = card.id + \"-\" + field;" in html
+    assert "label.htmlFor = input.id;" in html
+    assert 'input.setAttribute("aria-describedby", hint.id)' in html
+    assert "const focusNewEvent = initial == null;" in html
+    assert 'if (focusNewEvent) card.querySelector(\'[data-field="event-type"]\').focus();' in html
+    assert 'payloadLabel.htmlFor = payload.id;' in html
+    assert 'headersLabel.htmlFor = headers.id;' in html
+    assert 'expectedLabel.htmlFor = expected.id;' in html
+
+
+def test_first_run_actions_restore_keyboard_context(ui_server) -> None:
+    _, base_url = ui_server
+    with urlopen(base_url + "/", timeout=5) as response:
+        html = response.read().decode("utf-8")
+
+    assert "if (restoreKeyboardFocus && (document.activeElement === document.body || document.activeElement === focusAtPreviewStart)) output.focus();" in html
+    assert "if (restoreKeyboardFocus && !fieldFocused && document.activeElement === document.body) button.focus();" in html
+    assert "if (restoreKeyboardFocus && (document.activeElement === document.body || document.activeElement === focusAtCheckStart)) button.focus();" in html
+    assert "if (restoreKeyboardFocus && !runButton.disabled && (document.activeElement === document.body || document.activeElement === focusAtRunStart)) runButton.focus();" in html
+    assert "if (saveCompleted && (document.activeElement === document.body || document.activeElement === focusAtSubmitStart)) scenarioSelect.focus();" in html
+    assert "scenarioSelect.value = created.scenario.file;" in html
+    assert "updateSetupChecklist();" in html
+
+
 def test_local_ui_dynamic_status_regions_are_announced(ui_server) -> None:
     _, base_url = ui_server
     with urlopen(base_url + "/", timeout=5) as response:
