@@ -1438,7 +1438,12 @@
       "Matching runs": "Совпавших запусков",
       "No exact local scenario link is available.": "Точная связь с локальным сценарием отсутствует.",
       "This confirms identity linkage only, not receiver root cause.": "Это подтверждает только связь идентификаторов, но не причину сбоя у получателя.",
+      "Unknowns": "Неизвестные обстоятельства",
+      "No unknowns were reported.": "Неизвестные обстоятельства не выявлены.",
       "Contradictions": "Противоречий",
+      "No contradictions were reported.": "Противоречий не выявлено.",
+      "Sources": "Источники",
+      "Scope": "Область",
       "Divergences": "Расхождений",
       "Limitations and proof boundaries": "Ограничения и границы доказательств",
       "No limitations were listed.": "Ограничения не указаны.",
@@ -2835,6 +2840,67 @@
         findingGrid.appendChild(node("div", "empty", "No findings were reported."));
       }
       investigationResult.appendChild(findingGrid);
+
+      const rootCause = report.root_cause || {};
+      const appendEvidenceReferences = (card, item) => {
+        const sources = Array.isArray(item.sources) ? item.sources : [];
+        if (sources.length) {
+          card.appendChild(node("p", "detail-meta",
+            localizeText("Sources") + ": " + sources.slice(0, 10).join(", ")));
+        }
+        const references = Array.isArray(item.evidence_refs) ? item.evidence_refs : [];
+        if (references.length) {
+          card.appendChild(node("p", "detail-meta",
+            localizeText("Evidence references") + ": " + references.slice(0, 20).join(" · ")));
+        }
+      };
+
+      const unknowns = Array.isArray(report.unknowns) ? report.unknowns : [];
+      investigationResult.appendChild(node(
+        "div", "subsection-title", localizeText("Unknowns") + " · " + unknowns.length
+      ));
+      if (unknowns.length) {
+        const unknownGrid = node("div", "investigation-grid");
+        unknownGrid.setAttribute("role", "list");
+        unknownGrid.setAttribute("aria-label", localizeText("Unknowns"));
+        for (const item of unknowns.slice(0, 50)) {
+          const card = node("section", "evidence-card");
+          card.setAttribute("role", "listitem");
+          card.appendChild(node("span", "state-tag unknown", localizeText("unknown")));
+          card.appendChild(node("h4", "", localizeText(item.id || "Unknown")));
+          card.appendChild(node("p", "", localizeText(item.detail || "Not established.")));
+          appendEvidenceReferences(card, item);
+          unknownGrid.appendChild(card);
+        }
+        investigationResult.appendChild(unknownGrid);
+      } else {
+        investigationResult.appendChild(node("div", "empty", localizeText("No unknowns were reported.")));
+      }
+
+      const contradictions = Array.isArray(rootCause.conflicts) ? rootCause.conflicts : [];
+      investigationResult.appendChild(node(
+        "div", "subsection-title", localizeText("Contradictions") + " · " + contradictions.length
+      ));
+      if (contradictions.length) {
+        const contradictionGrid = node("div", "investigation-grid");
+        contradictionGrid.setAttribute("role", "list");
+        contradictionGrid.setAttribute("aria-label", localizeText("Contradictions"));
+        for (const item of contradictions.slice(0, 50)) {
+          const card = node("section", "evidence-card");
+          card.setAttribute("role", "listitem");
+          card.appendChild(node("span", "state-tag conflicting", localizeText("conflicting")));
+          card.appendChild(node("h4", "", localizeText(item.id || "Contradiction")));
+          card.appendChild(node("p", "", localizeText(item.detail || "Conflicting observations.")));
+          if (item.scope) {
+            card.appendChild(node("p", "detail-meta", localizeText("Scope") + ": " + localizeText(item.scope)));
+          }
+          appendEvidenceReferences(card, item);
+          contradictionGrid.appendChild(card);
+        }
+        investigationResult.appendChild(contradictionGrid);
+      } else {
+        investigationResult.appendChild(node("div", "empty", localizeText("No contradictions were reported.")));
+      }
 
       const sourceCards = [];
       for (const source of (receiver.source_reports || [])) {
