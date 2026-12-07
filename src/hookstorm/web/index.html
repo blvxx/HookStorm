@@ -2513,6 +2513,8 @@
         for (const finding of findings.slice(0, 30)) {
           lines.push("- **" + (finding.status || "observed") + "** — " +
             (finding.title || finding.id || "Finding") + ": " + (finding.detail || ""));
+          const evidenceRefs = Array.isArray(finding.evidence_refs) ? finding.evidence_refs : [];
+          if (evidenceRefs.length) lines.push("  - Evidence references: " + evidenceRefs.slice(0, 20).join(", "));
         }
       } else {
         lines.push("- No findings were reported.");
@@ -2770,6 +2772,11 @@
           card.appendChild(node("span", "state-tag " + (finding.status || "observed"), localizeText(finding.status || "observed")));
           card.appendChild(node("h4", "", localizeText(finding.title || finding.id || "Finding")));
           card.appendChild(node("p", "", localizeText(finding.detail || "")));
+          const evidenceRefs = Array.isArray(finding.evidence_refs) ? finding.evidence_refs : [];
+          if (evidenceRefs.length) {
+            card.appendChild(node("p", "detail-meta",
+              localizeText("Evidence references") + ": " + evidenceRefs.slice(0, 20).join(" · ")));
+          }
           findingGrid.appendChild(card);
         }
       } else {
