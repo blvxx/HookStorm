@@ -2390,6 +2390,17 @@
         investigationResult.appendChild(playbookSection);
       }
 
+      const playbook = report.investigation_playbook || null;
+      if (playbook && typeof playbook === "object") {
+        lines.push("", "## Investigation playbook", "", playbook.title || "Investigation playbook", "",
+          playbook.summary || "", "", "### Questions to answer", "");
+        for (const item of (playbook.questions || []).slice(0, 8)) lines.push("- " + item);
+        lines.push("", "### Evidence to collect", "");
+        for (const item of (playbook.evidence_to_collect || []).slice(0, 8)) lines.push("- " + item);
+        lines.push("", "### Safe next steps", "");
+        for (const item of (playbook.safe_next_steps || []).slice(0, 8)) lines.push("- " + item);
+        lines.push("", "_Operator-selected checklist; no diagnosis was inferred and no action was executed._", "");
+      }
       const graph = data.correlation_graph || {};
       const graphNodes = Array.isArray(graph.nodes) ? graph.nodes : [];
       const graphEdges = Array.isArray(graph.edges) ? graph.edges : [];
