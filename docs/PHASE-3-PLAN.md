@@ -111,3 +111,26 @@ This plan tracks implementation and acceptance evidence. A checkbox is marked co
 - Phase 3 remains **active**. Manual browser, keyboard-navigation, screen-reader, narrow-screen and bilingual acceptance has not been recorded; the incident-report acceptance checkbox remains open until those checks and the remaining report-level review are documented.
 - No GitHub Release, PyPI publication or Pages deployment was performed.
 
+### 7 December 2026 — browser investigation report now shows unknowns and contradictions
+
+- **Merged:** [PR #193](https://github.com/blvxx/HookStorm/pull/193) at [978523fe](https://github.com/blvxx/HookStorm/commit/978523fe3acc58a28672d75045b444bfcd282853).
+- The browser report now renders report-level unknowns and contradictions as separate, labelled semantic lists. Each item shows its identifier, explanation and bounded evidence references; contradictions also show scope and source names when available.
+- Added explicit empty states, Russian localization, and a Node-backed regression test for populated and empty report states. The renderer inserts untrusted report values as text nodes, not HTML.
+- All **9 check runs** passed on exact PR head `e864f1c000d25079bae92158ceec68c3097aee5f`: Linux Python 3.11–3.14, Windows, macOS, MCP, webhook integration and Windows Desktop Build.
+- The Windows Desktop Build completed lifecycle/package smoke tests, self-contained application build, packaged executable verification and per-user Inno Setup installer compilation. CI artifact [HookStorm-Windows-Desktop](https://github.com/blvxx/HookStorm/actions/runs/47857027243) was uploaded (artifact ID `16077377858`, 461,553,582 bytes; 14-day retention). This remains an unsigned review artifact, not a public release or clean-machine installation acceptance.
+- Phase 3 remains **active**. The incident-report checklist stays open until manual UI/browser and report-level acceptance is recorded. In particular, CI does not prove actual keyboard-only use, screen-reader announcements or layout behavior on real devices.
+- After merge, `main` points to `978523fe3acc58a28672d75045b444bfcd282853`. Post-merge CI and webhook workflows were started (runs [47858680670](https://github.com/blvxx/HookStorm/actions/runs/47858680670) and [47858680597](https://github.com/blvxx/HookStorm/actions/runs/47858680597)); their latest status must be checked before calling post-merge validation complete.
+- The documentation journal from [PR #192](https://github.com/blvxx/HookStorm/pull/192) was merged immediately before this UI change at [806718f1](https://github.com/blvxx/HookStorm/commit/806718f19a2ee3efb6909c0142e12bf235d0a38b).
+
+## Manual acceptance checklist — still pending
+
+Record the OS, browser and version, viewport, keyboard, and screen reader used. Do not mark an item complete from source inspection alone.
+
+- [ ] Keyboard-only: navigate to Debug and the investigation form, enter event/run/scenario, submit, reach report sections and use JSON/Markdown download controls without a pointer.
+- [ ] Focus behavior: confirm visible focus indicators, sensible tab order, no keyboard trap in menus/dialogs, and usable focus after the investigation finishes or a saved report is opened.
+- [ ] Screen reader: verify form labels, live progress/success/error messages, report headline, Unknowns and Contradictions list labels/counts, list items, scope, source names and evidence references with NVDA or VoiceOver.
+- [ ] Narrow viewports: check 320 px, 375 px, 560 px, 620 px and 900 px widths; confirm navigation, evidence cards, graph, timeline and export controls do not overlap or require unintended horizontal scrolling.
+- [ ] Bilingual content: switch EN/RU and inspect populated and empty report states, including status labels, source/identity text, unknown details, contradiction details, scope and export actions.
+- [ ] Reduced motion and zoom: enable reduced-motion preference and test browser zoom up to 200%; confirm transitions, scrolling and content remain usable.
+- [ ] Report correctness: compare visible unknowns/conflicts against the exported Markdown and JSON; confirm evidence references stay attached to the right finding and no raw payload, response body, authorization header or secret is exposed.
+
