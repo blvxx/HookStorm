@@ -16,9 +16,9 @@ This plan tracks implementation and acceptance evidence. A checkbox is marked co
 
 ### Incident explanation and playbooks
 - [ ] Incident report presents sourced facts, contradictions, confirmed receiver error, unknowns, evidence coverage and safe next steps.
-- [ ] Operator-selected playbooks for invalid signature, duplicate payment/order, missed acknowledgement, ordering, timeout and downstream failure.
-- [ ] Playbook content remains a checklist; it does not assert a cause or alter evidence.
-- [ ] Markdown and JSON exports preserve source references and proof boundaries.
+- [x] Operator-selected playbooks for invalid signature, duplicate payment/order, missed acknowledgement, ordering, timeout and downstream failure (PR #181).
+- [x] Playbook content remains a checklist; it does not assert a cause or alter evidence (PR #181).
+- [x] Markdown and JSON exports preserve source references and proof boundaries for the playbook and existing report fields (PR #181; exact per-finding source links remain in the comparison increment).
 
 ### Investigation comparison
 - [ ] Compare investigations using stable finding IDs and exact evidence references.
@@ -53,9 +53,12 @@ This plan tracks implementation and acceptance evidence. A checkbox is marked co
 - All seven CI jobs and webhook integration passed on the PR head.
 - The graph only links identifiers co-observed in a single evidence record; it does not infer causation.
 
-### 7 December 2026 — operator-selected playbooks (PR in progress)
+### 7 December 2026 — operator-selected playbooks merged
 
 - Added six static, operator-selected checklists.
 - Added optional MCP/UI selection, report metadata and Markdown export.
 - The selected playbook explicitly records `selection=operator_selected`, `diagnosis=not_inferred` and `read_only=true`.
-- CI validation pending; do not mark this slice complete until the full acceptance gate passes.
+- PR #181 merged at [9a1058a4](https://github.com/blvxx/HookStorm/commit/9a1058a45c7139d25e7ea5a0ce5ca9f85c91ae90).
+- All seven CI jobs passed on final PR head `03cc7b86934f0e2fd2ab868cc0338effa3db365a`, including MCP, Linux/Python 3.11–3.14, Windows and macOS package smoke tests.
+- Webhook integration run [47722193506](https://github.com/blvxx/HookStorm/actions/runs/47722193506) passed.
+- Windows desktop workflow run [47722193468](https://github.com/blvxx/HookStorm/actions/runs/47722193468) had passed app build and executable verification; installer compilation was still running when PR #181 was merged. Track the installer result separately; it is not represented as a completed release artifact.
