@@ -108,10 +108,12 @@ Implementation plan and baseline audit: [PHASE-2-PLAN.md](PHASE-2-PLAN.md).
 
 ### Phase 3 — Investigation 2.0
 
+Implementation plan and execution log: [PHASE-3-PLAN.md](PHASE-3-PLAN.md).
+
 **Goal:** make event investigation visual, explainable and source-grounded.
 
 - [ ] Unified timeline for provider, receiver, local run and trace observations.
-- [ ] Correlation graph for event ID, provider delivery ID, request ID, trace ID and local run ID.
+- [x] Correlation graph for event ID, provider delivery ID, request ID, trace ID and local run ID (PR #180; evidence-linked, bounded, and read-only).
 - [ ] Show source, timestamp, completeness, identity match and limitations for every evidence item.
 - [ ] Distinguish consistent, conflicting, incomplete and insufficient-evidence states.
 - [ ] Do not invent a confidence score without a validated method.
@@ -321,3 +323,16 @@ A task is done only when the applicable items are satisfied:
 - Follow-up Phase 2 work adds keyboard focus visibility, language-toggle state and responsive layout regression coverage.
 
 - [x] Add conservative next-step guidance for failed read-only receiver verification, covering authentication, missing route, rate limiting, server errors, timeout/connection, unexpected status and JSON mismatch.
+
+
+### 7 December 2026 — Phase 3 correlation graph merged
+
+- **CI-verified and merged:** [PR #180](https://github.com/blvxx/HookStorm/pull/180) adds the bounded evidence-linked identity graph for event, provider delivery, request, trace and local run IDs.
+- Edges represent identifiers observed together in one evidence record, never causation. The graph retains source, timestamp, completeness and evidence references; missing identifiers are not synthesized.
+- The UI model, accessible responsive browser presentation and Markdown export include the graph. Regression tests cover identity conflicts, exact local-run links, privacy boundaries and output bounds.
+- All seven CI jobs passed on the final PR head, including Windows, macOS, Python 3.11–3.14 and MCP tools; webhook integration passed.
+- Merge commit: [016ea44d](https://github.com/blvxx/HookStorm/commit/016ea44da7dd889f7b7b78f74fc7fe7be4299321).
+- Main CI run [47721080986](https://github.com/blvxx/HookStorm/actions/runs/47721080986) is running; webhook scenario run [47721081000](https://github.com/blvxx/HookStorm/actions/runs/47721081000) passed.
+- The manual first-run browser/accessibility gate in Phase 2 remains open until performed on a real browser and assistive technology.
+
+**Next Phase 3 increment:** operator-selected incident playbooks for invalid signatures, duplicate payment/order, missed acknowledgements, event ordering, timeouts and downstream failures. A playbook is a checklist only; it must never infer a diagnosis or execute an action.

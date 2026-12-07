@@ -36,6 +36,7 @@ from hookstorm.investigation_analysis import (
     build_root_cause_explanation,
     build_unified_investigation_report,
 )
+from hookstorm.investigation_playbooks import build_investigation_playbook
 from hookstorm.mcp_correlations import (
     _correlate_github_delivery,
     _correlate_shopify_delivery,
@@ -612,8 +613,14 @@ def create_server(
         shopify_status: str | None = "failure",
         shopify_store: str | None = None,
         shopify_client_id: str | None = None,
+        investigation_template: str | None = None,
     ) -> dict[str, Any]:
-        """Build one evidence-bounded receiver, provider, and local-run timeline."""
+        """Build an evidence-bounded investigation; an optional template adds a checklist only.
+
+        Templates: invalid_signature, duplicate_payment_order, missed_acknowledgement,
+        ordering, timeout, downstream_failure. No template infers a diagnosis.
+        """
+        build_investigation_playbook(investigation_template)
         if (run_id is None) != (scenario_path is None):
             raise ValueError("run_id and scenario_path must be supplied together")
         if (
@@ -1386,6 +1393,7 @@ def create_server(
                 "limit_per_source": query.limit,
             },
             proof_boundaries=proof_boundaries,
+            investigation_template=investigation_template,
         )
         return {
             "event_id": query.event_id,

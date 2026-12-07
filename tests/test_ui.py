@@ -98,6 +98,11 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         assert "Identity correlation graph" in html
         assert "correlation_graph" in html
         assert "correlation-edges" in html
+        assert 'lines.push("", "## Investigation playbook"' in html
+        assert 'id="investigation-template"' in html
+        assert "Investigation playbook" in html
+        assert "Operator-selected checklist only." in html
+        assert 'playbook.evidence_to_collect' in html
         assert 'aria-label", localizeText("Identity correlation graph")' in html
         assert 'lines.push("", "## Identity correlation graph", "")' in html
         assert "Start with three small steps" in html
@@ -1152,6 +1157,7 @@ def test_local_ui_exposes_sanitized_read_only_mcp_investigation(ui_server, tmp_p
                 "shopify_since": "6h",
                 "shopify_until": "2h",
                 "shopify_status": "any",
+                "investigation_template": "timeout",
             }
         ).encode("utf-8"),
         headers={
@@ -1171,6 +1177,7 @@ def test_local_ui_exposes_sanitized_read_only_mcp_investigation(ui_server, tmp_p
     assert investigation["correlation_graph"]["anchor_event_id"] == "evt_ui_local_001"
     assert investigation["correlation_graph"]["nodes"][0]["type"] == "event_id"
     assert investigation["correlation_graph"]["read_only"] is True
+    assert calls[0]["investigation_template"] == "timeout"
     assert "do-not-return-this-record" not in json.dumps(investigation)
     assert "do-not-return-provider-payload" not in json.dumps(investigation)
     assert "do-not-return-body" not in json.dumps(investigation)

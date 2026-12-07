@@ -903,12 +903,15 @@ def build_unified_investigation_report(
     timeline_truncated: bool,
     query_window: dict[str, object],
     proof_boundaries: dict[str, object],
+    investigation_template: str | None = None,
 ) -> dict[str, object]:
     """Build a bounded, versioned incident summary from existing deterministic evidence.
 
     This is a presentation layer only: it does not infer new causes, alter source
     evidence, execute replay, or expose payloads, headers, response bodies, or secrets.
     """
+    from hookstorm.investigation_playbooks import build_investigation_playbook
+
     receiver = _dict(receiver_evidence)
     receiver_integrity = _dict(receiver.get("evidence_integrity"))
     provider = _dict(provider_evidence)
@@ -916,6 +919,7 @@ def build_unified_investigation_report(
     consistency = _dict(consistency_report)
     root = _dict(root_cause_explanation)
     replay = _dict(replay_recommendation)
+    playbook = build_investigation_playbook(investigation_template)
     provider_attempts = _list(provider.get("records"))
 
     status = root.get("status")
@@ -1148,6 +1152,7 @@ def build_unified_investigation_report(
             "conflicts": contradictions,
         },
         "findings": findings[:100],
+        "investigation_playbook": playbook,
         "evidence": {
             "consistency_status": consistency.get("status", "insufficient_evidence"),
             "receiver_integrity": {
