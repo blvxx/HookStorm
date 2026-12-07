@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Refresh the English and Russian first-run guides around source installation and the one-command quickstart; make the local commit-then-drop example the primary demo.
+
+- Use portable text status labels and separators in CLI summaries so legacy Windows console encodings do not break a successful run.
+
 - Align the Windows installer fallback version with the Python package and test that they do not drift.
 
 - Add conservative bilingual next-step guidance when read-only receiver-state verification fails.
