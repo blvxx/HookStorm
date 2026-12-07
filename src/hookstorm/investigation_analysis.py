@@ -1148,7 +1148,6 @@ def build_unified_investigation_report(
         or "This report summarizes the selected evidence without inferring beyond its proof boundaries.",
         "root_cause": {
             "status": status,
-            "confidence": "high" if status == "confirmed" and cause else "not_assigned",
             "cause": cause or None,
             "confirmed_facts": [
                 _dict(item) for item in _list(root.get("confirmed_facts"))
