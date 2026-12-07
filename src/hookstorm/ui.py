@@ -25,7 +25,6 @@ from hookstorm.config import (
     validate_scenario,
 )
 from hookstorm.doctor import build_preflight_document, run_preflight
-from hookstorm.investigation_playbooks import build_investigation_playbook
 from hookstorm.history import (
     HistoryError,
     compare_investigations,
@@ -37,6 +36,7 @@ from hookstorm.history import (
     save_investigation,
     save_run,
 )
+from hookstorm.investigation_playbooks import build_investigation_playbook
 from hookstorm.report import render_html, render_json, render_junit
 from hookstorm.runner import run_scenario
 from hookstorm.scaffold import template_defaults
