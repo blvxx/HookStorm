@@ -108,6 +108,8 @@ Implementation plan and baseline audit: [PHASE-2-PLAN.md](PHASE-2-PLAN.md).
 
 ### Phase 3 — Investigation 2.0
 
+Implementation plan and execution log: [PHASE-3-PLAN.md](PHASE-3-PLAN.md).
+
 **Goal:** make event investigation visual, explainable and source-grounded.
 
 - [ ] Unified timeline for provider, receiver, local run and trace observations.
