@@ -1305,6 +1305,13 @@ def create_server(
             and isinstance(provider_evidence.get("identity_match"), bool)
             else None
         )
+        if isinstance(provider_evidence, dict):
+            provider_source_name = provider_evidence.get("source")
+            if isinstance(provider_source_name, str) and provider_source_name:
+                provider_complete = provider_evidence.get("complete")
+                source_completeness[provider_source_name] = (
+                    provider_complete if isinstance(provider_complete, bool) else None
+                )
         timeline = _annotate_timeline_provenance(
             timeline,
             source_completeness=source_completeness,
