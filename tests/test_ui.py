@@ -212,6 +212,12 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         assert '"retry_after_limit"' in html
         assert '"Suggested next step"' in html
         assert "function renderHistoryError(error)" in html
+        assert "function renderStartupError()" in html
+        assert "function clearMainStatus()" in html
+        assert 'renderStartupError();' in html
+        assert "Check that the local HookStorm process is running, then try again." in html
+        assert '"Try again": "Повторить"' in html
+        assert 'retry.addEventListener("click", () => {' in html
         assert 'state.setAttribute("role", "alert")' in html
         assert "No runs yet" in html
         assert "Try again" in html
