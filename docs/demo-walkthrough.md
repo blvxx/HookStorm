@@ -1,6 +1,6 @@
 # End-to-end HookStorm demo
 
-This walkthrough turns the existing local examples into a repeatable product demonstration: a real local receiver rejects an invalid signature, writes one sanitized structured evidence record, and the MCP investigation tool assembles a versioned report from that record and HookStorm's local run history.
+This walkthrough has a short local path and an optional advanced investigation. First run the reliability self-test, then reproduce a commit-then-drop failure and verify the receiver's state. The remaining steps show how a signature rejection can be investigated with structured local evidence and MCP.
 
 No provider credentials, production endpoint, paid service, or external delivery API is required.
 
@@ -15,7 +15,58 @@ hookstorm demo --format html --output hookstorm-demo-report.html
 
 This starts a temporary loopback-only receiver, exercises a retry and duplicate delivery, and writes a self-contained HTML report. Open the report in a browser. No external endpoint is contacted by this command.
 
-## 2. Start the example receiver with structured evidence enabled
+## 2. Primary demo: ambiguous acknowledgement and idempotency
+
+Start the example receiver in one terminal.
+
+**Windows PowerShell:**
+
+~~~powershell
+.\.venv\Scripts\python.exe examples\receiver.py
+~~~
+
+**macOS / Linux:**
+
+~~~bash
+python examples/receiver.py
+~~~
+
+From the repository root in a second terminal, validate and run the scenario:
+
+**Windows PowerShell:**
+
+~~~powershell
+.\.venv\Scripts\hookstorm.exe validate examples\commit-then-drop.yaml
+.\.venv\Scripts\hookstorm.exe run examples\commit-then-drop.yaml --target http://127.0.0.1:8000/webhook/commit-then-drop --format html --output commit-then-drop-report.html
+~~~
+
+**macOS / Linux:**
+
+~~~bash
+hookstorm validate examples/commit-then-drop.yaml
+hookstorm run examples/commit-then-drop.yaml --target http://127.0.0.1:8000/webhook/commit-then-drop --format html --output commit-then-drop-report.html
+~~~
+
+The receiver commits the event, drops the first HTTP acknowledgement, then receives the same event on retry. The scenario expects the retry response and checks the receiver's read-only state probe. The report should show processed_events: 1, even though the receiver saw the event twice. This demonstrates the sample receiver's idempotency behavior; it does not guarantee that another application's database implements atomic idempotency.
+
+Open commit-then-drop-report.html to inspect the two attempts and the passing business-state verification. To see the exact state count, copy the History ID printed by HookStorm and query the local receiver:
+
+**Windows PowerShell:**
+
+~~~powershell
+$runId = "<History ID printed by HookStorm>"
+Invoke-RestMethod -Uri http://127.0.0.1:8000/__hookstorm/state -Headers @{ "X-HookStorm-Run" = $runId }
+~~~
+
+**macOS / Linux:**
+
+~~~bash
+curl -H "X-HookStorm-Run: <History ID printed by HookStorm>" http://127.0.0.1:8000/__hookstorm/state
+~~~
+
+The response should contain processed_events: 1 after two deliveries. This demonstrates the sample receiver's idempotency behavior; it does not guarantee that another application's database implements atomic idempotency. No production service or provider account is involved.
+
+## 3. Start the example receiver with structured evidence enabled
 
 Install the optional MCP extra as well:
 
@@ -45,7 +96,7 @@ python examples/receiver.py
 
 The receiver listens only on 127.0.0.1:8000. The secret above is a throwaway local demo value; never reuse it in an application.
 
-## 3. Trigger a signature rejection and save the local run
+## 4. Trigger a signature rejection and save the local run
 
 **macOS / Linux (Terminal 2):**
 
@@ -71,7 +122,7 @@ The scenario intentionally sends an invalid HMAC. The receiver returns HTTP 401 
 
 The sample event identity is evt_invoice_007. Its receiver-side provider label is generic, and the demo receiver uses that event ID as the delivery ID when no provider-specific delivery header applies.
 
-## 4. Open the MCP Inspector and investigate the event
+## 5. Open the MCP Inspector and investigate the event
 
 **macOS / Linux (Terminal 3):**
 
@@ -122,28 +173,15 @@ Do not pass only one of these two fields; HookStorm requires them together. Leav
 
 Expected result: the detailed receiver evidence confirms the allowlisted signature_invalid code for the exact event and delivery ID. The additive investigation_report returns schema_version: 1, a confirmed status, the receiver-side cause and proof boundary, evidence/source details, timeline completeness, and next steps. The report is read-only; it does not replay the event or contact a provider.
 
-## 5. Optional: show ambiguous acknowledgement and idempotency
-
-In another clean run, start python examples/receiver.py without requiring signature configuration and execute:
-
-~~~bash
-hookstorm validate examples/commit-then-drop.yaml
-hookstorm run examples/commit-then-drop.yaml \
-  --target http://127.0.0.1:8000/webhook/commit-then-drop \
-  --format html --output commit-then-drop-report.html
-~~~
-
-The receiver commits the event, drops the first HTTP acknowledgement, then receives the same event on retry. The scenario checks that the business effect was applied only once. This is a local reproduction, not a guarantee that every external receiver implements atomic idempotency.
-
-## 6. Suggested 90-second recording
+## 6. Suggested 60–90 second recording
 
 | Time | Screen | Narration / proof |
 |---|---|---|
-| 0–10s | README title and CLI command | “Webhook happy-path tests miss retries, duplicates, and ambiguous acknowledgements.” |
-| 10–25s | hookstorm demo terminal and HTML report | Show one retry and one duplicate in a local run. |
-| 25–45s | Example receiver terminal and invalid-signature report | Show the receiver rejecting an invalid HMAC and writing structured evidence. |
-| 45–70s | MCP Inspector result | Show the exact event filter, confirmed receiver code, and versioned investigation_report. |
-| 70–85s | Report proof boundary / replay status | Emphasize that provider observations are separate, replay is not automatic, and the tool is read-only. |
-| 85–90s | Repository and quickstart link | “Run the demo locally and try it against your own receiver.” |
+| 0–10s | README quickstart and the local receiver | “Happy-path checks miss what happens after an acknowledgement is lost.” |
+| 10–35s | commit-then-drop run | Show the first response being dropped and the retry using the same event. |
+| 35–50s | HTML report and state verification | Show processed_events: 1 after two deliveries. |
+| 50–70s | Optional MCP investigation | Show the evidence-backed report and save a Markdown export. |
+| 70–85s | Reopen the saved investigation | Show the report and its proof boundary; no event is replayed. |
+| 85–90s | Repository and quickstart link | “Run the demo locally against your own isolated receiver.” |
 
 Use only local synthetic data. Close terminals or clear history panes before recording so no real paths, customer identifiers, tokens, or environment values appear.
