@@ -2474,7 +2474,11 @@
       const integrity = receiver.evidence_integrity || {};
       const provider = data.provider_evidence || {};
       const evidence = report.evidence || {};
+      const rootCause = report.root_cause || {};
+      const graph = data.correlation_graph || {};
+      const playbook = report.investigation_playbook || null;
       const findings = Array.isArray(report.findings) ? report.findings : [];
+      const unknowns = Array.isArray(report.unknowns) ? report.unknowns : [];
       const limitations = Array.isArray(report.limitations) ? report.limitations : [];
       const nextSteps = report.actions && Array.isArray(report.actions.recommended_next_steps)
         ? report.actions.recommended_next_steps : [];
@@ -2483,51 +2487,75 @@
         "# HookStorm delivery investigation", "",
         "- Event ID: " + (report.event_id || data.event_id || "unknown"),
         "- Status: " + (report.status || "unconfirmed"),
-        "- Read-only: " + (data.read_only ? "yes" : "no"), "",
+        "- Read-only: " + (report.read_only === true || data.read_only === true ? "yes" : "no"), "",
         "## Summary", "",
         report.headline || "Investigation assembled", "",
         report.summary || "No summary was provided.", "",
         "## Evidence overview", "",
         "- Receiver records: " + (receiver.matching_record_count || 0),
         "- Receiver evidence complete: " + (integrity.complete === true ? "yes" : "no"),
-        "- Receiver root cause confirmed: " + (((receiver.root_cause || {}).confirmed) ? "yes" : "no"),
+        "- Receiver root cause confirmed: " + (receiver.root_cause && receiver.root_cause.confirmed ? "yes" : "no"),
         "- Provider: " + (provider.provider || "not queried"),
         "- Provider status: " + (provider.status || "not available"),
+        "- Provider identity match: " + (provider.identity_match === true ? "yes" : provider.identity_match === false ? "no" : "unknown"),
         "- Evidence consistency: " + (evidence.consistency_status || "insufficient_evidence"),
         "- Contradictions: " + (evidence.contradiction_count || 0),
-        "- Divergences: " + (evidence.divergence_count || 0), "",
-        "## Findings", ""
+        "- Divergences: " + (evidence.divergence_count || 0), ""
       ];
-      const playbook = report.investigation_playbook || null;
+
+      const appendList = (heading, items, limit, formatter) => {
+        lines.push("", "## " + heading, "");
+        if (!Array.isArray(items) || !items.length) {
+          lines.push("- None recorded.");
+          return;
+        }
+        for (const item of items.slice(0, limit)) {
+          lines.push("- " + (formatter ? formatter(item) : String(item)));
+        }
+      };
+      const refsText = (refs) => Array.isArray(refs) && refs.length
+        ? " (evidence: " + refs.slice(0, 20).join(", ") + ")"
+        : "";
+
+      if (rootCause.cause && typeof rootCause.cause === "object") {
+        lines.push("## Confirmed receiver-side cause", "",
+          "- Code: " + (rootCause.cause.code || "not specified"),
+          "- Stage: " + (rootCause.cause.stage || "not specified"),
+          "- Explanation: " + (rootCause.cause.explanation || "No explanation recorded."));
+      } else {
+        lines.push("## Receiver-side cause", "", "- No receiver-side root cause is confirmed.");
+      }
+
+      appendList("Findings", findings, 100, (item) =>
+        "**" + (item.status || "observed") + "** — " +
+        (item.title || item.id || "Finding") + ": " + (item.detail || "") +
+        refsText(item.evidence_refs));
+      appendList("Unknowns", unknowns, 50, (item) =>
+        (item.id || "unknown") + ": " + (item.detail || "Not established.") +
+        refsText(item.evidence_refs));
+      appendList("Contradictions", Array.isArray(rootCause.conflicts) ? rootCause.conflicts : [], 50, (item) =>
+        (item.id || "contradiction") + ": " + (item.detail || "Conflicting observations.") +
+        refsText(item.evidence_refs));
+
       if (playbook && typeof playbook === "object") {
-        lines.push("", "## Investigation playbook", "", playbook.title || "Investigation playbook", "",
+        lines.push("", "## Investigation playbook", "",
+          playbook.title || "Investigation playbook", "",
           playbook.summary || "", "", "### Questions to answer", "");
         for (const item of (playbook.questions || []).slice(0, 8)) lines.push("- " + item);
         lines.push("", "### Evidence to collect", "");
         for (const item of (playbook.evidence_to_collect || []).slice(0, 8)) lines.push("- " + item);
         lines.push("", "### Safe next steps", "");
         for (const item of (playbook.safe_next_steps || []).slice(0, 8)) lines.push("- " + item);
-        lines.push("", "_Operator-selected checklist; no diagnosis was inferred and no action was executed._", "");
+        lines.push("", "_Operator-selected checklist; no diagnosis was inferred and no action was executed._");
       }
 
-      if (findings.length) {
-        for (const finding of findings.slice(0, 30)) {
-          lines.push("- **" + (finding.status || "observed") + "** — " +
-            (finding.title || finding.id || "Finding") + ": " + (finding.detail || ""));
-          const evidenceRefs = Array.isArray(finding.evidence_refs) ? finding.evidence_refs : [];
-          if (evidenceRefs.length) lines.push("  - Evidence references: " + evidenceRefs.slice(0, 20).join(", "));
-        }
-      } else {
-        lines.push("- No findings were reported.");
-      }
-      const graph = data.correlation_graph || {};
-      const graphNodes = Array.isArray(graph.nodes) ? graph.nodes : [];
-      const graphEdges = Array.isArray(graph.edges) ? graph.edges : [];
       lines.push("", "## Identity correlation graph", "");
       lines.push("- Graph status: " + (graph.status || "insufficient_evidence"));
+      const graphNodes = Array.isArray(graph.nodes) ? graph.nodes : [];
+      const graphEdges = Array.isArray(graph.edges) ? graph.edges : [];
       if (graphNodes.length) {
         for (const item of graphNodes.slice(0, 100)) {
-          lines.push("- " + (item.label || item.type || "Identity") + ": " + item.value +
+          lines.push("- " + (item.label || item.type || "Identity") + ": " + (item.value || "unknown") +
             " — " + (item.identity_match || "related_unverified") +
             " — sources: " + (item.sources || []).join(", ") +
             " — timestamps: " + (item.timestamps || []).join(", ") +
@@ -2539,25 +2567,39 @@
       }
       for (const edge of graphEdges.slice(0, 100)) {
         lines.push("- Relationship: " + edge.from + " ↔ " + edge.to +
-          " — " + edge.match_status + " — sources: " + (edge.sources || []).join(", ") +
+          " — " + (edge.match_status || "unverified") +
+          " — sources: " + (edge.sources || []).join(", ") +
           " — timestamps: " + (edge.timestamps || []).join(", ") +
           " — evidence: " + (edge.evidence_refs || []).join(", "));
       }
       for (const item of (Array.isArray(graph.limitations) ? graph.limitations : []).slice(0, 20)) {
         lines.push("- Graph limitation: " + item);
       }
+
+      appendList("Receiver evidence sources", evidence.receiver_sources, 50, (item) =>
+        (item.source || "unknown source") + " — status: " + (item.status || "unknown") +
+        " — complete: " + (item.complete === true ? "yes" : "no") +
+        " — matching records: " + (item.matching_record_count || 0));
+      if (provider && Object.keys(provider).length) {
+        lines.push("", "## Provider observation", "",
+          "- Source: " + (provider.source || "unknown"),
+          "- Delivery-attempt history available: " +
+            (provider.delivery_attempt_history_available === true ? "yes" :
+              provider.delivery_attempt_history_available === false ? "no" : "unknown"));
+      }
+
       lines.push("", "## Limitations and proof boundaries", "");
       if (limitations.length) {
-        for (const item of limitations.slice(0, 20)) lines.push("- " + item);
+        for (const item of limitations.slice(0, 50)) lines.push("- " + item);
       } else {
         lines.push("- No limitations were listed.");
       }
-      lines.push("", "## Recommended next steps", "");
-      if (nextSteps.length) {
-        for (const item of nextSteps.slice(0, 10)) lines.push("- " + item);
-      } else {
-        lines.push("- No next steps were listed.");
+      const proofBoundaries = report.proof_boundaries || {};
+      for (const [key, value] of Object.entries(proofBoundaries)) {
+        if (typeof value === "string" && value) lines.push("- " + key + ": " + value);
       }
+
+      appendList("Recommended next steps", nextSteps, 10);
       lines.push("", "## Unified timeline", "");
       if (timeline.length) {
         for (const item of timeline.slice(0, 100)) {
@@ -2569,17 +2611,26 @@
             item.status_code != null ? ("HTTP " + item.status_code) : "",
             item.outcome || "", item.error_code || ""
           ].filter(Boolean).join(" · ");
+          const provenance = [
+            item.timestamp_basis ? ("timestamp basis: " + item.timestamp_basis) : "",
+            item.source_complete === true ? "source complete: yes" :
+              item.source_complete === false ? "source complete: no" : "source complete: unknown",
+            item.timestamp_status ? ("timestamp validity: " + item.timestamp_status) : "",
+            item.identity_match ? ("identity: " + item.identity_match) : ""
+          ].filter(Boolean).join(" · ");
           lines.push("- " + (item.timestamp || "Timestamp unavailable") + " — " +
             ([item.kind, item.source].filter(Boolean).join(" · ") || "Evidence record") +
-            (identity ? " — " + identity : ""));
+            (identity ? " — " + identity : "") +
+            (provenance ? " — " + provenance : ""));
         }
       } else {
         lines.push("- No timeline records matched.");
       }
-      if (timeline.length > 100 || data.timeline_truncated) {
+      if (timeline.length > 100 || data.timeline_truncated || (report.timeline && report.timeline.truncated)) {
         lines.push("", "Note: the exported timeline is bounded; not every source record is necessarily shown.");
       }
-      lines.push("", "---", "Generated locally by HookStorm. Provider observations are not, by themselves, proof of receiver-side root cause.");
+      lines.push("", "---",
+        "Generated locally by HookStorm. Provider observations are not, by themselves, proof of receiver-side root cause.");
       return lines.join(String.fromCharCode(10)) + String.fromCharCode(10);
     }
 
