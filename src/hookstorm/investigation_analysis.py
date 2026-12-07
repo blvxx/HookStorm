@@ -983,6 +983,62 @@ def build_unified_investigation_report(
             "The combined timeline was capped at 400 entries; older or additional entries may be omitted."
         )
 
+    # Keep unknowns separate from contradictions: an unavailable source is not
+    # evidence that the corresponding event or delivery did not happen.
+    unknowns: list[dict[str, object]] = []
+    if status != "confirmed" or receiver_integrity.get("complete") is False:
+        unknowns.append(
+            {
+                "id": "receiver_cause",
+                "detail": "A receiver-side cause cannot be established from a complete receiver evidence set.",
+                "evidence_refs": ["receiver_evidence.evidence_integrity"],
+            }
+        )
+    if not provider:
+        unknowns.append(
+            {
+                "id": "provider_delivery",
+                "detail": "Provider-side delivery observations were not available in this investigation.",
+                "evidence_refs": ["provider_evidence"],
+            }
+        )
+    elif (
+        provider.get("status") != "observed"
+        or provider.get("complete") is not True
+        or provider.get("identity_match") is not True
+    ):
+        unknowns.append(
+            {
+                "id": "provider_delivery",
+                "detail": "Provider-side delivery observations are incomplete or do not establish the requested delivery.",
+                "evidence_refs": ["provider_evidence"],
+            }
+        )
+    elif provider.get("delivery_attempt_history_available") is False:
+        unknowns.append(
+            {
+                "id": "provider_delivery_attempts",
+                "detail": "The provider source confirms a record but does not expose delivery-attempt history.",
+                "evidence_refs": ["provider_evidence"],
+            }
+        )
+    if history.get("lookback_may_be_incomplete") is True:
+        unknowns.append(
+            {
+                "id": "local_history",
+                "detail": "The local history lookback may omit older matching runs.",
+                "evidence_refs": ["local_history"],
+            }
+        )
+    if timeline_truncated:
+        unknowns.append(
+            {
+                "id": "timeline_completeness",
+                "detail": "The timeline is capped; additional observations may be omitted.",
+                "evidence_refs": ["timeline"],
+            }
+        )
+
     findings: list[dict[str, object]] = []
     cause = _dict(root.get("cause"))
     if status == "confirmed" and cause:
@@ -1155,6 +1211,7 @@ def build_unified_investigation_report(
             "conflicts": contradictions,
         },
         "findings": findings[:100],
+        "unknowns": unknowns[:50],
         "investigation_playbook": playbook,
         "evidence": {
             "consistency_status": consistency.get("status", "insufficient_evidence"),

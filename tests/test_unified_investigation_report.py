@@ -57,7 +57,7 @@ def _base_inputs():
     return receiver, history, consistency, root, replay
 
 
-def _build(*, status_override=None, timeline_truncated=False, attempt=None):
+def _build(*, status_override=None, timeline_truncated=False, attempt=None, provider=None):
     receiver, history, consistency, root, replay = _base_inputs()
     if status_override == "conflicted":
         consistency["status"] = "conflicting"
@@ -93,7 +93,7 @@ def _build(*, status_override=None, timeline_truncated=False, attempt=None):
     return build_unified_investigation_report(
         event_id="evt_123",
         receiver_evidence=receiver,
-        provider_evidence=None,
+        provider_evidence=provider,
         local_history=history,
         consistency_report=consistency,
         root_cause_explanation=root,
@@ -172,3 +172,41 @@ def test_unified_report_does_not_promote_insufficient_evidence_to_confirmation()
     assert report["status"] == "insufficient_evidence"
     assert report["root_cause"]["cause"] is None
     assert "confidence" not in report["root_cause"]
+
+def test_unified_report_lists_unknowns_separately_from_contradictions():
+    report = _build(status_override="incomplete", timeline_truncated=True)
+
+    unknown_ids = {item["id"] for item in report["unknowns"]}
+
+    assert "receiver_cause" in unknown_ids
+    assert "provider_delivery" in unknown_ids
+    assert "timeline_completeness" in unknown_ids
+    assert report["root_cause"]["conflicts"] == []
+    assert all(item["evidence_refs"] for item in report["unknowns"])
+
+
+def test_confirmed_receiver_cause_is_not_relabelled_as_unknown():
+    report = _build()
+
+    assert all(item["id"] != "receiver_cause" for item in report["unknowns"])
+    assert "provider_delivery" in {item["id"] for item in report["unknowns"]}
+
+
+def test_unified_report_marks_unverified_provider_identity_as_unknown():
+    report = _build(
+        provider={
+            "source": "github_repository_webhook_delivery_api",
+            "provider": "github",
+            "status": "observed",
+            "complete": True,
+            "identity_match": False,
+            "count": 1,
+            "records": [{}],
+        }
+    )
+
+    unknown = next(item for item in report["unknowns"] if item["id"] == "provider_delivery")
+
+    assert "incomplete or do not establish" in unknown["detail"]
+    assert unknown["evidence_refs"] == ["provider_evidence"]
+
