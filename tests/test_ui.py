@@ -75,6 +75,10 @@ def test_investigation_copy_localizes_empty_states_and_evidence_labels(tmp_path)
             'assert.equal(localizeText("Receiver source selection · " + localizeText("selected")), "Выбор источников приёмника · выбран");',
             'assert.equal(localizeText("Source complete"), "Источник полон");',
             'assert.equal(localizeText("Evidence references"), "Ссылки на доказательства");',
+            'assert.equal(localizeText("Unknowns"), "Неизвестные обстоятельства");',
+            'assert.equal(localizeText("No unknowns were reported."), "Неизвестные обстоятельства не выявлены.");',
+            'assert.equal(localizeText("No contradictions were reported."), "Противоречий не выявлено.");',
+            'assert.equal(localizeText("Sources"), "Источники");',
             'assert.equal(localizeText("This screen never executes replay."), "На этой странице повторный запуск не выполняется.");',
         ]
     )
@@ -1759,6 +1763,128 @@ def test_local_ui_dynamic_status_regions_are_announced(ui_server) -> None:
     assert 'toast.setAttribute("role",isError?"alert":"status")' in html
     assert 'toast.setAttribute("aria-live",isError?"assertive":"polite")' in html
     assert 'aria-relevant="additions"' in html
+
+
+def test_investigation_render_displays_unknowns_and_contradictions_with_evidence_refs(tmp_path) -> None:
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node.js is unavailable for the investigation rendering check")
+
+    resource = package_files("hookstorm").joinpath("web", "index.html")
+    html = resource.read_text(encoding="utf-8")
+    script_start = html.index("<script>") + len("<script>")
+    script_end = html.index("</script>", script_start)
+    script = html[script_start:script_end]
+    function_start = script.index("function renderInvestigation(data) {")
+    function_end = script.index("\\n    function setDefaultInvestigationWindow", function_start)
+    render_source = script[function_start:function_end]
+
+    harness = """
+const assert = require("node:assert/strict");
+class Element {
+  constructor(tag) { this.tag = tag; this.children = []; this.attributes = {}; }
+  appendChild(child) { this.children.push(child); return child; }
+  append(...children) { for (const child of children) this.appendChild(child); }
+  replaceChildren(...children) { this.children = []; this.append(...children); }
+  setAttribute(name, value) { this.attributes[name] = String(value); }
+  addEventListener() {}
+  get textContent() { return this.children.map((child) => String(child.textContent || "")).join(""); }
+}
+const document = {
+  createElement: (tag) => new Element(tag),
+  createTextNode: (value) => ({nodeValue: String(value), get textContent() { return this.nodeValue; }}),
+};
+const originalTextNodes = new WeakMap();
+const investigationResult = new Element("div");
+function localizeText(value) { return String(value); }
+function node(tag, className, value) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (value !== undefined) {
+    const textNode = document.createTextNode(String(value));
+    originalTextNodes.set(textNode, String(value));
+    textNode.nodeValue = localizeText(value);
+    element.appendChild(textNode);
+  }
+  return element;
+}
+function appendTextCard(parent, heading, body, className) {
+  const card = node("section", className || "evidence-card");
+  card.appendChild(node("h4", "", heading));
+  if (body !== undefined && body !== null && body !== "") card.appendChild(node("p", "", body));
+  parent.appendChild(card);
+  return card;
+}
+function safeExportName(value) { return String(value || "event"); }
+function downloadInvestigationFile() {}
+"""
+    scenario = """
+const data = {
+  event_id: "evt_ui_report",
+  read_only: true,
+  receiver_evidence: {root_cause: {confirmed: false}, evidence_integrity: {complete: false}, source_reports: []},
+  local_history: {runs: [], matching_runs: 0},
+  source_selection: {},
+  provider_selection: {},
+  timeline: [],
+  investigation_report: {
+    event_id: "evt_ui_report",
+    status: "incomplete",
+    headline: "Evidence review",
+    summary: "Review available evidence.",
+    evidence: {},
+    findings: [],
+    unknowns: [{
+      id: "provider_delivery",
+      detail: "Provider delivery identity could not be verified.",
+      evidence_refs: ["provider_evidence"]
+    }],
+    root_cause: {conflicts: [{
+      id: "receiver_sources_disagree_on_cause",
+      scope: "receiver_root_cause",
+      sources: ["jsonl", "otel"],
+      detail: "Complete receiver sources reported incompatible failure codes.",
+      evidence_refs: ["receiver_evidence.source_evidence[0]", "receiver_evidence.source_evidence[1]"]
+    }]},
+    limitations: [],
+    actions: {recommended_next_steps: []}
+  }
+};
+renderInvestigation(data);
+function descendants(root) {
+  return [root, ...root.children.flatMap((child) => child && child.children ? descendants(child) : [])];
+}
+let all = descendants(investigationResult);
+const unknownList = all.find((item) => item.attributes["aria-label"] === "Unknowns");
+const contradictionList = all.find((item) => item.attributes["aria-label"] === "Contradictions");
+assert.ok(unknownList, "Unknowns must be exposed as an accessible list");
+assert.ok(contradictionList, "Contradictions must be exposed as an accessible list");
+assert.equal(unknownList.attributes.role, "list");
+assert.equal(contradictionList.attributes.role, "list");
+assert.ok(unknownList.children.some((item) => item.attributes.role === "listitem"));
+assert.ok(contradictionList.children.some((item) => item.attributes.role === "listitem"));
+let renderedText = investigationResult.textContent;
+assert.match(renderedText, /Provider delivery identity could not be verified/);
+assert.match(renderedText, /provider_evidence/);
+assert.match(renderedText, /Complete receiver sources reported incompatible failure codes/);
+assert.match(renderedText, /receiver_evidence\\.source_evidence\\[1\\]/);
+
+data.investigation_report.unknowns = [];
+data.investigation_report.root_cause.conflicts = [];
+renderInvestigation(data);
+renderedText = investigationResult.textContent;
+assert.match(renderedText, /No unknowns were reported\\./);
+assert.match(renderedText, /No contradictions were reported\\./);
+"""
+    script_path = tmp_path / "hookstorm-investigation-rendering.js"
+    script_path.write_text(harness + render_source + scenario, encoding="utf-8")
+    result = subprocess.run(
+        [node, str(script_path)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
 
 
 def test_investigation_markdown_export_has_no_ui_rendering_fragments() -> None:
