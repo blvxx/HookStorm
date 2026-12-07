@@ -1008,7 +1008,11 @@ def build_unified_investigation_report(
                 "title": "Evidence does not support one unambiguous cause",
                 "detail": root.get("explanation")
                 or "Conflicting evidence prevents a single cause from being asserted.",
-                "evidence_refs": ["evidence_consistency.contradictions"],
+                "evidence_refs": (
+                    ["evidence_consistency.contradictions[0]"]
+                    if contradictions
+                    else ["evidence_consistency"]
+                ),
             }
         )
     elif status in {"incomplete", "insufficient_evidence", "unconfirmed"}:
@@ -1024,7 +1028,7 @@ def build_unified_investigation_report(
             }
         )
 
-    for item in contradictions:
+    for contradiction_index, item in enumerate(contradictions):
         item_id = item.get("id")
         findings.append(
             {
@@ -1033,10 +1037,10 @@ def build_unified_investigation_report(
                 "status": "conflicted",
                 "title": "Evidence relationship conflict",
                 "detail": item.get("detail") or "Comparable evidence contains a contradiction.",
-                "evidence_refs": ["evidence_consistency.contradictions"],
+                "evidence_refs": [f"evidence_consistency.contradictions[{contradiction_index}]"],
             }
         )
-    for item in divergences:
+    for divergence_index, item in enumerate(divergences):
         findings.append(
             {
                 "id": f"divergence:{item.get('id', 'http_status')}",
@@ -1045,11 +1049,11 @@ def build_unified_investigation_report(
                 "title": "Separate attempts report different outcomes",
                 "detail": item.get("detail")
                 or "The observations differ and are retained separately.",
-                "evidence_refs": ["evidence_consistency.divergences"],
+                "evidence_refs": [f"evidence_consistency.divergences[{divergence_index}]"],
             }
         )
 
-    for item in _list(consistency.get("observations")):
+    for observation_index, item in enumerate(_list(consistency.get("observations"))[:100]):
         observation = _dict(item)
         observation_id = observation.get("id")
         if observation_id in {
@@ -1077,11 +1081,11 @@ def build_unified_investigation_report(
                     }.get(observation_id, "Evidence observation"),
                     "detail": observation.get("detail")
                     or "A structured observation is available in the detailed evidence sections.",
-                    "evidence_refs": ["evidence_consistency.observations"],
+                    "evidence_refs": [f"evidence_consistency.observations[{observation_index}]"],
                 }
             )
 
-    for source in source_summaries:
+    for source_index, source in enumerate(source_summaries):
         if source["status"] != "queried" or source["complete"] is not True:
             findings.append(
                 {
@@ -1093,7 +1097,7 @@ def build_unified_investigation_report(
                         f"{source.get('source') or 'A selected source'} did not return a complete, "
                         "successful evidence set."
                     ),
-                    "evidence_refs": ["evidence_consistency.receiver_sources"],
+                    "evidence_refs": [f"receiver_evidence.source_evidence[{source_index}]"],
                 }
             )
 
