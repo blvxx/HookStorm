@@ -90,3 +90,11 @@ This plan tracks implementation and acceptance evidence. A checkbox is marked co
 - UI renders provenance metadata without exposing payloads, headers or secrets.
 - All seven CI jobs passed on main in [run 47725714180](https://github.com/blvxx/HookStorm/actions/runs/47725714180), including MCP, Linux/Python 3.11–3.14, Windows and macOS package/test jobs.
 - Manual real-browser and assistive-technology acceptance remains a separate outstanding gate; CI success does not claim that manual review is complete.
+
+### 7 December 2026 — explicit unknowns and provider identity verification merged
+
+- **Merged:** [PR #188](https://github.com/blvxx/HookStorm/pull/188) adds an explicit `unknowns` section to the unified incident report. Missing or incomplete provider observations, unconfirmed receiver cause, unavailable delivery-attempt history, bounded local-history lookback and truncated timeline are recorded as unknowns rather than silently treated as negative evidence. Each unknown carries bounded evidence references.
+- **Merged:** [PR #189](https://github.com/blvxx/HookStorm/pull/189) requires an explicit `identity_match=true` before provider observations can be treated as verified delivery evidence. Complete observations with an unverified or mismatched provider identity remain unknown.
+- PR #188 passed all eight required CI checks before squash merge. PR #189 was squash-merged after its CI matrix completed successfully.
+- **In progress:** [PR #190](https://github.com/blvxx/HookStorm/pull/190) repairs the browser Markdown export and adds regression coverage for export structure. Its CI caught an outdated UI assertion; the export section marker was restored without removing graph content. The latest commit is awaiting a fresh full CI result, so the export acceptance gate remains open.
+- The incident-report checklist remains open until the latest UI/export changes pass the full matrix and the remaining privacy and manual accessibility checks are recorded.
