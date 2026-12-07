@@ -612,6 +612,7 @@ def create_server(
         shopify_status: str | None = "failure",
         shopify_store: str | None = None,
         shopify_client_id: str | None = None,
+        investigation_template: str | None = None,
     ) -> dict[str, Any]:
         """Build one evidence-bounded receiver, provider, and local-run timeline."""
         if (run_id is None) != (scenario_path is None):
@@ -1386,6 +1387,7 @@ def create_server(
                 "limit_per_source": query.limit,
             },
             proof_boundaries=proof_boundaries,
+            investigation_template=investigation_template,
         )
         return {
             "event_id": query.event_id,
