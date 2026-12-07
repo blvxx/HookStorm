@@ -2567,7 +2567,9 @@
           ].filter(Boolean).join(" · ");
           const provenance = [
             item.timestamp_basis ? ("timestamp basis: " + item.timestamp_basis) : "",
-            item.completeness ? ("completeness: " + item.completeness) : "",
+            item.source_complete === true ? "source complete: yes" :
+              item.source_complete === false ? "source complete: no" : "source complete: unknown",
+            item.timestamp_status ? ("timestamp validity: " + item.timestamp_status) : "",
             item.identity_match ? ("identity: " + item.identity_match) : ""
           ].filter(Boolean).join(" · ");
           lines.push("- " + (item.timestamp || "Timestamp unavailable") + " — " +
