@@ -2,12 +2,22 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 from hookstorm.scaffold import HOOKSTORM_INSTALL_REF
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW_PATH = ROOT / "examples" / "ci" / "webhook-regression.yml"
+
+
+def _native_bash() -> str | None:
+    bash = shutil.which("bash")
+    if bash and sys.platform == "win32":
+        normalized = bash.replace("/", "\\").casefold()
+        if normalized.endswith("\\windows\\system32\\bash.exe"):
+            return None
+    return bash
 
 
 def _load_workflow() -> dict:
@@ -68,7 +78,7 @@ def test_external_workflow_template_has_safe_triggers_and_permissions() -> None:
 
 
 def test_external_workflow_bash_steps_pass_syntax_check() -> None:
-    bash = shutil.which("bash")
+    bash = _native_bash()
     if bash is None:
         return
 
