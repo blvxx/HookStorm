@@ -122,7 +122,8 @@ def test_investigation_markdown_export_includes_selected_playbook(tmp_path) -> N
             '      evidence_to_collect: ["Compare stable event IDs."],',
             '      safe_next_steps: ["Inspect receiver deduplication."],',
             '    },',
-            '    findings: [], limitations: [], evidence: {},',
+            '    findings: [{status: "observed", title: "Receiver record", detail: "One record matched.", evidence_refs: ["receiver_evidence.source_evidence[0]"]}],',
+            '    limitations: [], evidence: {},',
             '    actions: {recommended_next_steps: []},',
             '  },',
             '});',
@@ -130,6 +131,7 @@ def test_investigation_markdown_export_includes_selected_playbook(tmp_path) -> N
             'assert.match(output, /Was the event processed twice\\?/);',
             'assert.match(output, /Compare stable event IDs\\./);',
             'assert.match(output, /Inspect receiver deduplication\\./);',
+            'assert.match(output, /receiver_evidence\\.source_evidence\\[0\\]/);',
         ]
     )
     script_path = tmp_path / "hookstorm-investigation-export.js"
@@ -215,6 +217,8 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         assert "Переключить язык на английский" in html
         assert "Download JSON" in html
         assert "Download Markdown" in html
+    assert "finding.evidence_refs" in html
+    assert "Evidence references" in html
         assert "Identity correlation graph" in html
         assert "correlation_graph" in html
         assert "correlation-edges" in html
