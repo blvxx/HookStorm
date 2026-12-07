@@ -168,6 +168,23 @@ def test_timeline_provenance_marks_source_completeness_identity_and_timestamp() 
     assert local["timestamp_basis"] == "unknown"
 
 
+def test_provider_identity_mismatch_overrides_matching_event_id() -> None:
+    result = _annotate_timeline_provenance(
+        [
+            {
+                "kind": "provider_event_created",
+                "source": "stripe_events_api",
+                "event_id": "evt_expected",
+            }
+        ],
+        source_completeness={"stripe_events_api": True},
+        event_id="evt_expected",
+        provider_identity_match=False,
+    )
+
+    assert result[0]["identity_match"] == "mismatch"
+
+
 def test_timeline_provenance_does_not_infer_unknown_source_or_identity() -> None:
     result = _annotate_timeline_provenance(
         [{"kind": "receiver_log", "source": "unregistered_source"}],
