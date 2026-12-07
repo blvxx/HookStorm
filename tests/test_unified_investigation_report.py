@@ -115,7 +115,7 @@ def test_unified_report_has_versioned_confirmed_root_cause_and_safe_replay_bound
 
     assert report["schema_version"] == 1
     assert report["status"] == "confirmed"
-    assert report["root_cause"]["confidence"] == "high"
+    assert "confidence" not in report["root_cause"]
     assert report["root_cause"]["cause"]["code"] == "signature_invalid"
     assert report["timeline"] == {
         "entry_count": 1,
@@ -146,7 +146,7 @@ def test_unified_report_surfaces_incomplete_sources_and_timeline_truncation():
     report = _build(status_override="incomplete", timeline_truncated=True)
 
     assert report["status"] == "incomplete"
-    assert report["root_cause"]["confidence"] == "not_assigned"
+    assert "confidence" not in report["root_cause"]
     assert report["timeline"]["truncated"] is True
     assert any("timeline was capped" in item for item in report["limitations"])
     assert any(item["category"] == "evidence_gap" for item in report["findings"])
