@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Use portable text status labels and separators in CLI summaries so legacy Windows console encodings do not break a successful run.
+- Refresh the English and Russian first-run guides around source installation and the one-command quickstart; make the local commit-then-drop example the primary demo.
+
 - Add conservative bilingual next-step guidance when read-only receiver-state verification fails.
 
 - Require a fresh successful YAML preview for the exact current source and copy filename before enabling save; edits invalidate the preview, including edits made while validation is pending.
