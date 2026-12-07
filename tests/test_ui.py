@@ -98,6 +98,8 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         assert "Identity correlation graph" in html
         assert "correlation_graph" in html
         assert "correlation-edges" in html
+        assert 'aria-label", localizeText("Identity correlation graph")' in html
+        assert 'lines.push("", "## Identity correlation graph", "")' in html
         assert "Start with three small steps" in html
         assert "hookstorm demo" in html
         assert "python examples/receiver.py" in html
