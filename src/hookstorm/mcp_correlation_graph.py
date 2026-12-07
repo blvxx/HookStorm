@@ -92,12 +92,19 @@ def build_correlation_graph(
         source = record.get("source") if isinstance(record.get("source"), str) else "unknown_source"
         timestamp = record.get("timestamp") if isinstance(record.get("timestamp"), str) else None
         row_nodes: list[tuple[str, str]] = []
+        row_event_id = _safe_identifier(record.get("event_id"))
         for field, kind, label in _IDENTITY_FIELDS:
             value = _safe_identifier(record.get(field))
             if value is None:
                 continue
             key = (kind, value)
-            status = _match_status(kind, value, anchor, filters)
+            status = (
+                "exact"
+                if kind == "local_run_id"
+                and row_event_id == anchor
+                and source == "hookstorm_local_history"
+                else _match_status(kind, value, anchor, filters)
+            )
             node = nodes.setdefault(
                 key,
                 {
