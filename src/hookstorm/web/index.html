@@ -2668,6 +2668,30 @@
       );
       investigationResult.appendChild(summaryGrid);
 
+      const playbook = report.investigation_playbook || null;
+      if (playbook && typeof playbook === "object") {
+        const playbookSection = node("section", "playbook-section");
+        playbookSection.setAttribute("aria-label", localizeText("Investigation playbook"));
+        playbookSection.appendChild(node("h4", "", localizeText(playbook.title || "Investigation playbook")));
+        playbookSection.appendChild(node("p", "playbook-summary", localizeText(playbook.summary || "")));
+        const playbookGroups = [
+          ["Questions to answer", playbook.questions],
+          ["Evidence to collect", playbook.evidence_to_collect],
+          ["Safe next steps", playbook.safe_next_steps]
+        ];
+        for (const [heading, entries] of playbookGroups) {
+          if (!Array.isArray(entries) || !entries.length) continue;
+          const group = node("div", "playbook-group");
+          group.appendChild(node("h5", "", localizeText(heading)));
+          const list = node("ul", "");
+          for (const entry of entries.slice(0, 8)) list.appendChild(node("li", "", localizeText(entry)));
+          group.appendChild(list);
+          playbookSection.appendChild(group);
+        }
+        playbookSection.appendChild(node("p", "playbook-proof-note", localizeText("Operator-selected checklist only. No diagnosis was inferred and no action was executed.")));
+        investigationResult.appendChild(playbookSection);
+      }
+
       const graph = data.correlation_graph || {};
       const graphNodes = Array.isArray(graph.nodes) ? graph.nodes : [];
       const graphEdges = Array.isArray(graph.edges) ? graph.edges : [];
