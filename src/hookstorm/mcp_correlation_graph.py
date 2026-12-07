@@ -148,6 +148,7 @@ def build_correlation_graph(
                         "match_status": "related_unverified",
                         "evidence_refs": [],
                         "sources": [],
+                        "timestamps": [],
                     },
                 )
                 statuses = {nodes[left]["identity_match"], nodes[right]["identity_match"]}
@@ -160,6 +161,8 @@ def build_correlation_graph(
                     edge["evidence_refs"].append(evidence_ref)
                 if source not in edge["sources"] and len(edge["sources"]) < 20:
                     edge["sources"].append(source)
+                if timestamp and timestamp not in edge["timestamps"] and len(edge["timestamps"]) < 20:
+                    edge["timestamps"].append(timestamp)
 
     for edge_key, edge in edges.items():
         final_statuses = {
