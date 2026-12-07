@@ -127,6 +127,13 @@ Record each execution in the work log using: date; OS/version; browser/version; 
 
 ## 8. Work log
 
+### 7 December 2026 — investigation result clarity and Russian labels
+
+- The investigation result now shows explicit empty states for findings, proof limitations, recommended next steps, and an empty unified timeline instead of silently omitting those sections.
+- Localized investigation summary metrics, source-selection states, timeline metadata and the empty-state copy for Russian. Raw provider identifiers and evidence values remain intact.
+- Added a Node-backed regression check for the actual Russian text-localization function and the rendered empty-state branches.
+- This is a UI/code regression gate only. It does not complete the manual empty/loading/failure, screen-reader, keyboard-only, touch or report-download acceptance checks above.
+
 ### 7 December 2026 — browser report saves, recovery and narrow layout (partial)
 
 - Environment: Windows 10 Pro build 19045; Google Chrome 158.0.8127.108; CSS viewports 390 × 844 and 320 × 700; assistive technology: none.

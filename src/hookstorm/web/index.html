@@ -1421,6 +1421,25 @@
       "Review the local verification endpoint and its expected response. This check is read-only and does not change receiver state.": "Проверьте локальный endpoint и ожидаемый ответ. Проверка выполняется только для чтения и не меняет состояние приёмника.",
       "Findings": "Наблюдения",
       "No findings were reported.": "Наблюдений нет.",
+      "Investigation assembled": "Расследование собрано",
+      "Review the evidence and proof boundaries below.": "Изучите доказательства и ограничения выводов ниже.",
+      "Matching records": "Совпавших записей",
+      "Root cause": "Причина сбоя",
+      "not confirmed": "не подтверждена",
+      "Records": "Записей",
+      "Matching": "Совпадений",
+      "Returned": "Получено",
+      "Selected": "Выбрано",
+      "Source": "Источник",
+      "none": "нет",
+      "no endpoint delivery-attempt history": "история попыток доставки endpoint недоступна",
+      "No provider record was queried.": "Записи провайдера не запрашивались.",
+      "Provider selection": "Выбор провайдера",
+      "Matching runs": "Совпавших запусков",
+      "No exact local scenario link is available.": "Точная связь с локальным сценарием отсутствует.",
+      "This confirms identity linkage only, not receiver root cause.": "Это подтверждает только связь идентификаторов, но не причину сбоя у получателя.",
+      "Contradictions": "Противоречий",
+      "Divergences": "Расхождений",
       "Limitations and proof boundaries": "Ограничения и границы доказательств",
       "No limitations were listed.": "Ограничения не указаны.",
       "Recommended next steps": "Рекомендуемые следующие шаги",
@@ -1441,6 +1460,31 @@
       "No receiver evidence sources were selected.": "Источники данных приёмника не выбраны.",
       "Observation recorded; no additional identity fields.": "Наблюдение сохранено; дополнительных идентификаторов нет.",
       "The combined timeline was truncated at the server safety limit.": "Общая временная шкала сокращена до безопасного лимита сервера.",
+      "No records matched the selected event and time window. The local run remains available above.": "Для выбранного события и временного окна записи не найдены. Локальный запуск доступен выше.",
+      "Showing the first 100 timeline entries. The source report remains bounded to 400 entries.": "Показаны первые 100 записей временной шкалы. В исходном отчёте сохранено не более 400 записей.",
+      "Source complete": "Источник полон",
+      "Source incomplete": "Источник неполон",
+      "Source completeness unknown": "Полнота источника неизвестна",
+      "Time basis": "Основа времени",
+      "Identity": "Идентификатор",
+      "Timestamp": "Временная метка",
+      "event": "событие",
+      "request": "запрос",
+      "Guarded replay": "Защищённый повторный запуск",
+      "This screen never executes replay.": "На этой странице повторный запуск не выполняется.",
+      "selected": "выбран",
+      "no_configured_sources": "нет настроенных источников",
+      "not_requested": "не запрашивался",
+      "queried": "запрошен",
+      "error": "ошибка",
+      "partial": "частично",
+      "no_match": "совпадений нет",
+      "identity_mismatch": "идентификатор не совпадает",
+      "unmatched": "не сопоставлено",
+      "ambiguous": "неоднозначно",
+      "not_configured": "не настроено",
+      "not_verified": "не проверено",
+      "Candidates": "Кандидаты",
       "Event": "Событие",
       "Read-only": "Только чтение",
       "Complete": "Полнота",
@@ -1550,7 +1594,7 @@
           const n = Number(match[2]);
           const noun = n % 10 === 1 && n % 100 !== 11 ? "событие" :
             n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14) ? "события" : "событий";
-          translated = match[1] + " · " + n + " " + noun;
+          translated = (RU_TRANSLATIONS[match[1]] || match[1]) + " · " + n + " " + noun;
         }
         match = trimmed.match(/^(.+) · invalid YAML$/);
         if (match) translated = match[1] + " · некорректный YAML";
@@ -2541,10 +2585,10 @@
       investigationResult.replaceChildren();
       const report = data.investigation_report || {};
       const evidence = report.evidence || {};
-      const rootCause = report.root_cause || {};
       const state = report.status || "unconfirmed";
+      const metric = (label, value) => localizeText(label) + ": " + localizeText(value);
       const summary = node("section", "investigation-summary");
-      summary.appendChild(node("span", "state-tag " + state, state.replaceAll("_", " ")));
+      summary.appendChild(node("span", "state-tag " + state, localizeText(state).replaceAll("_", " ")));
       summary.appendChild(node("h3", "", report.headline || "Investigation assembled"));
       summary.appendChild(node("p", "", report.summary || "Review the evidence and proof boundaries below."));
       summary.appendChild(node("p", "detail-meta", "Event: " + (report.event_id || data.event_id || "—") + " · Read-only: " + (data.read_only ? "yes" : "no")));
@@ -2580,39 +2624,49 @@
       appendTextCard(
         summaryGrid,
         "Receiver evidence",
-        "Matching records: " + (receiver.matching_record_count || 0) +
-          " · Complete: " + (integrity.complete === true ? "yes" : "no") +
-          " · Root cause: " + ((receiver.root_cause || {}).confirmed ? "confirmed" : "not confirmed")
+        [
+          metric("Matching records", receiver.matching_record_count || 0),
+          metric("Complete", integrity.complete === true ? "yes" : "no"),
+          metric("Root cause", (receiver.root_cause || {}).confirmed ? "confirmed" : "not confirmed")
+        ].join(" · ")
       );
       const provider = data.provider_evidence;
       appendTextCard(
         summaryGrid,
         "Provider observation",
         provider
-          ? (provider.provider || "Provider") + " · " + (provider.status || "unknown") +
-            " · Records: " + (provider.count == null ? 0 : provider.count) +
-            (provider.delivery_attempt_history_available === false ? " · no endpoint delivery-attempt history" : "")
-          : "No provider record was queried. Provider selection: " + (((data.provider_selection || {}).status) || "disabled")
+          ? [
+              localizeText(provider.provider || "Provider"),
+              localizeText(provider.status || "unknown"),
+              metric("Records", provider.count == null ? 0 : provider.count),
+              provider.delivery_attempt_history_available === false ? localizeText("no endpoint delivery-attempt history") : ""
+            ].filter(Boolean).join(" · ")
+          : localizeText("No provider record was queried.") + " " + localizeText("Provider selection") + ": " +
+            localizeText(((data.provider_selection || {}).status) || "disabled")
       );
       const localHistory = data.local_history || {};
       const localLinks = Array.isArray(localHistory.runs) ? localHistory.runs : [];
       const correlationLabels = localLinks.map((item) => {
         const link = item.local_correlation || {};
-        return (item.kind || "run") + ": " + (link.status || "not verified");
+        return localizeText(item.kind || "run") + ": " + localizeText(link.status || "not verified");
       });
       appendTextCard(
         summaryGrid,
         "Local run / scenario correlation",
-        "Matching runs: " + (localHistory.matching_runs == null ? 0 : localHistory.matching_runs) +
-          (correlationLabels.length ? " · " + correlationLabels.join("; ") : " · no exact local scenario link available") +
-          " · This confirms identity linkage only, not receiver root cause."
+        [
+          metric("Matching runs", localHistory.matching_runs == null ? 0 : localHistory.matching_runs),
+          correlationLabels.length ? correlationLabels.join("; ") : localizeText("No exact local scenario link is available."),
+          localizeText("This confirms identity linkage only, not receiver root cause.")
+        ].join(" · ")
       );
       appendTextCard(
         summaryGrid,
         "Evidence consistency",
-        (evidence.consistency_status || "insufficient_evidence") +
-          " · Contradictions: " + (evidence.contradiction_count || 0) +
-          " · Divergences: " + (evidence.divergence_count || 0)
+        [
+          localizeText(evidence.consistency_status || "insufficient_evidence"),
+          metric("Contradictions", evidence.contradiction_count || 0),
+          metric("Divergences", evidence.divergence_count || 0)
+        ].join(" · ")
       );
       investigationResult.appendChild(summaryGrid);
 
@@ -2708,27 +2762,31 @@
 
 
       const findings = Array.isArray(report.findings) ? report.findings : [];
+      investigationResult.appendChild(node("div", "subsection-title", "Findings"));
+      const findingGrid = node("div", "investigation-grid");
       if (findings.length) {
-        investigationResult.appendChild(node("div", "subsection-title", "Findings"));
-        const findingGrid = node("div", "investigation-grid");
         for (const finding of findings.slice(0, 30)) {
           const card = node("section", "evidence-card");
-          card.appendChild(node("span", "state-tag " + (finding.status || "observed"), finding.status || "observed"));
-          card.appendChild(node("h4", "", finding.title || finding.id || "Finding"));
-          card.appendChild(node("p", "", finding.detail || ""));
+          card.appendChild(node("span", "state-tag " + (finding.status || "observed"), localizeText(finding.status || "observed")));
+          card.appendChild(node("h4", "", localizeText(finding.title || finding.id || "Finding")));
+          card.appendChild(node("p", "", localizeText(finding.detail || "")));
           findingGrid.appendChild(card);
         }
-        investigationResult.appendChild(findingGrid);
+      } else {
+        findingGrid.appendChild(node("div", "empty", "No findings were reported."));
       }
+      investigationResult.appendChild(findingGrid);
 
       const sourceCards = [];
       for (const source of (receiver.source_reports || [])) {
         const card = node("section", "evidence-card");
-        card.appendChild(node("h4", "", (source.name || source.source || "Receiver source") + " · " + (source.status || "unknown")));
-        card.appendChild(node("p", "", "Complete: " + (source.complete === true ? "yes" : "no") +
-          " · Matching: " + (source.matching_record_count || 0) +
-          " · Returned: " + (source.returned_record_count || 0) +
-          " · Truncated: " + (source.truncated ? "yes" : "no")));
+        card.appendChild(node("h4", "", (source.name || source.source || "Receiver source") + " · " + localizeText(source.status || "unknown")));
+        card.appendChild(node("p", "", [
+          metric("Complete", source.complete === true ? "yes" : "no"),
+          metric("Matching", source.matching_record_count || 0),
+          metric("Returned", source.returned_record_count || 0),
+          metric("Truncated", source.truncated ? "yes" : "no")
+        ].join(" · ")));
         if (source.error) card.appendChild(node("p", "", source.error));
         sourceCards.push(card);
       }
@@ -2742,47 +2800,55 @@
       const limitations = Array.isArray(report.limitations) ? report.limitations : [];
       const nextSteps = report.actions && Array.isArray(report.actions.recommended_next_steps)
         ? report.actions.recommended_next_steps : [];
-      if (limitations.length || nextSteps.length) {
-        const notesGrid = node("div", "investigation-grid");
-        const limitationCard = node("section", "evidence-card");
-        limitationCard.appendChild(node("h4", "", "Limitations and proof boundaries"));
+      const notesGrid = node("div", "investigation-grid");
+      const limitationCard = node("section", "evidence-card");
+      limitationCard.appendChild(node("h4", "", "Limitations and proof boundaries"));
+      if (limitations.length) {
         const limitationList = node("ul");
-        for (const item of limitations.slice(0, 20)) limitationList.appendChild(node("li", "", item));
+        for (const item of limitations.slice(0, 20)) limitationList.appendChild(node("li", "", localizeText(item)));
         limitationCard.appendChild(limitationList);
-        notesGrid.appendChild(limitationCard);
-        const nextCard = node("section", "evidence-card");
-        nextCard.appendChild(node("h4", "", "Recommended next steps"));
-        const nextList = node("ul");
-        for (const item of nextSteps.slice(0, 10)) nextList.appendChild(node("li", "", item));
-        nextCard.appendChild(nextList);
-        nextCard.appendChild(node("p", "", "Guarded replay: " + ((report.replay || {}).status || "not evaluated") + ". This screen never executes replay."));
-        notesGrid.appendChild(nextCard);
-        investigationResult.appendChild(notesGrid);
+      } else {
+        limitationCard.appendChild(node("p", "", "No limitations were listed."));
       }
+      notesGrid.appendChild(limitationCard);
+      const nextCard = node("section", "evidence-card");
+      nextCard.appendChild(node("h4", "", "Recommended next steps"));
+      if (nextSteps.length) {
+        const nextList = node("ul");
+        for (const item of nextSteps.slice(0, 10)) nextList.appendChild(node("li", "", localizeText(item)));
+        nextCard.appendChild(nextList);
+      } else {
+        nextCard.appendChild(node("p", "", "No next steps were listed."));
+      }
+      nextCard.appendChild(node("p", "", localizeText("Guarded replay") + ": " +
+        localizeText((report.replay || {}).status || "not evaluated") + ". " +
+        localizeText("This screen never executes replay.")));
+      notesGrid.appendChild(nextCard);
+      investigationResult.appendChild(notesGrid);
 
       const sourceSelection = data.source_selection || {};
       const providerSelection = data.provider_selection || {};
       const selectionGrid = node("div", "investigation-grid");
       const sourceSelectionCard = node("section", "evidence-card");
-      sourceSelectionCard.appendChild(node("h4", "", "Receiver source selection · " + (sourceSelection.status || sourceSelection.mode || "unknown")));
+      sourceSelectionCard.appendChild(node("h4", "", "Receiver source selection · " + localizeText(sourceSelection.status || sourceSelection.mode || "unknown")));
       const selectedNames = Array.isArray(sourceSelection.selected) ? sourceSelection.selected : [];
       sourceSelectionCard.appendChild(node("p", "", selectedNames.length
-        ? "Selected: " + selectedNames.join(", ")
+        ? localizeText("Selected") + ": " + selectedNames.join(", ")
         : "No receiver evidence sources were selected."));
       const skippedSources = Array.isArray(sourceSelection.skipped) ? sourceSelection.skipped : [];
       if (skippedSources.length) {
         const skippedList = node("ul");
         for (const skipped of skippedSources.slice(0, 10)) {
-          skippedList.appendChild(node("li", "", (skipped.source || "Source") + ": " + (skipped.reason || "Not selected")));
+          skippedList.appendChild(node("li", "", localizeText(skipped.source || "Source") + ": " + localizeText(skipped.reason || "Not selected")));
         }
         sourceSelectionCard.appendChild(skippedList);
       }
       selectionGrid.appendChild(sourceSelectionCard);
       const providerSelectionCard = node("section", "evidence-card");
-      providerSelectionCard.appendChild(node("h4", "", "Provider source selection · " + (providerSelection.status || providerSelection.mode || "unknown")));
-      providerSelectionCard.appendChild(node("p", "", "Selected: " + (providerSelection.selected || "none") +
+      providerSelectionCard.appendChild(node("h4", "", "Provider source selection · " + localizeText(providerSelection.status || providerSelection.mode || "unknown")));
+      providerSelectionCard.appendChild(node("p", "", localizeText("Selected") + ": " + localizeText(providerSelection.selected || "none") +
         (Array.isArray(providerSelection.candidates) && providerSelection.candidates.length
-          ? " · Candidates: " + providerSelection.candidates.join(", ")
+          ? " · " + localizeText("Candidates") + ": " + providerSelection.candidates.join(", ")
           : "")));
       if (providerSelection.reason) providerSelectionCard.appendChild(node("p", "", providerSelection.reason));
       selectionGrid.appendChild(providerSelectionCard);
@@ -2790,7 +2856,7 @@
       investigationResult.appendChild(selectionGrid);
 
       const timeline = Array.isArray(data.timeline) ? data.timeline : [];
-      investigationResult.appendChild(node("div", "subsection-title", "Unified timeline · " + timeline.length + " event(s)"));
+      investigationResult.appendChild(node("div", "subsection-title", localizeText("Unified timeline") + " · " + timeline.length + " event(s)"));
       if (!timeline.length) {
         investigationResult.appendChild(node("div", "empty", "No records matched the selected event and time window. The local run remains available above."));
       } else {
@@ -2799,25 +2865,25 @@
           const entry = node("div", "timeline-entry");
           entry.appendChild(node("div", "timeline-time", item.timestamp || "Timestamp unavailable"));
           const detail = node("div");
-          const title = [item.kind, item.source].filter(Boolean).join(" · ") || "Evidence record";
+          const title = [item.kind, item.source].filter(Boolean).map((value) => localizeText(value)).join(" · ") || "Evidence record";
           detail.appendChild(node("div", "timeline-title", title));
           const identity = [
             item.provider || "",
             item.event_type || "",
-            item.event_id ? ("event " + item.event_id) : "",
-            item.provider_delivery_id ? ("delivery " + item.provider_delivery_id) : "",
-            item.request_id ? ("request " + item.request_id) : "",
+            item.event_id ? (localizeText("event") + " " + item.event_id) : "",
+            item.provider_delivery_id ? (localizeText("delivery") + " " + item.provider_delivery_id) : "",
+            item.request_id ? (localizeText("request") + " " + item.request_id) : "",
             item.status_code != null ? ("HTTP " + item.status_code) : "",
-            item.outcome || "",
+            localizeText(item.outcome || ""),
             item.error_code || "",
-            item.passed === true ? "PASS" : item.passed === false ? "FAIL" : "",
+            item.passed === true ? localizeText("PASS") : item.passed === false ? localizeText("FAIL") : "",
           ].filter(Boolean).join(" · ");
           detail.appendChild(node("div", "timeline-meta", identity || "Observation recorded; no additional identity fields."));
           const provenance = [
-            item.timestamp_basis ? ("Time basis: " + item.timestamp_basis) : "",
-            item.source_complete === true ? "Source complete" : item.source_complete === false ? "Source incomplete" : "Source completeness unknown",
-            item.identity_match ? ("Identity: " + item.identity_match) : "",
-            item.timestamp_status ? ("Timestamp: " + item.timestamp_status) : "",
+            item.timestamp_basis ? (localizeText("Time basis") + ": " + localizeText(item.timestamp_basis)) : "",
+            localizeText(item.source_complete === true ? "Source complete" : item.source_complete === false ? "Source incomplete" : "Source completeness unknown"),
+            item.identity_match ? (localizeText("Identity") + ": " + localizeText(item.identity_match)) : "",
+            item.timestamp_status ? (localizeText("Timestamp") + ": " + localizeText(item.timestamp_status)) : "",
           ].filter(Boolean).join(" · ");
           if (provenance) detail.appendChild(node("div", "timeline-meta", provenance));
           if (item.diagnosis && item.diagnosis.next_step) detail.appendChild(node("div", "timeline-meta", item.diagnosis.next_step));

@@ -46,6 +46,53 @@ def test_packaged_ui_inline_javascript_has_valid_syntax(tmp_path) -> None:
     assert result.returncode == 0, result.stderr
 
 
+def test_investigation_copy_localizes_empty_states_and_evidence_labels(tmp_path) -> None:
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node.js is unavailable for the inline UI localization check")
+
+    resource = package_files("hookstorm").joinpath("web", "index.html")
+    html = resource.read_text(encoding="utf-8")
+    script_start = html.index("<script>") + len("<script>")
+    script_end = html.index("</script>", script_start)
+    script = html[script_start:script_end]
+    translations_start = script.index("const RU_TRANSLATIONS = {")
+    translations_end = script.index("};", translations_start) + len("};")
+    localizer_start = script.index("function localizeText(value) {")
+    localizer_end = script.index("\n    function translatePage", localizer_start)
+
+    js = "\n".join(
+        [
+            'const assert = require("node:assert/strict");',
+            script[translations_start:translations_end],
+            'let activeLanguage = "ru";',
+            script[localizer_start:localizer_end],
+            'assert.equal(localizeText("No findings were reported."), "Наблюдений нет.");',
+            'assert.equal(localizeText("No limitations were listed."), "Ограничения не указаны.");',
+            'assert.equal(localizeText("No next steps were listed."), "Следующие шаги не указаны.");',
+            'assert.equal(localizeText("No records matched the selected event and time window. The local run remains available above."), "Для выбранного события и временного окна записи не найдены. Локальный запуск доступен выше.");',
+            'assert.equal(localizeText("Unified timeline · 2 event(s)"), "Общая временная шкала · 2 события");',
+            'assert.equal(localizeText("Receiver source selection · " + localizeText("selected")), "Выбор источников приёмника · выбран");',
+            'assert.equal(localizeText("Source complete"), "Источник полон");',
+            'assert.equal(localizeText("This screen never executes replay."), "На этой странице повторный запуск не выполняется.");',
+        ]
+    )
+    script_path = tmp_path / "hookstorm-investigation-localization.js"
+    script_path.write_text(js, encoding="utf-8")
+    result = subprocess.run(
+        [node, str(script_path)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert 'node("div", "empty", "No findings were reported.")' in script
+    assert 'node("p", "", "No limitations were listed.")' in script
+    assert 'node("p", "", "No next steps were listed.")' in script
+    assert 'node("div", "empty", "No records matched the selected event and time window. The local run remains available above.")' in script
+    assert '[item.kind, item.source].filter(Boolean).map((value) => localizeText(value))' in script
+
+
 @pytest.fixture
 def ui_server(tmp_path):
     server = create_server(
