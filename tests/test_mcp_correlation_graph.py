@@ -88,7 +88,7 @@ def test_graph_bounds_nodes_edges_and_evidence_references() -> None:
     assert graph["truncated"] is True
 
 
-def test_later_identity_mismatch_overrides_earlier_exact_edge() -> None:
+def test_identity_mismatch_is_separate_from_a_distinct_exact_delivery_id() -> None:
     graph = build_correlation_graph(
         event_id="evt_expected",
         identity_filters={"provider_delivery_id": "wh_expected"},
@@ -107,7 +107,11 @@ def test_later_identity_mismatch_overrides_earlier_exact_edge() -> None:
     )
 
     assert graph["status"] == "conflicting"
-    assert all(edge["match_status"] == "mismatch" for edge in graph["edges"])
+    assert {edge["match_status"] for edge in graph["edges"]} == {"exact", "mismatch"}
+    exact_edge = next(edge for edge in graph["edges"] if edge["match_status"] == "exact")
+    mismatch_edge = next(edge for edge in graph["edges"] if edge["match_status"] == "mismatch")
+    assert "wh_expected" in exact_edge["from"] + exact_edge["to"]
+    assert "wh_other" in mismatch_edge["from"] + mismatch_edge["to"]
 
 
 def test_local_run_is_exactly_linked_only_when_event_is_in_same_history_record() -> None:
