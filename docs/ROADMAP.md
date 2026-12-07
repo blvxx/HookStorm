@@ -168,6 +168,25 @@ Implementation plan and execution log: [PHASE-3-PLAN.md](PHASE-3-PLAN.md).
 
 **Acceptance:** documented independent hands-on results; feedback separated from assumptions; known reasons for non-adoption; any platform expansion has evidence-based justification.
 
+### Phase 7 — Commercial viability and productisation (conditional)
+
+**Goal:** determine whether HookStorm should become a sustainable commercial product. This phase is exploratory and must not start merely because a monetisation idea exists.
+
+Entry gate — begin only after Phase 6 provides evidence of recurring user value:
+- [ ] Conduct structured interviews with teams that own webhook integrations and incident response.
+- [ ] Identify a narrow buyer and high-value workflow; distinguish user, technical evaluator and budget owner.
+- [ ] Validate repeated use in real development/CI workflows, not only positive feedback or downloads.
+- [ ] Test willingness to pay with concrete offers or pilot proposals; record objections and alternatives.
+- [ ] Compare commercial models: open-core paid capabilities, team/enterprise licensing, paid support, or hosted service.
+- [ ] Estimate support, maintenance, infrastructure, security, compliance and acquisition costs before choosing a model.
+- [ ] Define what remains open source and what, if anything, becomes paid; avoid artificial feature limits that undermine the core tool.
+- [ ] If hosted functionality is considered, create a separate threat model and data-retention design. Customer payloads and secrets must not be collected by default.
+- [ ] Prepare a small paid pilot only if a real buyer, clear scope and support capacity are confirmed.
+
+**Decision gate:** proceed to commercial productisation only when there is repeat usage, a specific buyer/problem, credible willingness to pay and a sustainable delivery model. Otherwise keep HookStorm open-source, useful and independently maintainable; revisit later using new evidence.
+
+**Acceptance:** a documented go/no-go decision, validated target segment and pricing hypothesis, explicit open-source/commercial boundary, cost and support model, and a security/privacy review for any hosted component. No commercial launch is implied by completing this research.
+
 ## 5. Research backlog (does not block active phases)
 
 | Idea | Potential value | Entry condition |
@@ -178,7 +197,7 @@ Implementation plan and execution log: [PHASE-3-PLAN.md](PHASE-3-PLAN.md).
 | Plugin architecture | User-defined adapters/assertions | After extension API stabilizes |
 | Distributed/load scenarios | High-volume event behavior | Requires bounded resource model and safety controls |
 | Multi-language SDKs | Python, JS, Go, Java receivers | After independent demand validation |
-| Team workspaces / hosted service | Shared reports and history | Separate security/operations model and validated demand |
+| Team workspaces / hosted service | Shared reports and history | Separate security/operations model and validated demand; conditional commercial phase gate |
 
 ## 6. Out of scope for the current strategy
 
@@ -186,7 +205,7 @@ Implementation plan and execution log: [PHASE-3-PLAN.md](PHASE-3-PLAN.md).
 - Guaranteeing exactly-once delivery.
 - Automatically modifying production systems.
 - Automatic replay of production events.
-- Hosted SaaS, cloud sync or customer-payload storage without a separate product/security decision.
+- Hosted SaaS, cloud sync or customer-payload storage before the conditional commercial phase has passed its demand, security and operations gates.
 - Rewriting the Python execution engine in JavaScript/Rust for desktop.
 - AI-generated root cause without source-grounded, verifiable evidence.
 
