@@ -1,8 +1,26 @@
 """Tests for the optional desktop shell's platform data paths."""
 
+import re
+import tomllib
 from pathlib import Path
 
 from hookstorm.desktop import user_data_directory
+
+
+def test_windows_installer_fallback_version_matches_project_version() -> None:
+    root = Path(__file__).resolve().parents[1]
+    project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+    installer = (root / "packaging" / "windows-installer.iss").read_text(
+        encoding="utf-8"
+    )
+    match = re.search(
+        r'^\s*#define AppVersion "([^"]+)"$',
+        installer,
+        re.MULTILINE,
+    )
+
+    assert match is not None
+    assert match.group(1) == project["project"]["version"]
 
 
 def test_windows_data_directory_prefers_local_app_data(tmp_path: Path) -> None:

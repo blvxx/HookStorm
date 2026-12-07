@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Align the Windows installer fallback version with the Python package and test that they do not drift.
+
 - Add conservative bilingual next-step guidance when read-only receiver-state verification fails.
 
 - Require a fresh successful YAML preview for the exact current source and copy filename before enabling save; edits invalidate the preview, including edits made while validation is pending.
