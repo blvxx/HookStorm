@@ -1033,8 +1033,9 @@ def test_guarded_replay_checks_state_before_and_after_and_preserves_idempotency(
         },
     )
     assert investigation["receiver_evidence"]["status"] == "confirmed"
-    assert investigation["investigation_report"]["investigation_playbook"]["id"] == "invalid_signature"
-    assert investigation["investigation_report"]["investigation_playbook"]["diagnosis"] == "not_inferred"
+    playbook = investigation["investigation_report"]["investigation_playbook"]
+    assert playbook["id"] == "invalid_signature"
+    assert playbook["diagnosis"] == "not_inferred"
     assert investigation["receiver_evidence"]["root_cause"]["code"] == "signature_invalid"
     assert investigation["local_history"]["matching_runs"] == 2
     assert {item["kind"] for item in investigation["local_history"]["runs"]} == {
