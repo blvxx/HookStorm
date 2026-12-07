@@ -1776,7 +1776,7 @@ def test_investigation_render_displays_unknowns_and_contradictions_with_evidence
     script_end = html.index("</script>", script_start)
     script = html[script_start:script_end]
     function_start = script.index("function renderInvestigation(data) {")
-    function_end = script.index("\\n    function setDefaultInvestigationWindow", function_start)
+    function_end = script.index("\n    function setDefaultInvestigationWindow", function_start)
     render_source = script[function_start:function_end]
 
     harness = """
