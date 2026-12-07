@@ -430,6 +430,7 @@ def create_server(
                     "shopify_since": optional_text("shopify_since", 32) or "24h",
                     "shopify_until": optional_text("shopify_until", 32),
                     "shopify_status": shopify_status,
+                    "investigation_template": optional_text("investigation_template", 64),
                 }
             except ValueError as exc:
                 self._json(400, {"error": str(exc)[:400]})
