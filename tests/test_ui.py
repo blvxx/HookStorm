@@ -104,9 +104,9 @@ def test_investigation_markdown_export_includes_selected_playbook(tmp_path) -> N
     script_end = html.index("</script>", script_start)
     script = html[script_start:script_end]
     function_start = script.index("function investigationMarkdown(data) {")
-    function_end = script.index("\\n    function renderInvestigation", function_start)
+    function_end = script.index("\n    function renderInvestigation", function_start)
     function_source = script[function_start:function_end]
-    js = "\\n".join(
+    js = "\n".join(
         [
             'const assert = require("node:assert/strict");',
             function_source,
