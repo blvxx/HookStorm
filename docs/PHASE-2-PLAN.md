@@ -88,11 +88,11 @@ This is a partial Phase 2 foundation, not a claim that the phase is complete. Ex
 - Local-only security, privacy, history and packaging tests remain green.
 - The advanced YAML/CLI workflow remains available.
 
-## 6. Manual first-run acceptance (not yet verified)
+## 6. Manual first-run acceptance (partial; remaining checks open)
 
 The automated loopback API integration test is a backend workflow gate, not a substitute for these hands-on checks. Keep each item open until it has been exercised against the actual browser UI and recorded with browser/OS, viewport or assistive technology, date, and outcome.
 
-- [ ] Complete the first-run flow in a real supported browser from startup through template selection, preflight, preview, save and run.
+- [x] Complete the first-run flow in a real supported browser from startup through template selection, preflight, preview, save and run.
 - [ ] Exercise empty, loading, success and failure states for scenario selection, run history, investigation views and report downloads; verify recovery actions.
 - [ ] Complete the main workflow using keyboard only; verify logical tab order, visible focus, focus restoration and that no action requires a pointer.
 - [ ] Inspect dynamic validation errors, run progress, completion and failure announcements with at least one screen reader; verify labels, roles, names and announcement timing.
@@ -126,6 +126,52 @@ Record each execution in the work log using: date; OS/version; browser/version; 
 - Unvalidated AI diagnosis or automatic replay.
 
 ## 8. Work log
+
+### 7 December 2026 — investigation result clarity and Russian labels
+
+- The investigation result now shows explicit empty states for findings, proof limitations, recommended next steps, and an empty unified timeline instead of silently omitting those sections.
+- Localized investigation summary metrics, source-selection states, timeline metadata and the empty-state copy for Russian. Raw provider identifiers and evidence values remain intact.
+- Added a Node-backed regression check for the actual Russian text-localization function and the rendered empty-state branches.
+- This is a UI/code regression gate only. It does not complete the manual empty/loading/failure, screen-reader, keyboard-only, touch or report-download acceptance checks above.
+
+### 7 December 2026 — browser report saves, recovery and narrow layout (partial)
+
+- Environment: Windows 10 Pro build 19045; Google Chrome 158.0.8127.108; CSS viewports 390 × 844 and 320 × 700; assistive technology: none.
+- In an isolated temporary scenarios/history/evidence workspace, saved a synthetic generic scenario. With its local receiver stopped, the UI reported that `127.0.0.1:52327` was not accepting connections and told the user to start the receiver and retry. After starting a local synthetic receiver, preflight reported it available and the run passed 1/1 with HTTP 200.
+- From run `a887e52116f74e909ee14cdf9cb5f7ae`, the browser saved the HTML report (14,168 bytes) and JSON report (1,216 bytes); both files were inspected and parsed where applicable, then the exact temporary downloads were removed. The JUnit link did not produce a browser download event, and the browser download helper also timed out. Its endpoint returned HTTP 200 with `application/xml`, an attachment filename, and valid XML containing a `testsuite`; this does not prove Chrome saved the file. The report-download and keyboard-only acceptance items remain open.
+- Measured Start, Tests and Runs at both viewport widths. Page scroll width matched the 305 px document width at 320 px and 375 px at 390 px; the expanded scenario form also fit at 320 px. The navigation row scrolls horizontally within its own container. Browser touch emulation and a real touch device were unavailable, so the responsive/touch item remains open.
+- Fixed the mobile app grid's intrinsic minimum width with `minmax(0, 1fr)` and a zero minimum on the sidebar. Target UI tests passed (43 passed, 1 platform skip), Ruff passed, and `git diff --check` passed.
+- Screen-reader announcements, broader empty/loading/investigation failure states, and touch interaction remain unverified. Keep all corresponding acceptance items unchecked.
+
+### 7 December 2026 — keyboard first-run and command-palette pass (partial)
+
+- Environment: Windows 10 Pro build 19045; Google Chrome 158.0.8127.108; HTML client viewport 2560 × 1313 CSS px; assistive technology: none.
+- In a clean temporary scenarios/history/evidence workspace, used the keyboard to search the Russian command palette for `главная`, `создать сценарий` and `запуски`. Each search found the expected page/action; selecting a page moved focus to its heading.
+- Created `HookStorm Keyboard Focus R5` from the generic template, previewed it, saved it and returned to the scenario selector. Preview moved focus to the YAML output. Preflight passed the scenario and local TCP checks without sending a webhook; focus returned to the preflight button. The first run completed 1/1 with HTTP 200, and focus returned to the Run button.
+- History showed the run and delivery timeline. Keyboard navigation reached the HTML, JSON and JUnit report links. The JUnit link's browser download event did not complete in Chrome automation, so saved-file behavior is still unverified.
+- For run `ae8bfb932a7e4d57a703b417f31079e7`, the three local report endpoints returned HTTP 200 with the expected MIME type, non-empty body and attachment filename; the JUnit response parsed as XML. Endpoint success does not confirm that Chrome saved a file.
+- Also verified that adding an event by keyboard focuses its event-type field, and that dynamic event controls expose their labels and help text. Screen-reader announcements, failure/recovery, narrow/touch behavior and browser report saving remain open; the keyboard-only acceptance item stays unchecked because report saving was not confirmed.
+
+### 7 December 2026 — Windows Chrome first-run workflow completed
+
+- Environment: Windows 10 Pro build 19045; Google Chrome 158.0.8127.108; HTML client viewport 5120 × 2626 CSS px; assistive technology: none.
+- Ran the UI from the release-readiness worktree with an empty temporary scenarios directory, a temporary SQLite history DB and evidence directory, plus the bundled loopback receiver on `127.0.0.1:8000`.
+- Created a synthetic `invoice.created` scenario from the generic template, previewed the normalized YAML, saved it, and ran preflight. Scenario, local target, signature, verification and TCP checks passed; preflight confirmed it did not send a webhook.
+- Ran the first test: 1/1 delivery succeeded with HTTP 200. The run appeared in history with its delivery timeline and HTML, JSON and JUnit report links. The three report endpoints returned HTTP 200 with matching MIME types and attachment filenames when fetched into the isolated temp directory.
+- Chrome’s automated download event and direct-download helper both timed out, and no matching files appeared in the user Downloads folder. Browser saved-file behavior and blocked/failed-download feedback remain unverified; manual acceptance item 6 remains open. Keyboard-only, screen-reader, narrow-device/touch and investigation failure/recovery checks also remain open.
+
+### 7 December 2026 — first-run browser smoke exposed a JavaScript parse error
+
+- In the local Chromium first-run smoke, navigation and setup actions did not respond. The browser console reported `SyntaxError: Identifier 'playbook' has already been declared`, which stopped the inline application script before event handlers initialized.
+- The investigation playbook and correlation graph DOM builders had been copied into `investigationMarkdown()` alongside the Markdown serializers. Moved the DOM builders into `renderInvestigation()` and kept Markdown export generation in its own function.
+- Added a Node.js syntax check for the packaged inline browser script to the UI test suite (skipped where Node.js is unavailable).
+- Repeated the first-run workflow after the fix; its environment and result are recorded above. The successful workflow completes only the first-run checklist item; report-file save behavior and the remaining hands-on checks stay open.
+
+### 7 December 2026 — desktop report downloads
+
+- Connected the Qt WebEngine download signal so desktop report links prompt for a save location, sanitize the suggested filename, and show completed, cancelled or interrupted status with retry guidance.
+- Extended the Windows desktop smoke test to trigger a local download and require a non-empty saved file before it passes. The GitHub Windows desktop workflow must validate the Qt behavior; the current local Python environment does not include PySide6.
+
 
 ### 7 December 2026 — credential guidance localization regression
 
@@ -263,3 +309,13 @@ Record each execution in the work log using: date; OS/version; browser/version; 
 - Guidance distinguishes authentication rejection, missing route, rate limiting, server errors, timeout/connection errors, unexpected HTTP status and JSON state mismatch.
 - Suggestions are derived only from the verification result's status and existing safe error classification; no root cause or delivery guarantee is inferred.
 - Added matching Russian translations and UI regression coverage. No runner, network, schema or verification semantics changed.
+
+
+### 7 December 2026 — first-run and release-readiness documentation
+
+- Reordered both READMEs so source installation and the one-command quickstart appear before the feature inventory. Added Windows PowerShell and macOS/Linux command paths, described the report and starter YAML users receive, and clarified that PyPI is not enabled and the published GitHub pre-release trails the current source version.
+- Reworked English and Russian onboarding around install → quickstart → inspect result. Kept receiver testing and the browser console optional, and moved MCP investigation and saved-report comparison into advanced steps.
+- Made commit-then-drop the primary product demo; kept signature evidence and MCP investigation as an optional advanced walkthrough. Updated the launch asset plan to match.
+- A Windows command-line smoke run exposed console encoding failures in the PASS/FAIL summary. Replaced Unicode status glyphs and decorative separators with portable text, then verified the commit-then-drop scenario from PowerShell with a temporary history database and report outside the repository: 1/1 delivery passed, 2 attempts, and receiver-state verification passed.
+- Inspected the local console start page and expanded first-run guide in Chrome on Windows at the default desktop viewport. Confirmed the setup card is initially 0/3 and explicitly says preflight validates configuration and opens a local TCP connection without sending a webhook.
+- This was a partial UI inspection only. The full template → preflight → preview → save → run workflow, keyboard-only use, screen-reader announcements, narrow-screen/touch behavior, and report download/reopen flow were not exercised. All manual first-run acceptance items above remain unchecked.
