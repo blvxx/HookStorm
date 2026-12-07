@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import shutil
+import subprocess
 import threading
 import time
 from importlib.resources import files as package_files
@@ -21,6 +23,27 @@ def test_local_ui_html_is_a_packaged_resource() -> None:
     assert "HookStorm" in html
     assert "Local Console" in html
     assert "Minimal, airy light interface" in html
+
+
+def test_packaged_ui_inline_javascript_has_valid_syntax(tmp_path) -> None:
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node.js is unavailable for the inline UI syntax check")
+
+    resource = package_files("hookstorm").joinpath("web", "index.html")
+    html = resource.read_text(encoding="utf-8")
+    script_start = html.index("<script>") + len("<script>")
+    script_end = html.index("</script>", script_start)
+    script_path = tmp_path / "hookstorm-ui.js"
+    script_path.write_text(html[script_start:script_end], encoding="utf-8")
+
+    result = subprocess.run(
+        [node, "--check", str(script_path)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
 
 
 @pytest.fixture

@@ -92,7 +92,7 @@ This is a partial Phase 2 foundation, not a claim that the phase is complete. Ex
 
 The automated loopback API integration test is a backend workflow gate, not a substitute for these hands-on checks. Keep each item open until it has been exercised against the actual browser UI and recorded with browser/OS, viewport or assistive technology, date, and outcome.
 
-- [ ] Complete the first-run flow in a real supported browser from startup through template selection, preflight, preview, save and run.
+- [x] Complete the first-run flow in a real supported browser from startup through template selection, preflight, preview, save and run.
 - [ ] Exercise empty, loading, success and failure states for scenario selection, run history, investigation views and report downloads; verify recovery actions.
 - [ ] Complete the main workflow using keyboard only; verify logical tab order, visible focus, focus restoration and that no action requires a pointer.
 - [ ] Inspect dynamic validation errors, run progress, completion and failure announcements with at least one screen reader; verify labels, roles, names and announcement timing.
@@ -126,6 +126,27 @@ Record each execution in the work log using: date; OS/version; browser/version; 
 - Unvalidated AI diagnosis or automatic replay.
 
 ## 8. Work log
+
+### 7 December 2026 — Windows Chrome first-run workflow completed
+
+- Environment: Windows 10 Pro build 19045; Google Chrome 158.0.8127.108; HTML client viewport 5120 × 2626 CSS px; assistive technology: none.
+- Ran the UI from the release-readiness worktree with an empty temporary scenarios directory, a temporary SQLite history DB and evidence directory, plus the bundled loopback receiver on `127.0.0.1:8000`.
+- Created a synthetic `invoice.created` scenario from the generic template, previewed the normalized YAML, saved it, and ran preflight. Scenario, local target, signature, verification and TCP checks passed; preflight confirmed it did not send a webhook.
+- Ran the first test: 1/1 delivery succeeded with HTTP 200. The run appeared in history with its delivery timeline and HTML, JSON and JUnit report links. The three report endpoints returned HTTP 200 with matching MIME types and attachment filenames when fetched into the isolated temp directory.
+- Chrome’s automated download event and direct-download helper both timed out, and no matching files appeared in the user Downloads folder. Browser saved-file behavior and blocked/failed-download feedback remain unverified; manual acceptance item 6 remains open. Keyboard-only, screen-reader, narrow-device/touch and investigation failure/recovery checks also remain open.
+
+### 7 December 2026 — first-run browser smoke exposed a JavaScript parse error
+
+- In the local Chromium first-run smoke, navigation and setup actions did not respond. The browser console reported `SyntaxError: Identifier 'playbook' has already been declared`, which stopped the inline application script before event handlers initialized.
+- The investigation playbook and correlation graph DOM builders had been copied into `investigationMarkdown()` alongside the Markdown serializers. Moved the DOM builders into `renderInvestigation()` and kept Markdown export generation in its own function.
+- Added a Node.js syntax check for the packaged inline browser script to the UI test suite (skipped where Node.js is unavailable).
+- Repeated the first-run workflow after the fix; its environment and result are recorded above. The successful workflow completes only the first-run checklist item; report-file save behavior and the remaining hands-on checks stay open.
+
+### 7 December 2026 — desktop report downloads
+
+- Connected the Qt WebEngine download signal so desktop report links prompt for a save location, sanitize the suggested filename, and show completed, cancelled or interrupted status with retry guidance.
+- Extended the Windows desktop smoke test to trigger a local download and require a non-empty saved file before it passes. The GitHub Windows desktop workflow must validate the Qt behavior; the current local Python environment does not include PySide6.
+
 
 ### 7 December 2026 — credential guidance localization regression
 

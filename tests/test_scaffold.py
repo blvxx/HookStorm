@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import sys
 import uuid
 
 import pytest
@@ -9,6 +10,15 @@ import yaml
 
 from hookstorm.config import load_scenario
 from hookstorm.scaffold import HOOKSTORM_INSTALL_REF, initialize_project, template_defaults
+
+
+def _native_bash() -> str | None:
+    bash = shutil.which("bash")
+    if bash and sys.platform == "win32":
+        normalized = bash.replace("/", "\\").casefold()
+        if normalized.endswith("\\windows\\system32\\bash.exe"):
+            return None
+    return bash
 
 
 def test_initialize_project_creates_valid_scenario_and_workflow(tmp_path) -> None:
@@ -107,9 +117,9 @@ def test_initialize_project_supports_standard_webhooks(tmp_path) -> None:
 
 
 def test_generated_workflow_bash_blocks_have_valid_syntax(tmp_path) -> None:
-    bash = shutil.which("bash")
+    bash = _native_bash()
     if bash is None:
-        pytest.skip("bash is not installed on this runner")
+        pytest.skip("native Bash is not installed on this runner")
 
     initialize_project(root=tmp_path)
     workflow = yaml.load(
@@ -319,9 +329,9 @@ def test_initialize_project_creates_gitlab_ci_config_on_default_branch_only(tmp_
 
 
 def test_generated_gitlab_script_has_valid_shell_syntax(tmp_path) -> None:
-    bash = shutil.which("bash")
+    bash = _native_bash()
     if bash is None:
-        pytest.skip("bash is not installed on this runner")
+        pytest.skip("native Bash is not installed on this runner")
 
     initialize_project(root=tmp_path, ci_provider="gitlab")
     workflow = yaml.load(

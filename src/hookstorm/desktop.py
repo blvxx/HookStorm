@@ -8,7 +8,9 @@ desktop entry point is launched.
 from __future__ import annotations
 
 import os
+import re
 import sys
+import tempfile
 import threading
 from collections.abc import Mapping
 from pathlib import Path
@@ -39,12 +41,30 @@ def user_data_directory(
     return root / "HookStorm"
 
 
+def _safe_download_filename(candidate: str) -> str:
+    """Keep a WebEngine-suggested filename inside the user-selected directory."""
+    filename = (candidate or "").replace("\\", "/").rsplit("/", 1)[-1]
+    filename = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", filename).strip(" .")
+    if not filename:
+        return "hookstorm-report"
+
+    stem = filename.split(".", 1)[0].upper()
+    if stem in {"CON", "PRN", "AUX", "NUL"} or re.fullmatch(r"(?:COM|LPT)[1-9]", stem):
+        filename = "_" + filename
+
+    if len(filename) > 180:
+        suffix = Path(filename).suffix[:20]
+        filename = filename[: 180 - len(suffix) - 1].rstrip(" .") + suffix
+    return filename
+
+
 def run_desktop(*, smoke_test: bool = False) -> int:
     """Start the local engine and display it in a native Qt WebEngine window."""
     try:
-        from PySide6.QtCore import QTimer, QUrl
+        from PySide6.QtCore import QStandardPaths, QTimer, QUrl
+        from PySide6.QtWebEngineCore import QWebEngineDownloadRequest
         from PySide6.QtWebEngineWidgets import QWebEngineView
-        from PySide6.QtWidgets import QApplication, QMainWindow, QStatusBar
+        from PySide6.QtWidgets import QApplication, QFileDialog, QMainWindow, QStatusBar
     except ImportError:
         print(
             'The desktop interface requires the optional dependency. '
@@ -57,6 +77,7 @@ def run_desktop(*, smoke_test: bool = False) -> int:
     scenarios_dir = data_dir / "scenarios"
     scenarios_dir.mkdir(parents=True, exist_ok=True)
     data_dir.mkdir(parents=True, exist_ok=True)
+    smoke_downloads = tempfile.TemporaryDirectory(prefix="hookstorm-desktop-download-") if smoke_test else None
 
     try:
         server = create_server(
@@ -66,6 +87,8 @@ def run_desktop(*, smoke_test: bool = False) -> int:
             port=0,
         )
     except (OSError, ValueError) as exc:
+        if smoke_downloads is not None:
+            smoke_downloads.cleanup()
         print(f"HookStorm could not start its local engine: {exc}", file=sys.stderr)
         return 2
 
@@ -97,25 +120,106 @@ def run_desktop(*, smoke_test: bool = False) -> int:
             self.setWindowTitle(f"HookStorm {__version__}")
             self.resize(1280, 860)
             self.setMinimumSize(820, 600)
+            self._smoke_loaded = False
+            self._smoke_downloaded = False
 
             view = QWebEngineView(self)
+            self._view = view
             if smoke_test:
                 view.loadFinished.connect(self._smoke_load_finished)
+            view.page().profile().downloadRequested.connect(self._handle_download)
             view.setUrl(QUrl(f"http://127.0.0.1:{server.server_port}/"))
             self.setCentralWidget(view)
-            self._smoke_loaded = False
 
             status = QStatusBar(self)
             status.showMessage("Local-only mode · data stays on this device")
             self.setStatusBar(status)
 
+        def _handle_download(self, download) -> None:
+            filename = _safe_download_filename(
+                download.downloadFileName() or download.suggestedFileName()
+            )
+            if smoke_downloads is not None:
+                destination = Path(smoke_downloads.name) / filename
+            else:
+                download_location = QStandardPaths.writableLocation(
+                    QStandardPaths.StandardLocation.DownloadLocation
+                )
+                if not download_location or not Path(download_location).is_dir():
+                    download_location = str(Path.home())
+                suggested_path = Path(download_location) / filename
+                selected_path, _ = QFileDialog.getSaveFileName(
+                    self,
+                    "Save HookStorm report",
+                    str(suggested_path),
+                    "All files (*)",
+                )
+                if not selected_path:
+                    download.cancel()
+                    self.statusBar().showMessage("Report download cancelled.", 8000)
+                    return
+                destination = Path(selected_path)
+
+            if not destination.parent.is_dir():
+                download.cancel()
+                self.statusBar().showMessage(
+                    "Could not save the report. Choose an existing folder and try again.",
+                    12000,
+                )
+                if smoke_downloads is not None:
+                    app.exit(3)
+                return
+
+            destination = destination.parent / _safe_download_filename(destination.name)
+            download.setDownloadDirectory(str(destination.parent))
+            download.setDownloadFileName(destination.name)
+
+            def update_download_status(state) -> None:
+                download_state = QWebEngineDownloadRequest.DownloadState
+                if state == download_state.DownloadCompleted:
+                    self.statusBar().showMessage(f"Report saved to {destination}", 10000)
+                    if smoke_downloads is not None:
+                        self._smoke_downloaded = destination.is_file() and destination.stat().st_size > 0
+                        app.quit() if self._smoke_downloaded else app.exit(3)
+                elif state == download_state.DownloadInterrupted:
+                    reason = download.interruptReasonString() or "The file could not be written."
+                    self.statusBar().showMessage(
+                        f"Could not save {destination.name}: {reason}. "
+                        "Check folder permissions and free space, then retry.",
+                        15000,
+                    )
+                    if smoke_downloads is not None:
+                        app.exit(3)
+                elif state == download_state.DownloadCancelled:
+                    self.statusBar().showMessage(f"Download cancelled: {destination.name}", 8000)
+                    if smoke_downloads is not None:
+                        app.exit(3)
+
+            download.stateChanged.connect(update_download_status)
+            self.statusBar().showMessage(f"Saving report to {destination}…", 8000)
+            download.accept()
+
         def _smoke_load_finished(self, ok: bool) -> None:
             self._smoke_loaded = bool(ok)
-            if smoke_test:
-                app.quit()
+            if not smoke_test:
+                return
+            if not ok:
+                app.exit(3)
+                return
+            self._view.page().runJavaScript(
+                "(() => {"
+                "const link = document.createElement('a');"
+                "link.href = 'data:text/plain,HookStorm%20desktop%20download%20smoke';"
+                "link.download = 'hookstorm-desktop-smoke.txt';"
+                "document.body.appendChild(link); link.click(); link.remove();"
+                "})()"
+            )
 
         def smoke_loaded(self) -> bool:
             return self._smoke_loaded
+
+        def smoke_downloaded(self) -> bool:
+            return self._smoke_downloaded
 
         def closeEvent(self, event) -> None:  # noqa: N802 - Qt API
             stop_server()
@@ -127,9 +231,11 @@ def run_desktop(*, smoke_test: bool = False) -> int:
         QTimer.singleShot(15_000, app.quit)
     try:
         app.exec()
-        return 0 if not smoke_test or window.smoke_loaded() else 3
+        return 0 if not smoke_test or (window.smoke_loaded() and window.smoke_downloaded()) else 3
     finally:
         stop_server()
+        if smoke_downloads is not None:
+            smoke_downloads.cleanup()
 
 
 def main() -> int:
