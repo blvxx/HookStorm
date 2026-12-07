@@ -573,6 +573,24 @@
       .timeline-offset { grid-column: auto; }
     }
 
+
+    .correlation-section { margin-top: 20px; padding: 16px; border: 1px solid var(--app-line, #e7eaf0); border-radius: 12px; background: var(--app-surface, #fff); color: var(--app-text, #202a38); }
+    .correlation-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .correlation-heading h4 { margin: 0; font-size: 13px; }
+    .correlation-note { margin: 7px 0 12px; color: var(--app-muted, #788294); font-size: 11px; line-height: 1.5; }
+    .correlation-nodes { display: grid; grid-template-columns: repeat(auto-fit,minmax(180px,1fr)); gap: 9px; }
+    .correlation-node { display: grid; gap: 5px; min-width: 0; padding: 11px; border: 1px solid var(--app-line, #e7eaf0); border-radius: 9px; background: var(--app-surface-soft, #f7f8fa); }
+    .correlation-node-type,.correlation-node-meta,.correlation-edge-meta { color: var(--app-muted, #788294); font-size: 10px; line-height: 1.45; overflow-wrap: anywhere; }
+    .correlation-node-value { font-size: 12px; overflow-wrap: anywhere; }
+    .correlation-node-status,.correlation-edge-status { justify-self: start; border-radius: 5px; padding: 3px 6px; background: var(--app-surface, #fff); color: var(--app-text, #202a38); font-size: 9px; font-weight: 700; }
+    .correlation-edge-heading { margin: 15px 0 7px; color: var(--app-text, #202a38); font-size: 11px; font-weight: 750; }
+    .correlation-edges { display: grid; gap: 6px; }
+    .correlation-edge { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr) auto; align-items: center; gap: 8px; padding: 9px 10px; border: 1px solid var(--app-line, #e7eaf0); border-radius: 8px; }
+    .correlation-edge-value { min-width: 0; color: var(--app-text, #202a38); font-size: 10px; overflow-wrap: anywhere; }
+    .correlation-edge-arrow { color: var(--app-muted, #788294); }
+    .correlation-edge-meta { grid-column: 1 / -1; }
+    .correlation-limitations { margin: 10px 0 0; padding-left: 17px; color: var(--app-muted, #788294); font-size: 10px; line-height: 1.55; }
+    @media (max-width: 560px) { .correlation-edge { grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); } .correlation-edge-status { grid-column: 1 / -1; } }
 </style>
 </head>
 <body data-theme="minimal">
@@ -2306,6 +2324,63 @@
       const integrity = receiver.evidence_integrity || {};
       const provider = data.provider_evidence || {};
       const evidence = report.evidence || {};
+      const graph = data.correlation_graph || {};
+      const graphNodes = Array.isArray(graph.nodes) ? graph.nodes : [];
+      const graphEdges = Array.isArray(graph.edges) ? graph.edges : [];
+      const graphSection = node("section", "correlation-section");
+      graphSection.setAttribute("aria-label", localizeText("Identity correlation graph"));
+      const graphHeading = node("div", "correlation-heading");
+      graphHeading.appendChild(node("h4", "", localizeText("Identity correlation graph")));
+      graphHeading.appendChild(node("span", "state-tag " + (graph.status || "insufficient_evidence"), localizeText(graph.status || "insufficient_evidence")));
+      graphSection.appendChild(graphHeading);
+      graphSection.appendChild(node("p", "correlation-note", localizeText("Links show identifiers observed together in one evidence record. They do not prove causation.")));
+      if (!graphNodes.length) {
+        graphSection.appendChild(node("div", "empty", localizeText("No supported identity links are available for this investigation.")));
+      } else {
+        const nodeGrid = node("div", "correlation-nodes");
+        nodeGrid.setAttribute("role", "list");
+        nodeGrid.setAttribute("aria-label", localizeText("Observed identity nodes"));
+        for (const item of graphNodes) {
+          const card = node("article", "correlation-node");
+          card.setAttribute("role", "listitem");
+          card.appendChild(node("span", "correlation-node-type", localizeText(item.label || item.type || "Identity")));
+          card.appendChild(node("strong", "correlation-node-value", item.value || "—"));
+          card.appendChild(node("span", "correlation-node-status", localizeText(item.identity_match || "related_unverified")));
+          const meta = [Array.isArray(item.sources) ? item.sources.join(", ") : "", item.complete === true ? localizeText("complete") : item.complete === false ? localizeText("incomplete") : localizeText("completeness unknown")].filter(Boolean).join(" · ");
+          card.appendChild(node("span", "correlation-node-meta", meta));
+          nodeGrid.appendChild(card);
+        }
+        graphSection.appendChild(nodeGrid);
+        const edgeHeading = node("div", "correlation-edge-heading", localizeText("Observed relationships") + " · " + graphEdges.length);
+        graphSection.appendChild(edgeHeading);
+        if (!graphEdges.length) {
+          graphSection.appendChild(node("p", "correlation-note", localizeText("No identifiers were observed together in the same source record.")));
+        } else {
+          const edgeList = node("div", "correlation-edges");
+          edgeList.setAttribute("role", "list");
+          for (const edge of graphEdges.slice(0, 100)) {
+            const row = node("div", "correlation-edge");
+            row.setAttribute("role", "listitem");
+            const left = graphNodes.find((item) => item.id === edge.from);
+            const right = graphNodes.find((item) => item.id === edge.to);
+            row.appendChild(node("span", "correlation-edge-value", (left ? left.label + ": " + left.value : edge.from)));
+            row.appendChild(node("span", "correlation-edge-arrow", "↔"));
+            row.appendChild(node("span", "correlation-edge-value", (right ? right.label + ": " + right.value : edge.to)));
+            row.appendChild(node("span", "correlation-edge-status", localizeText(edge.match_status || "related_unverified")));
+            row.appendChild(node("span", "correlation-edge-meta", (edge.sources || []).join(", ") + " · " + (edge.evidence_refs || []).join(", ")));
+            edgeList.appendChild(row);
+          }
+          graphSection.appendChild(edgeList);
+        }
+      }
+      const graphLimitations = Array.isArray(graph.limitations) ? graph.limitations : [];
+      if (graphLimitations.length) {
+        const graphNotes = node("ul", "correlation-limitations");
+        for (const item of graphLimitations.slice(0, 10)) graphNotes.appendChild(node("li", "", localizeText(item)));
+        graphSection.appendChild(graphNotes);
+      }
+      investigationResult.appendChild(graphSection);
+
       const findings = Array.isArray(report.findings) ? report.findings : [];
       const limitations = Array.isArray(report.limitations) ? report.limitations : [];
       const nextSteps = report.actions && Array.isArray(report.actions.recommended_next_steps)
