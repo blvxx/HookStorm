@@ -119,7 +119,7 @@ Implementation plan and execution log: [PHASE-3-PLAN.md](PHASE-3-PLAN.md).
 - [ ] Do not invent a confidence score without a validated method.
 - [ ] Incident report with facts, contradictions, confirmed receiver error, unknowns, evidence coverage and safe next steps.
 - [x] Operator-selected investigation templates for invalid signature, duplicate payment/order, missed acknowledgement, ordering, timeout and downstream failure (PR #181; checklist only, no inferred diagnosis).
-- [ ] Compare investigations and recurring finding IDs with exact source links.
+- [x] Compare investigations and recurring finding IDs with exact source links (PR #182; exact saved evidence paths and unavailable-state handling).
 
 **Acceptance:** every report fact has a source and identity relation; contradictions block definitive claims; provider observations are not presented as receiver root causes; exports exclude payloads/secrets/auth headers/raw response bodies; replay is never started by read-only investigation.
 
@@ -347,3 +347,13 @@ A task is done only when the applicable items are satisfied:
 - Merge commit: [9a1058a4](https://github.com/blvxx/HookStorm/commit/9a1058a45c7139d25e7ea5a0ce5ca9f85c91ae90).
 - The separate Windows desktop workflow [47722193468](https://github.com/blvxx/HookStorm/actions/runs/47722193468) had completed the self-contained app build and executable verification; installer compilation was still running at merge time and is tracked separately.
 - Next: compare investigations with stable finding IDs and exact evidence references; recurring findings must link to their source investigation and evidence item. Missing or expired evidence references must be reported as unavailable, never reconstructed by guesswork.
+
+
+### 7 December 2026 — investigation finding provenance merged
+
+- **CI-verified and merged:** [PR #182](https://github.com/blvxx/HookStorm/pull/182) links comparison findings to the exact saved investigation and evidence path, and recurring findings to bounded source occurrences.
+- Missing evidence paths are explicitly marked unavailable; only allowlisted metadata is returned, never payloads, headers, authorization values or secrets.
+- The local UI provides navigation from comparison and recurring findings to the source report.
+- All seven CI jobs and webhook integration passed on PR head [523cdf02](https://github.com/blvxx/HookStorm/commit/523cdf02d6b8f771a95095a930970182f529240f); merge commit: [d7aef13e](https://github.com/blvxx/HookStorm/commit/d7aef13e75d2634dcbe2b16665c6c10af3d3ba38).
+
+**Next Phase 3 increment:** unify timeline provenance across provider, receiver and local-run observations. Preserve source-specific timestamp basis, completeness and identity status without implying causation or inventing missing metadata.
