@@ -152,6 +152,8 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         assert "function renderSetupPreflight(result)" in html
         assert 'class="app-layout"' in html
         assert 'class="app-sidebar"' in html
+        assert "@media(max-width:900px){body[data-appearance] .app-layout{grid-template-columns:minmax(0,1fr)}" in html
+        assert "body[data-appearance] .app-sidebar{position:sticky;z-index:30;height:auto;min-height:0;min-width:0;" in html
         assert 'data-nav-page="start"' in html
         assert 'data-nav-page="tests"' in html
         assert 'data-nav-page="runs"' in html

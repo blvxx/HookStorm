@@ -88,7 +88,7 @@ This is a partial Phase 2 foundation, not a claim that the phase is complete. Ex
 - Local-only security, privacy, history and packaging tests remain green.
 - The advanced YAML/CLI workflow remains available.
 
-## 6. Manual first-run acceptance (not yet verified)
+## 6. Manual first-run acceptance (partial; remaining checks open)
 
 The automated loopback API integration test is a backend workflow gate, not a substitute for these hands-on checks. Keep each item open until it has been exercised against the actual browser UI and recorded with browser/OS, viewport or assistive technology, date, and outcome.
 
@@ -126,6 +126,15 @@ Record each execution in the work log using: date; OS/version; browser/version; 
 - Unvalidated AI diagnosis or automatic replay.
 
 ## 8. Work log
+
+### 7 December 2026 — browser report saves, recovery and narrow layout (partial)
+
+- Environment: Windows 10 Pro build 19045; Google Chrome 158.0.8127.108; CSS viewports 390 × 844 and 320 × 700; assistive technology: none.
+- In an isolated temporary scenarios/history/evidence workspace, saved a synthetic generic scenario. With its local receiver stopped, the UI reported that `127.0.0.1:52327` was not accepting connections and told the user to start the receiver and retry. After starting a local synthetic receiver, preflight reported it available and the run passed 1/1 with HTTP 200.
+- From run `a887e52116f74e909ee14cdf9cb5f7ae`, the browser saved the HTML report (14,168 bytes) and JSON report (1,216 bytes); both files were inspected and parsed where applicable, then the exact temporary downloads were removed. The JUnit link did not produce a browser download event, and the browser download helper also timed out. Its endpoint returned HTTP 200 with `application/xml`, an attachment filename, and valid XML containing a `testsuite`; this does not prove Chrome saved the file. The report-download and keyboard-only acceptance items remain open.
+- Measured Start, Tests and Runs at both viewport widths. Page scroll width matched the 305 px document width at 320 px and 375 px at 390 px; the expanded scenario form also fit at 320 px. The navigation row scrolls horizontally within its own container. Browser touch emulation and a real touch device were unavailable, so the responsive/touch item remains open.
+- Fixed the mobile app grid's intrinsic minimum width with `minmax(0, 1fr)` and a zero minimum on the sidebar. Target UI tests passed (43 passed, 1 platform skip), Ruff passed, and `git diff --check` passed.
+- Screen-reader announcements, broader empty/loading/investigation failure states, and touch interaction remain unverified. Keep all corresponding acceptance items unchecked.
 
 ### 7 December 2026 — keyboard first-run and command-palette pass (partial)
 
