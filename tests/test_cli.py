@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+import io
 from pathlib import Path
 
-from hookstorm.cli import main
+from hookstorm.cli import _print_summary, main
 from hookstorm.history import list_runs, save_run
 
 
@@ -20,6 +21,37 @@ events:
         encoding="utf-8",
     )
     return str(path)
+
+
+def test_run_summary_prints_on_windows_legacy_console_encoding(monkeypatch) -> None:
+    stream = io.TextIOWrapper(io.BytesIO(), encoding="cp1252")
+    monkeypatch.setattr("hookstorm.cli.sys.stdout", stream)
+
+    _print_summary(
+        {
+            "summary": {
+                "success": True,
+                "passed": 1,
+                "total_deliveries": 1,
+                "attempts": 1,
+            },
+            "scenario": "Windows console smoke",
+            "target": "http://127.0.0.1:8000/webhook",
+            "duration_ms": 1,
+            "deliveries": [
+                {
+                    "passed": True,
+                    "event_type": "ping",
+                    "event_id": "evt_windows_console",
+                    "duplicate_index": 0,
+                    "attempts": [{"status_code": 200, "error": None}],
+                }
+            ],
+        }
+    )
+    stream.flush()
+
+    assert b" PASS ping [evt_windows_console]" in stream.buffer.getvalue()
 
 
 def test_run_command_persists_history_and_history_commands_read_it(
@@ -474,7 +506,7 @@ def test_demo_runs_locally_and_writes_a_report(tmp_path, capsys) -> None:
     assert main(["demo", "--output", str(report)]) == 0
 
     output = capsys.readouterr().out
-    assert "HookStorm demo · PASS" in output
+    assert "HookStorm demo | PASS" in output
     assert "Deliveries: 2/2 passed" in output
     assert "HTTP attempts: 4" in output
     assert report.is_file()
@@ -513,7 +545,7 @@ def test_quickstart_creates_unsigned_scenario_and_local_demo_report(
     assert not (tmp_path / ".github" / "workflows" / "webhook-regression.yml").exists()
 
     output = capsys.readouterr().out
-    assert "HookStorm quickstart · READY" in output
+    assert "HookStorm quickstart | READY" in output
     assert "temporary 127.0.0.1 receiver" in output
     assert "hookstorm validate scenarios/webhook.yaml" in output
     assert "needs no signing secret" in output

@@ -41,7 +41,7 @@ Engineering capability and successful CI runs do not yet prove that independent 
 
 ## Assets to prepare before launch
 
-- A 90-second screen recording using the [end-to-end demo walkthrough](demo-walkthrough.md): run the built-in retry/duplicate demo, trigger a real local receiver signature rejection, show the structured evidence, and open the MCP investigation report. Use synthetic IDs and data only.
+- A 60–90 second screen recording using the [end-to-end demo walkthrough](demo-walkthrough.md): reproduce commit-then-drop locally, show processed_events: 1 after the retry, then show the optional MCP investigation and a saved Markdown report. Use synthetic IDs and data only. Keep the second snapshot-comparison clip as a separate asset.
 - One static architecture diagram showing CLI/scenario → local receiver → sanitized history/report, plus optional MCP sources for provider/receiver evidence. Label provider observations separately from receiver root-cause evidence.
 - A clean README first screen: one-sentence pitch, demo clip, install command, quickstart, feature list, safety boundary, and links to MCP docs.
 - One copy-ready sample scenario demonstrating an edge case, with expected output checked into the repository.

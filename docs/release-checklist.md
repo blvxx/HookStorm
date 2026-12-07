@@ -14,6 +14,9 @@ HookStorm remains in the alpha pre-release stage. The package version is recorde
 - [ ] Verify investigation history persistence, report reopening, snapshot comparison, and recurring-finding summaries against an upgraded existing SQLite database.
 - [ ] Inspect saved investigation JSON and Markdown exports for payloads, response bodies, headers, credentials, and unbounded provider records.
 - [ ] Review README installation instructions, supported Python versions, security defaults, and known limitations.
+- [ ] Confirm the English and Russian README both lead with a runnable source install, describe the quickstart outcome, distinguish the current source version from the latest published GitHub pre-release, and identify the active roadmap phase.
+- [ ] Verify the documented Windows PowerShell and macOS/Linux commands from clean Python 3.11+ environments, including the quickstart and local receiver example.
+- [ ] Open every first-screen README documentation link and confirm it leads to the matching language and current workflow.
 - [ ] Confirm no credentials, private endpoint URLs, local database files, or generated reports are included in the release artifacts.
 
 ## GitHub release

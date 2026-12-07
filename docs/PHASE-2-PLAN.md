@@ -263,3 +263,13 @@ Record each execution in the work log using: date; OS/version; browser/version; 
 - Guidance distinguishes authentication rejection, missing route, rate limiting, server errors, timeout/connection errors, unexpected HTTP status and JSON state mismatch.
 - Suggestions are derived only from the verification result's status and existing safe error classification; no root cause or delivery guarantee is inferred.
 - Added matching Russian translations and UI regression coverage. No runner, network, schema or verification semantics changed.
+
+
+### 7 December 2026 — first-run and release-readiness documentation
+
+- Reordered both READMEs so source installation and the one-command quickstart appear before the feature inventory. Added Windows PowerShell and macOS/Linux command paths, described the report and starter YAML users receive, and clarified that PyPI is not enabled and the published GitHub pre-release trails the current source version.
+- Reworked English and Russian onboarding around install → quickstart → inspect result. Kept receiver testing and the browser console optional, and moved MCP investigation and saved-report comparison into advanced steps.
+- Made commit-then-drop the primary product demo; kept signature evidence and MCP investigation as an optional advanced walkthrough. Updated the launch asset plan to match.
+- A Windows command-line smoke run exposed console encoding failures in the PASS/FAIL summary. Replaced Unicode status glyphs and decorative separators with portable text, then verified the commit-then-drop scenario from PowerShell with a temporary history database and report outside the repository: 1/1 delivery passed, 2 attempts, and receiver-state verification passed.
+- Inspected the local console start page and expanded first-run guide in Chrome on Windows at the default desktop viewport. Confirmed the setup card is initially 0/3 and explicitly says preflight validates configuration and opens a local TCP connection without sending a webhook.
+- This was a partial UI inspection only. The full template → preflight → preview → save → run workflow, keyboard-only use, screen-reader announcements, narrow-screen/touch behavior, and report download/reopen flow were not exercised. All manual first-run acceptance items above remain unchecked.

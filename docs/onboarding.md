@@ -1,111 +1,120 @@
 # HookStorm onboarding
 
-This is the shortest path from a fresh checkout to a useful webhook reliability test. Use a local receiver and synthetic data; do not begin with production credentials or production endpoints.
+Start with the local self-test. It needs no provider account, production endpoint, or signing secret.
 
-## 1. Install
+## 1. Install and run the first test
 
-Requirements: Python 3.11 or newer.
+Requirements: Python 3.11 or newer. Install from the repository because PyPI publication is not enabled.
+
+**Windows PowerShell:**
+
+~~~powershell
+git clone https://github.com/blvxx/HookStorm.git
+cd HookStorm
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install .
+.\.venv\Scripts\hookstorm.exe quickstart
+~~~
+
+**macOS / Linux:**
 
 ~~~bash
 git clone https://github.com/blvxx/HookStorm.git
 cd HookStorm
-python -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install .
-~~~
-
-On Windows PowerShell:
-
-~~~powershell
-py -3.11 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install .
-~~~
-
-## 2. Run the one-command quickstart
-
-~~~bash
 hookstorm quickstart
 ~~~
 
-This does three things locally: runs the retry/duplicate self-test against a temporary receiver on
-`127.0.0.1`, writes `hookstorm-quickstart-report.html`, and creates
-`scenarios/webhook.yaml`. The generic starter uses `signature: none`, so no signing secret is
-required. It does not contact an external endpoint or create CI credentials.
+## 2. Read the result
 
-Open the HTML report, then review the generated YAML and replace the sample event and expected
-response with the contract your receiver implements. Use `--with-ci` only when you are ready to
-create a GitHub Actions staging workflow. The command never overwrites an existing report. An existing starter scenario is also
-preserved unless you explicitly pass `--force`.
+Quickstart runs a retry/duplicate self-test against a temporary receiver on 127.0.0.1, writes hookstorm-quickstart-report.html, and creates scenarios/webhook.yaml. It uses synthetic data and does not contact an external endpoint.
 
-For a ready-made test case, start with the [scenario catalog](scenario-catalog.md). To run only
-the built-in self-test without creating a starter scenario, use `hookstorm demo`.
+Open the HTML report, then review the generated YAML and replace the sample event and expected response with your receiver's contract. This self-test confirms HookStorm works locally; it does not validate your application.
 
-## 3. Try a receiver scenario
+On Windows, use .\.venv\Scripts\hookstorm.exe in the commands below. On macOS/Linux, the virtual environment is already active. If you prefer the short hookstorm command on Windows, activate it with .\.venv\Scripts\Activate.ps1.
 
-Open a second terminal and start the included receiver:
+## Optional: test a local receiver
+
+Start the demo receiver in a second terminal:
+
+**Windows PowerShell:**
+
+~~~powershell
+.\.venv\Scripts\python.exe examples\receiver.py
+~~~
+
+**macOS / Linux:**
 
 ~~~bash
 python examples/receiver.py
 ~~~
 
-Then run a scenario:
+Then run the retry example from the repository root:
 
 ~~~bash
 hookstorm validate examples/payment-retry.yaml
 hookstorm run examples/payment-retry.yaml --target http://127.0.0.1:8000/webhook/flaky
 ~~~
 
-The example receiver is local and intended for synthetic test data. Review the generated HTML report.
+On Windows, prefix each hookstorm command with .\.venv\Scripts\hookstorm.exe. The example receiver returns HTTP 503 once, then accepts the retry. HookStorm saves an HTML report. The [commit-then-drop demo](demo-walkthrough.md) shows how the included receiver handles a lost acknowledgement and checks that the business effect is applied once.
 
-## 4. Use the browser console
+## Optional: use the browser console
 
 ~~~bash
 hookstorm ui --scenarios-dir examples
 ~~~
 
-Open http://127.0.0.1:8765/. Select a YAML scenario and keep the target on loopback. Before running, use **Check receiver connection**: it verifies that a local process is accepting TCP connections at the selected host and port without sending a webhook event. If the check reports that no receiver is accepting connections, start `python examples/receiver.py` in another terminal and check again. A successful connection check confirms reachability only; it does not validate the route, payload, or expected response. Then run the scenario. The console uses the same HookStorm core and local SQLite run history.
+Open http://127.0.0.1:8765/. Choose a scenario, check the local receiver connection, then run and inspect the result. The setup check validates configuration and opens a local TCP connection; it does not send an event. The UI uses the same Python core and local SQLite run history.
 
-## 5. Investigate a delivery
+On Windows, run .\.venv\Scripts\hookstorm.exe ui --scenarios-dir examples.
 
-The unified investigation panel requires the optional MCP dependencies:
+## Advanced: investigate a delivery with MCP
+
+Install the optional MCP extra in the same environment as HookStorm:
+
+**Windows PowerShell:**
+
+~~~powershell
+.\.venv\Scripts\python.exe -m pip install -e '.[mcp]'
+.\.venv\Scripts\hookstorm.exe ui --scenarios-dir examples --evidence-dir .
+~~~
+
+**macOS / Linux:**
 
 ~~~bash
-python -m pip install 'hookstorm[mcp]'
+python -m pip install -e '.[mcp]'
 hookstorm ui --scenarios-dir examples --evidence-dir .
 ~~~
 
-Run a scenario, open a delivery card, and choose Investigate this event. Select the matching scenario file and configure only evidence sources you can actually access. For a first local-only session, turn provider lookup off and use receiver evidence if available.
+Run a scenario, open a delivery card, and choose Investigate this event. Select the matching scenario and configure only evidence sources you can access. For a first local-only session, turn provider lookup off and use receiver evidence if available.
 
 A report can remain unconfirmed when evidence is missing. This is intentional: provider delivery observations and a local test run do not, by themselves, prove the receiver's internal root cause.
 
-## 6. Save, reopen, compare
+## Advanced: save and compare investigations
 
-After a successful investigation:
-- Download JSON for structured processing.
-- Download Markdown for a human-readable summary.
-- Reopen it later in Investigation history & recurring issues.
-- Compare two saved snapshots to see changes in status, evidence coverage, timeline size, and findings.
-- Review recurring finding IDs across recent saved investigations.
+- Download JSON for structured processing or Markdown for a readable summary.
+- Reopen a report later in Investigation history & recurring issues.
+- Compare saved snapshots by status, evidence coverage, timeline size, and findings.
+- Review recurring finding IDs across recent investigations.
 
-Saved investigations are stored locally in the configured HookStorm SQLite history database. Keep that file private; it contains operational metadata such as event IDs, run IDs, source names, and timestamps.
+Investigations are stored in the configured local SQLite history database. Keep that file private; it contains operational metadata such as event IDs, run IDs, source names, and timestamps.
 
 ## Troubleshooting
 
 | Symptom | What to check |
 |---|---|
-| hookstorm command not found | Activate the virtual environment or reinstall with python -m pip install . |
+| hookstorm command not found | Use the Windows executable path above, activate the virtual environment, or reinstall with python -m pip install . |
 | No scenarios listed | Run from the repository root or pass --scenarios-dir examples |
-| Receiver connection refused | Confirm python examples/receiver.py is still running on 127.0.0.1:8000 |
-| Investigation says MCP is missing | Install hookstorm[mcp] in the same environment that runs the UI |
-| No receiver evidence found | Configure JSONL/OTLP paths or read-only Loki/Datadog environment settings |
-| Provider source skipped | Check required identifiers and environment credentials; do not paste secrets into the browser |
-| Root cause remains unconfirmed | Check evidence completeness, identity linkage, contradictions, and proof boundaries; do not treat missing evidence as proof |
+| Receiver connection refused | Confirm the demo receiver is still running on 127.0.0.1:8000 |
+| Investigation says MCP is missing | Install the MCP extra in the same environment that runs the UI |
+| Root cause remains unconfirmed | Check evidence completeness, identity linkage, contradictions, and proof boundaries; missing evidence is not proof |
 
-## Safety checklist
+## Safe defaults
 
 - Use local or isolated staging receivers you own or are authorized to test.
 - Use synthetic events and non-production credentials.
 - Keep the UI bound to 127.0.0.1; do not expose it through a tunnel, reverse proxy, or port forward.
-- Keep provider adapters read-only unless using a separate explicitly guarded MCP action.
+- Provider adapters are read-only by default. Keep replay disabled unless using the separately guarded action.
 - Do not interpret a successful HTTP response as proof of exactly-once business processing.

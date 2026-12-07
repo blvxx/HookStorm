@@ -14,19 +14,82 @@ HookStorm is a local-first CLI for testing webhook receivers under controlled fa
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-> **Status: alpha (0.1.0a5).** GitHub pre-releases are available from the Releases page; PyPI publication is not enabled yet.
+> **Alpha · source version 0.1.0a5.** The latest published GitHub pre-release is [v0.1.0a4](https://github.com/blvxx/HookStorm/releases/tag/v0.1.0a4). PyPI installation is not enabled yet.
 
-## Why HookStorm?
+## Quick start
 
-A webhook integration can pass a happy-path test and still fail when:
+**Requirements:** Python 3.11 or newer. PyPI installation is not enabled, so install from the source checkout.
 
-- a provider retries after a timeout and the same payment is processed twice;
-- duplicate or out-of-order events corrupt application state;
-- a receiver rejects a valid signature or accepts an invalid one;
-- a slow response exceeds the sender's deadline;
-- the receiver commits a database change but the HTTP acknowledgement is lost.
+**Windows PowerShell:**
 
-HookStorm helps reproduce these cases with repeatable YAML scenarios. It is a **test tool**, not a webhook relay, inbox, queue, or production delivery service.
+~~~powershell
+git clone https://github.com/blvxx/HookStorm.git
+cd HookStorm
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install .
+.\.venv\Scripts\hookstorm.exe quickstart
+~~~
+
+**macOS / Linux:**
+
+~~~bash
+git clone https://github.com/blvxx/HookStorm.git
+cd HookStorm
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install .
+hookstorm quickstart
+~~~
+
+The quickstart runs a retry/duplicate self-test against a temporary receiver on 127.0.0.1, writes hookstorm-quickstart-report.html, and creates scenarios/webhook.yaml. It uses synthetic data, needs no signing secret, and does not contact an external endpoint. Open the HTML report, then review the YAML before adapting it to your receiver.
+
+For the short hookstorm command in later examples, activate the virtual environment with .\.venv\Scripts\Activate.ps1 on Windows or source .venv/bin/activate on macOS/Linux. If PowerShell blocks activation, keep using .\.venv\Scripts\hookstorm.exe.
+
+## What HookStorm does
+
+HookStorm is a local-first CLI and browser console for testing webhook receivers under controlled failure conditions. It sends HTTP requests only to a target you choose, exercises retries and delivery edge cases, and checks the receiver's responses and, optionally, its resulting business state. It is a **test tool**, not a webhook relay, inbox, queue, or production delivery service.
+
+A happy-path test can miss duplicate or out-of-order events, invalid signature handling, slow responses, and the case where a receiver commits a change but its HTTP acknowledgement is lost. HookStorm reproduces these cases with repeatable YAML scenarios.
+
+| Area | Capabilities |
+|---|---|
+| Delivery behavior | Retries, exponential backoff, duplicate events, reverse ordering, bounded concurrency (up to 50 events), scheduled event offsets |
+| Failure simulation | Per-attempt connection errors before send; simulated acknowledgement loss after the receiver has processed a request |
+| Signature formats | Generic HMAC, Stripe, GitHub, Shopify, Slack v0, Telegram shared-secret header, and Standard Webhooks v1 |
+| Assertions | Expected HTTP status, nested JSON subset matching, separate expectations for duplicate deliveries |
+| Business state | Optional read-only GET probe after all deliveries, with optional environment-backed Bearer or API-key authentication |
+| Reports and history | Self-contained HTML, JSON, and JUnit XML; local SQLite history and sanitized regression comparisons |
+| Investigation | Saved local reports, snapshot comparison, recurring finding summaries, and sanitized JSON/Markdown exports |
+
+Each retry and duplicate delivery reuses the event ID and request body. Timestamped signatures are regenerated for each attempt. JSON and JUnit reports preserve scenario order even when the network execution order is reversed or concurrent.
+
+## Try a local receiver
+
+For a real HTTP exchange without leaving your computer, open a second terminal in the repository and run:
+
+~~~bash
+python examples/receiver.py
+~~~
+
+Then validate and run the retry example from the first terminal:
+
+~~~bash
+hookstorm validate examples/payment-retry.yaml
+hookstorm run examples/payment-retry.yaml --target http://127.0.0.1:8000/webhook/flaky
+~~~
+
+The example receiver returns HTTP 503 once and accepts the retry. The report is saved as hookstorm-report.html. For the idempotency edge case, see the [commit-then-drop demo](docs/demo-walkthrough.md): the receiver processes the event, drops its first acknowledgement, and checks that a retry does not apply the business effect twice.
+
+## Next steps
+
+- [First-run guide](docs/onboarding.md) — quickstart, local receiver, and optional browser console.
+- [Scenario catalog](docs/scenario-catalog.md) — ready-made retries, duplicates, ordering, timeouts, fault injection, and signatures.
+- [Local browser console](docs/local-web-ui.md) — guided scenario creation and local run history; targets stay on loopback.
+- [End-to-end demo](docs/demo-walkthrough.md) — local idempotency demo plus the optional MCP investigation flow.
+- [GitHub Action](docs/github-action.md), [pytest integration](docs/pytest-integration.md), and [GitHub Pages demo](docs/demo-pages.md).
+- [Product roadmap](docs/ROADMAP.md) — Phase 2, Guided local workflow, is active.
+
+For the optional investigation panel, install the MCP extra with python -m pip install 'hookstorm[mcp]'; see [MCP source configuration](docs/mcp-server.md). The planned desktop application is described in the [desktop app roadmap](docs/desktop-app-roadmap.md).
 
 ## Test lifecycle
 
@@ -34,120 +97,7 @@ HookStorm helps reproduce these cases with repeatable YAML scenarios. It is a **
 
 The lifecycle is executed against controlled test receivers and deterministic fault scenarios.
 
-## What it can test
-
-| Area | Capabilities |
-|---|---|
-| Delivery behavior | Retries, exponential backoff, duplicate events, reverse ordering, bounded concurrency (up to 50 events), scheduled event offsets |
-| Failure simulation | Per-attempt connection errors before send; simulated acknowledgement loss after the receiver has processed a request |
-| Signatures | Generic HMAC, Stripe, GitHub, Shopify, Slack v0, Telegram shared-secret header, and Standard Webhooks v1 |
-| Assertions | Expected HTTP status, nested JSON subset matching, separate expectations for duplicate deliveries |
-| Business state | Optional read-only GET probe after all deliveries, with optional environment-backed Bearer or API-key authentication |
-| Diagnostics | Preflight checks for scenario, endpoint, signing secret, verification credentials, and optional DNS/TCP/TLS connectivity |
-| Reports | Self-contained HTML, JSON, and JUnit XML |
-| History | Local SQLite run history, sanitized JSON baselines, and regression comparisons for failures, coverage, and latency |
-| Investigation history | Saved local reports, snapshot comparison, recurring finding summaries, and sanitized JSON/Markdown exports |
-
-Each retry and duplicate delivery reuses the event ID and request body. Timestamped signatures are regenerated for each attempt. JSON and JUnit reports preserve scenario order even when the network execution order is reversed or concurrent.
-
-## Quick start
-
-**Requirements:** Python 3.11 or newer.
-
-After installation, use the one-command quickstart:
-
-```bash
-hookstorm quickstart
-```
-
-It runs a retry/duplicate self-test against a temporary loopback receiver, writes an HTML report,
-and creates `scenarios/webhook.yaml` for your own receiver. The generic starter does not require
-a signing secret, create a CI workflow, or contact an external endpoint. Review the YAML before
-using it against a real integration. Add a GitHub Actions staging workflow with
-`hookstorm quickstart --with-ci`; configure staging credentials in GitHub rather than in the YAML.
-
-To run only the built-in demo without creating a scenario, use `hookstorm demo`. Browse the
-[scenario catalog](docs/scenario-catalog.md) for ready-made retry, duplicate, ordering, timeout,
-fault-injection, and signature examples.
-
-For the reusable PyPI-based [GitHub Action](docs/github-action.md), [pytest integration](docs/pytest-integration.md), and [hosted demo setup](docs/demo-pages.md), see the integration guides. For the full receiver-log-to-MCP-investigation demonstration, see the [end-to-end demo walkthrough](docs/demo-walkthrough.md).
-For the browser-based local console, see the [Local Web UI guide](docs/local-web-ui.md) and the [onboarding guide](docs/onboarding.md).
-For the planned installable desktop application and staged implementation, see the [desktop app roadmap](docs/desktop-app-roadmap.md).
-
-**Development direction:** [Product roadmap](docs/ROADMAP.md) · [AI agent instructions](AGENTS.md). Current focus: Phase 1 — Core hardening.
-
-### 1. Install from source
-
-```bash
-git clone https://github.com/blvxx/HookStorm.git
-cd HookStorm
-
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install .
-```
-
-**Windows PowerShell:**
-
-```powershell
-py -3.11 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install .
-```
-
-For development and tests, install the optional tools as well:
-
-```bash
-python -m pip install -e ".[dev]"
-ruff check .
-pytest
-```
-
-To use HookStorm directly from pytest, install `python -m pip install "hookstorm[pytest]"` and
-use the automatically discovered `hookstorm` fixture. See the [pytest integration guide](docs/pytest-integration.md).
-
-### 2. Start the demo receiver
-
-In a second terminal, from the repository directory:
-
-```bash
-python examples/receiver.py
-```
-
-The receiver listens on `127.0.0.1:8000` and provides endpoints for retries, slow responses, signatures, and acknowledgement-loss demonstrations. It uses only the Python standard library.
-
-### 3. Run your first scenario
-
-Back in the HookStorm terminal:
-
-```bash
-hookstorm --version
-hookstorm validate examples/payment-retry.yaml
-hookstorm run examples/payment-retry.yaml \
-  --target http://127.0.0.1:8000/webhook/flaky
-```
-
-The demo endpoint returns HTTP 503 once, then accepts the retry. HookStorm writes an HTML report to `hookstorm-report.html` by default.
-
-### Local browser interface
-
-Start the local console from a project with YAML scenarios:
-
-```bash
-hookstorm ui
-```
-
-To use the repository's example scenarios, run `hookstorm ui --scenarios-dir examples`. The console opens at `http://127.0.0.1:8765/` (or prints the URL); it uses the existing HookStorm core and local run history. The UI accepts loopback targets only. See the [security boundary and usage guide](docs/local-web-ui.md).
-
-To enable the unified receiver/provider/local-history investigation panel, install the optional MCP extra and set up read-only source credentials:
-
-```bash
-python -m pip install 'hookstorm[mcp]'
-hookstorm ui --scenarios-dir examples --evidence-dir .
-```
-
-The panel reuses `hookstorm_investigate_delivery`; it does not expose raw payloads or execute replay. See the [investigation guide](docs/local-web-ui.md) and [MCP source configuration](docs/mcp-server.md).
-
+For development and tests, install the optional tools with python -m pip install -e ".[dev]", then run ruff check . and pytest. To use HookStorm directly from pytest, install python -m pip install "hookstorm[pytest]" and use the automatically discovered hookstorm fixture; see the [pytest integration guide](docs/pytest-integration.md).
 ## A scenario is just YAML
 
 This small example sends an order event, retries selected HTTP statuses, and checks the response:
