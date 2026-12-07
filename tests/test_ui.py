@@ -23,6 +23,20 @@ def test_local_ui_html_is_a_packaged_resource() -> None:
     assert "Minimal, airy light interface" in html
 
 
+def test_investigation_markdown_export_has_no_ui_rendering_fragments() -> None:
+    resource = package_files("hookstorm").joinpath("web", "index.html")
+    html = resource.read_text(encoding="utf-8")
+    start = html.index("function investigationMarkdown(data) {")
+    end = html.index("function renderInvestigation(data) {", start)
+    exporter = html[start:end]
+
+    assert exporter.index("const lines = [") < exporter.index("lines.push(")
+    assert exporter.count("const graph =") == 1
+    assert "investigationResult.appendChild" not in exporter
+    assert 'lines.push("", "## Investigation playbook"' in exporter
+    assert 'lines.push("", "## Unknowns"' in exporter
+
+
 @pytest.fixture
 def ui_server(tmp_path):
     server = create_server(
