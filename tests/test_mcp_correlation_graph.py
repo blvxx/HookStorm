@@ -47,6 +47,7 @@ def test_graph_does_not_invent_missing_identifiers_or_cross_record_edges() -> No
         timeline=[
             {"source": "receiver_a", "event_id": "evt_expected"},
             {"source": "receiver_b", "trace_id": "trace_orphan"},
+            {"source": "receiver_c", "severity": "error"},
         ],
     )
 
