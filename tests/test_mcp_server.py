@@ -1640,6 +1640,9 @@ def test_unified_investigation_adds_github_delivery_attempt_to_timeline(
     assert attempt["provider_delivery_id"] == "evt_replay"
     assert attempt["status_code"] == 503
     assert attempt["duration_ms"] == 270.0
+    assert attempt["source_complete"] is True
+    assert attempt["identity_match"] == "exact"
+    assert attempt["timestamp_status"] == "valid"
     assert result["receiver_evidence"]["root_cause"]["confirmed"] is True
     serialized = json.dumps(result)
     for secret in (
@@ -1723,6 +1726,9 @@ def test_unified_investigation_marks_stripe_event_as_creation_not_delivery(
     assert marker["kind"] == "provider_event_created"
     assert marker["delivery_attempt_history_available"] is False
     assert marker["event_type"] == "payment_intent.succeeded"
+    assert marker["source_complete"] is True
+    assert marker["identity_match"] == "exact"
+    assert marker["timestamp_status"] == "valid"
     assert "provider_delivery_attempt" not in {
         item["kind"] for item in result["timeline"]
         if item["source"] == "stripe_events_api"
