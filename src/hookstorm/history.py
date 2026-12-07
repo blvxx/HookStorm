@@ -1693,7 +1693,7 @@ def _finding_link(
 ) -> dict[str, Any]:
     identity = finding.get("id") or finding.get("code") or finding.get("title")
     refs = finding.get("evidence_refs", [])
-    safe_refs = refs[:20] if isinstance(refs, list) else []
+    safe_refs = refs[:5] if isinstance(refs, list) else []
     return {
         "finding_id": identity[:160] if isinstance(identity, str) else "unknown_finding",
         "title": finding.get("title") if isinstance(finding.get("title"), str) else None,
@@ -1848,7 +1848,7 @@ def recurring_investigation_findings(
                 group["occurrences"] += 1
                 if row["event_id"] not in group["event_ids"] and len(group["event_ids"]) < 20:
                     group["event_ids"].append(row["event_id"])
-                if len(group["source_occurrences"]) < 20:
+                if len(group["source_occurrences"]) < 10:
                     group["source_occurrences"].append(
                         _finding_link(finding, row["investigation_id"], result)
                     )
