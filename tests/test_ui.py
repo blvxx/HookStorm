@@ -1785,7 +1785,7 @@ def test_investigation_markdown_export_excludes_unapproved_raw_fields(tmp_path) 
     start = html.index("function investigationMarkdown(data) {")
     end = html.index("function renderInvestigation(data) {", start)
     exporter = html[start:end]
-    js = "\\n".join(
+    js = "\n".join(
         [
             'const assert = require("node:assert/strict");',
             exporter,
