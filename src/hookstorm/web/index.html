@@ -3225,19 +3225,21 @@
 
     async function refreshAll() {
       clearMainStatus();
+      let results;
       try {
-        const results = await Promise.all([api("/api/health"), api("/api/scenarios")]);
-        $("version").textContent = results[0].version;
-        renderScenarios(results[1].scenarios);
-        try {
-          await loadRuns();
-        } catch (error) {
-          showStatus(error.message, "error");
-        }
-        updateSetupChecklist();
-        await loadInvestigationHistory();
+        results = await Promise.all([api("/api/health"), api("/api/scenarios")]);
       } catch (_error) {
         renderStartupError();
+        return;
+      }
+      $("version").textContent = results[0].version;
+      renderScenarios(results[1].scenarios);
+      await loadRuns();
+      updateSetupChecklist();
+      try {
+        await loadInvestigationHistory();
+      } catch (error) {
+        showStatus(error.message, "error");
       }
     }
 
