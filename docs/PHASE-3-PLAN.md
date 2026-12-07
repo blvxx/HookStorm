@@ -90,3 +90,10 @@ This plan tracks implementation and acceptance evidence. A checkbox is marked co
 - UI renders provenance metadata without exposing payloads, headers or secrets.
 - All seven CI jobs passed on main in [run 47725714180](https://github.com/blvxx/HookStorm/actions/runs/47725714180), including MCP, Linux/Python 3.11–3.14, Windows and macOS package/test jobs.
 - Manual real-browser and assistive-technology acceptance remains a separate outstanding gate; CI success does not claim that manual review is complete.
+
+### 7 December 2026 — finding evidence references in browser report (PR #187; CI pending)
+
+- Added bounded per-finding evidence-reference display to the local investigation result cards and Markdown export, preserving the exact saved evidence paths rather than asking operators to infer them from a summary.
+- Added a Node-backed export regression test and a Russian translation assertion.
+- This is a presentation and traceability increment only. It does not by itself complete the incident-report acceptance gate: source attribution, contradictions, confirmed receiver error, unknowns, evidence coverage and safe next steps still require a full report-level audit and acceptance tests.
+
