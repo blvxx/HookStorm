@@ -1498,6 +1498,8 @@ def test_investigation_comparison_links_findings_to_exact_saved_paths(tmp_path) 
     baseline["receiver_evidence"]["root_cause"] = {
         "source": "receiver_jsonl",
         "timestamp": "2026-12-07T10:00:00Z",
+        "payload": "must-not-be-returned",
+        "authorization": "Bearer must-not-be-returned",
     }
     baseline_id = history_module.save_investigation(baseline, db)
 
@@ -1528,6 +1530,7 @@ def test_investigation_comparison_links_findings_to_exact_saved_paths(tmp_path) 
         "source": "receiver_jsonl",
         "timestamp": "2026-12-07T10:00:00Z",
     }]
+    assert "must-not-be-returned" not in json.dumps(old_link)
 
 
 def test_recurring_findings_include_source_investigation_and_evidence_status(tmp_path) -> None:
