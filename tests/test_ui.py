@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import shutil
+import subprocess
 import threading
 import time
 from importlib.resources import files as package_files
@@ -21,6 +23,127 @@ def test_local_ui_html_is_a_packaged_resource() -> None:
     assert "HookStorm" in html
     assert "Local Console" in html
     assert "Minimal, airy light interface" in html
+
+
+def test_packaged_ui_inline_javascript_has_valid_syntax(tmp_path) -> None:
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node.js is unavailable for the inline UI syntax check")
+
+    resource = package_files("hookstorm").joinpath("web", "index.html")
+    html = resource.read_text(encoding="utf-8")
+    script_start = html.index("<script>") + len("<script>")
+    script_end = html.index("</script>", script_start)
+    script_path = tmp_path / "hookstorm-ui.js"
+    script_path.write_text(html[script_start:script_end], encoding="utf-8")
+
+    result = subprocess.run(
+        [node, "--check", str(script_path)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+
+
+def test_investigation_copy_localizes_empty_states_and_evidence_labels(tmp_path) -> None:
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node.js is unavailable for the inline UI localization check")
+
+    resource = package_files("hookstorm").joinpath("web", "index.html")
+    html = resource.read_text(encoding="utf-8")
+    script_start = html.index("<script>") + len("<script>")
+    script_end = html.index("</script>", script_start)
+    script = html[script_start:script_end]
+    translations_start = script.index("const RU_TRANSLATIONS = {")
+    translations_end = script.index("};", translations_start) + len("};")
+    localizer_start = script.index("function localizeText(value) {")
+    localizer_end = script.index("\n    function translatePage", localizer_start)
+
+    js = "\n".join(
+        [
+            'const assert = require("node:assert/strict");',
+            script[translations_start:translations_end],
+            'let activeLanguage = "ru";',
+            script[localizer_start:localizer_end],
+            'assert.equal(localizeText("No findings were reported."), "Наблюдений нет.");',
+            'assert.equal(localizeText("No limitations were listed."), "Ограничения не указаны.");',
+            'assert.equal(localizeText("No next steps were listed."), "Следующие шаги не указаны.");',
+            'assert.equal(localizeText("No records matched the selected event and time window. The local run remains available above."), "Для выбранного события и временного окна записи не найдены. Локальный запуск доступен выше.");',
+            'assert.equal(localizeText("Unified timeline · 2 event(s)"), "Общая временная шкала · 2 события");',
+            'assert.equal(localizeText("Receiver source selection · " + localizeText("selected")), "Выбор источников приёмника · выбран");',
+            'assert.equal(localizeText("Source complete"), "Источник полон");',
+            'assert.equal(localizeText("Evidence references"), "Ссылки на доказательства");',
+            'assert.equal(localizeText("This screen never executes replay."), "На этой странице повторный запуск не выполняется.");',
+        ]
+    )
+    script_path = tmp_path / "hookstorm-investigation-localization.js"
+    script_path.write_text(js, encoding="utf-8")
+    result = subprocess.run(
+        [node, str(script_path)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert 'node("div", "empty", "No findings were reported.")' in script
+    assert 'node("p", "", "No limitations were listed.")' in script
+    assert 'node("p", "", "No next steps were listed.")' in script
+    assert 'node("div", "empty", "No records matched the selected event and time window. The local run remains available above.")' in script
+    assert '[item.kind, item.source].filter(Boolean).map((value) => localizeText(value))' in script
+
+
+def test_investigation_markdown_export_includes_selected_playbook(tmp_path) -> None:
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node.js is unavailable for the investigation export check")
+
+    resource = package_files("hookstorm").joinpath("web", "index.html")
+    html = resource.read_text(encoding="utf-8")
+    script_start = html.index("<script>") + len("<script>")
+    script_end = html.index("</script>", script_start)
+    script = html[script_start:script_end]
+    function_start = script.index("function investigationMarkdown(data) {")
+    function_end = script.index("\n    function renderInvestigation", function_start)
+    function_source = script[function_start:function_end]
+    js = "\n".join(
+        [
+            'const assert = require("node:assert/strict");',
+            function_source,
+            'const output = investigationMarkdown({',
+            '  event_id: "evt_playbook_test", read_only: true, timeline: [],',
+            '  receiver_evidence: {evidence_integrity: {}},',
+            '  investigation_report: {',
+            '    event_id: "evt_playbook_test", status: "unconfirmed",',
+            '    headline: "Evidence review", summary: "Review available evidence.",',
+            '    investigation_playbook: {',
+            '      title: "Duplicate payment", summary: "Check idempotency.",',
+            '      questions: ["Was the event processed twice?"],',
+            '      evidence_to_collect: ["Compare stable event IDs."],',
+            '      safe_next_steps: ["Inspect receiver deduplication."],',
+            '    },',
+            '    findings: [{status: "observed", title: "Receiver record", detail: "One record matched.", evidence_refs: ["receiver_evidence.source_evidence[0]"]}],',
+            '    limitations: [], evidence: {},',
+            '    actions: {recommended_next_steps: []},',
+            '  },',
+            '});',
+            'assert.match(output, /## Investigation playbook/);',
+            'assert.match(output, /Was the event processed twice\\?/);',
+            'assert.match(output, /Compare stable event IDs\\./);',
+            'assert.match(output, /Inspect receiver deduplication\\./);',
+            'assert.match(output, /receiver_evidence\\.source_evidence\\[0\\]/);',
+        ]
+    )
+    script_path = tmp_path / "hookstorm-investigation-export.js"
+    script_path.write_text(js, encoding="utf-8")
+    result = subprocess.run(
+        [node, str(script_path)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
 
 
 @pytest.fixture
@@ -95,6 +218,8 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         assert "Переключить язык на английский" in html
         assert "Download JSON" in html
         assert "Download Markdown" in html
+        assert "finding.evidence_refs" in html
+        assert "Evidence references" in html
         assert "Identity correlation graph" in html
         assert "correlation_graph" in html
         assert "correlation-edges" in html
@@ -129,6 +254,8 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         assert "function renderSetupPreflight(result)" in html
         assert 'class="app-layout"' in html
         assert 'class="app-sidebar"' in html
+        assert "@media(max-width:900px){body[data-appearance] .app-layout{grid-template-columns:minmax(0,1fr)}" in html
+        assert "body[data-appearance] .app-sidebar{position:sticky;z-index:30;height:auto;min-height:0;min-width:0;" in html
         assert 'data-nav-page="start"' in html
         assert 'data-nav-page="tests"' in html
         assert 'data-nav-page="runs"' in html
@@ -1574,6 +1701,53 @@ def test_local_ui_language_and_accessibility_contract(ui_server) -> None:
     assert '@media (max-width: 700px)' in html
     assert '@media (max-width: 380px)' in html
     assert '.header-actions { width: 100%' in html
+
+
+def test_command_palette_search_supports_current_language_and_focuses_page(ui_server) -> None:
+    _, base_url = ui_server
+    with urlopen(base_url + "/", timeout=5) as response:
+        html = response.read().decode("utf-8")
+
+    assert '<h1 id="page-title" tabindex="-1">' in html
+    assert 'function navigateFromCommandPalette(page)' in html
+    assert 'action:()=>navigateFromCommandPalette("start")' in html
+    assert 'localizeText(item.label)' in html
+    assert 'keywords:"home dashboard главная домой старт"' in html
+
+
+def test_scenario_builder_fields_have_associated_labels_and_help(ui_server) -> None:
+    _, base_url = ui_server
+    with urlopen(base_url + "/", timeout=5) as response:
+        html = response.read().decode("utf-8")
+
+    for field in ("event-type", "event-id", "expect-status", "payload", "headers", "expect-json"):
+        field_id = f"scenario-builder-event-initial-{field}"
+        assert f'<label for="{field_id}">' in html
+        assert f'id="{field_id}"' in html
+
+    assert 'aria-describedby="scenario-builder-event-initial-event-id-help scenario-builder-event-initial-event-id-unique-help"' in html
+    assert "input.id = card.id + \"-\" + field;" in html
+    assert "label.htmlFor = input.id;" in html
+    assert 'input.setAttribute("aria-describedby", hint.id)' in html
+    assert "const focusNewEvent = initial == null;" in html
+    assert 'if (focusNewEvent) card.querySelector(\'[data-field="event-type"]\').focus();' in html
+    assert 'payloadLabel.htmlFor = payload.id;' in html
+    assert 'headersLabel.htmlFor = headers.id;' in html
+    assert 'expectedLabel.htmlFor = expected.id;' in html
+
+
+def test_first_run_actions_restore_keyboard_context(ui_server) -> None:
+    _, base_url = ui_server
+    with urlopen(base_url + "/", timeout=5) as response:
+        html = response.read().decode("utf-8")
+
+    assert "if (restoreKeyboardFocus && (document.activeElement === document.body || document.activeElement === focusAtPreviewStart)) output.focus();" in html
+    assert "if (restoreKeyboardFocus && !fieldFocused && document.activeElement === document.body) button.focus();" in html
+    assert "if (restoreKeyboardFocus && (document.activeElement === document.body || document.activeElement === focusAtCheckStart)) button.focus();" in html
+    assert "if (restoreKeyboardFocus && !runButton.disabled && (document.activeElement === document.body || document.activeElement === focusAtRunStart)) runButton.focus();" in html
+    assert "if (saveCompleted && (document.activeElement === document.body || document.activeElement === focusAtSubmitStart)) scenarioSelect.focus();" in html
+    assert "scenarioSelect.value = created.scenario.file;" in html
+    assert "updateSetupChecklist();" in html
 
 
 def test_local_ui_dynamic_status_regions_are_announced(ui_server) -> None:
