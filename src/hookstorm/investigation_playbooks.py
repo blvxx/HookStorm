@@ -178,7 +178,10 @@ _TEMPLATES: dict[str, dict[str, Any]] = {
         ),
         "questions": [
             "Does a receiver trace identify the downstream dependency and failing span?",
-            "Is the dependency error confirmed by its own source, or only inferred from the caller?",
+            (
+                "Is the dependency error confirmed by its own source, or "
+                "only inferred from the caller?"
+            ),
             "Did the receiver acknowledge the webhook before or after the downstream operation?",
             "Were retries, circuit breakers or fallback paths activated?",
         ],
@@ -189,7 +192,10 @@ _TEMPLATES: dict[str, dict[str, Any]] = {
             "Queue, retry, circuit-breaker and handler completion observations",
         ],
         "safe_next_steps": [
-            "Follow the trace/span chain and query the dependency's own logs for the same time window.",
+            (
+                "Follow the trace/span chain and query the dependency's own "
+                "logs for the same time window."
+            ),
             "Keep provider delivery outcome and downstream dependency outcome as separate facts.",
             "Use a local stub or isolated dependency environment to reproduce the failure path.",
         ],
