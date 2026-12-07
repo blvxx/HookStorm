@@ -25,6 +25,7 @@ from hookstorm.config import (
     validate_scenario,
 )
 from hookstorm.doctor import build_preflight_document, run_preflight
+from hookstorm.investigation_playbooks import build_investigation_playbook
 from hookstorm.history import (
     HistoryError,
     compare_investigations,
@@ -403,6 +404,8 @@ def create_server(
                 if not start or not end:
                     raise ValueError("Provide both start and end timestamps.")
                 shopify_status = optional_text("shopify_status", 32) or "failure"
+                investigation_template = optional_text("investigation_template", 64)
+                build_investigation_playbook(investigation_template)
                 if shopify_status == "any":
                     shopify_status = None
                 elif shopify_status not in {"success", "failure"}:
@@ -430,7 +433,7 @@ def create_server(
                     "shopify_since": optional_text("shopify_since", 32) or "24h",
                     "shopify_until": optional_text("shopify_until", 32),
                     "shopify_status": shopify_status,
-                    "investigation_template": optional_text("investigation_template", 64),
+                    "investigation_template": investigation_template,
                 }
             except ValueError as exc:
                 self._json(400, {"error": str(exc)[:400]})
