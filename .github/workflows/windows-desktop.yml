@@ -8,7 +8,9 @@ on:
       - "src/hookstorm/**"
       - "tests/test_desktop.py"
       - "tests/test_desktop_bundle.py"
+      - "tests/test_build_manifest.py"
       - "scripts/audit_windows_qt_bundle.py"
+      - "scripts/create_windows_build_manifest.py"
       - "tests/test_ui.py"
       - "packaging/**"
       - "pyproject.toml"
@@ -40,7 +42,7 @@ jobs:
 
       - name: Run desktop lifecycle and package smoke tests
         run: |
-          python -m pytest tests/test_desktop.py tests/test_desktop_bundle.py tests/test_ui.py -q
+          python -m pytest tests/test_desktop.py tests/test_desktop_bundle.py tests/test_build_manifest.py tests/test_ui.py -q
           hookstorm-desktop --version
           hookstorm-desktop --smoke-test
 
@@ -74,6 +76,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed" }
         shell: pwsh
 
+      - name: Create reproducible Windows build manifest
+        run: |
+          $version = python -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])"
+          python scripts/create_windows_build_manifest.py --root dist --include HookStorm --include "installer/HookStorm-Setup-$version.exe" --app-version $version --source-commit $env:GITHUB_SHA --workflow-run-id $env:GITHUB_RUN_ID --output dist/HookStorm-build-manifest.json
+        shell: pwsh
+
       - name: Upload desktop application and installer
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -81,5 +89,6 @@ jobs:
           path: |
             dist/HookStorm/
             dist/installer/HookStorm-Setup-*.exe
+            dist/HookStorm-build-manifest.json
           if-no-files-found: error
           retention-days: 14
