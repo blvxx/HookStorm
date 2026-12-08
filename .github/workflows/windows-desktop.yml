@@ -7,6 +7,8 @@ on:
     paths:
       - "src/hookstorm/**"
       - "tests/test_desktop.py"
+      - "tests/test_desktop_bundle.py"
+      - "scripts/audit_windows_qt_bundle.py"
       - "tests/test_ui.py"
       - "packaging/**"
       - "pyproject.toml"
@@ -38,13 +40,16 @@ jobs:
 
       - name: Run desktop lifecycle and package smoke tests
         run: |
-          python -m pytest tests/test_desktop.py tests/test_ui.py -q
+          python -m pytest tests/test_desktop.py tests/test_desktop_bundle.py tests/test_ui.py -q
           hookstorm-desktop --version
           hookstorm-desktop --smoke-test
 
       - name: Build self-contained desktop application
-        run: python -m PyInstaller --noconfirm --clean --windowed --onedir --name HookStorm --collect-all PySide6 --collect-all shiboken6 --collect-all hookstorm packaging/desktop_entry.py
+        run: python -m PyInstaller --noconfirm --clean --windowed --onedir --name HookStorm --additional-hooks-dir packaging/pyinstaller-hooks --collect-all hookstorm packaging/desktop_entry.py
         shell: pwsh
+
+      - name: Verify packaged Qt bundle excludes GPL-only Qt 6.12 modules
+        run: python scripts/audit_windows_qt_bundle.py dist/HookStorm
 
       - name: Verify packaged executable
         run: |
