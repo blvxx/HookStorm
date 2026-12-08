@@ -1,3 +1,4 @@
+# isort: skip_file
 import hashlib
 import json
 import pathlib
@@ -8,8 +9,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 SCRIPT_PATH = ROOT / "scripts" / "create_windows_build_manifest.py"
 
 MANIFEST_MODULE = runpy.run_path(str(SCRIPT_PATH))
-create_manifest = MANIFEST_MODULE.create_manifest
-main = MANIFEST_MODULE.main
+create_manifest = MANIFEST_MODULE["create_manifest"]
+main = MANIFEST_MODULE["main"]
 
 
 def _assert_value_error(action, expected_message: str) -> None:
