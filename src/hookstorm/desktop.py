@@ -68,14 +68,23 @@ def _run_tls_backend_smoke_test() -> int:
         return 2
 
     _app = QCoreApplication.instance() or QCoreApplication(sys.argv[:1])
-    if not QSslSocket.supportsSsl():
+    available = {name.lower() for name in QSslSocket.availableBackends()}
+    active_backend = QSslSocket.activeBackend().lower()
+
+    if not QSslSocket.supportsSsl() or "schannel" not in available:
         print(
-            "Qt could not initialize a TLS backend. Check the packaged Schannel plugin.",
+            "Qt could not initialize the packaged Schannel TLS backend.",
+            file=sys.stderr,
+        )
+        return 3
+    if active_backend != "schannel":
+        print(
+            f"Expected Qt Schannel backend, but Qt selected {active_backend or 'none'}.",
             file=sys.stderr,
         )
         return 3
 
-    print("HookStorm desktop TLS backend is available.")
+    print("HookStorm desktop TLS backend is available: schannel.")
     return 0
 
 
