@@ -29,7 +29,8 @@ The first domain increment is intentionally local-only and provider-neutral:
 - Proposed Pro / Team / Enterprise plan-to-feature map, with no prices or provider IDs.
 - Server-side entitlement evaluation; unknown plans/features, missing billing-period start/end boundaries and future-dated period starts fail closed.
 - SQLite subscription snapshots and provider event receipts.
-- Deduplication key: provider + event ID.
+- Deduplication key: provider + event ID. A repeat with matching event type and payload fingerprint is a duplicate; a conflicting event type or fingerprint is ambiguous.
+- Conflicting duplicate deliveries are retained in a separate metadata-only `event_conflicts` receipt table; raw webhook bodies are never stored, and the conflicting snapshot is not applied.
 - Stale provider snapshots cannot overwrite newer subscription state.
 - Different snapshots with the same provider timestamp are marked ambiguous rather than guessed.
 - Only allowlisted identifiers and event metadata are persisted; raw webhook bodies are not accepted.
@@ -203,7 +204,7 @@ Before a sandbox or production provider adapter can be released:
 - dedicated webhook secret storage and rotation;
 - signature verification against raw bytes and timestamp/replay protection;
 - request-size and content-type limits;
-- idempotent event inbox with durable acceptance;
+- idempotent event inbox with durable acceptance; same-ID deliveries with conflicting event type or payload fingerprints must be marked ambiguous and must not apply a second snapshot;
 - stale-event and ambiguous-event reconciliation;
 - provider API timeouts, retry/backoff and rate limits;
 - secret redaction, no payment-card data storage, no raw webhook retention by default;

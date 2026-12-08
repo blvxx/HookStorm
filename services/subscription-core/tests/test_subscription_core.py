@@ -210,6 +210,70 @@ class SubscriptionStoreTests(unittest.TestCase):
                     payload_sha256="a" * 64,
                 )
 
+    def test_conflicting_duplicate_event_payload_is_ambiguous_and_does_not_apply(self) -> None:
+        original = subscription(status=SubscriptionStatus.ACTIVE, plan_id="team")
+        first = self.store.apply_provider_event(event("evt_conflict", original))
+        conflicting = ProviderEvent(
+            provider=original.provider,
+            event_id="evt_conflict",
+            event_type="subscription.updated",
+            subscription=subscription(status=SubscriptionStatus.ACTIVE, plan_id="pro"),
+            signature_verified=True,
+            received_at=NOW,
+            payload_sha256="b" * 64,
+        )
+
+        result = self.store.apply_provider_event(conflicting)
+
+        self.assertEqual(first.status, ApplyStatus.APPLIED)
+        self.assertEqual(result.status, ApplyStatus.AMBIGUOUS)
+        stored = self.store.get_subscription("acct_01", "hookstorm-control-plane")
+        self.assertEqual(stored, original)
+        outcome = self.store._connection.execute(
+            "SELECT outcome FROM processed_events WHERE provider = ? AND event_id = ?",
+            (original.provider, "evt_conflict"),
+        ).fetchone()
+        self.assertEqual(outcome["outcome"], "ambiguous")
+        conflict = self.store._connection.execute(
+            """
+            SELECT event_type, payload_sha256
+            FROM event_conflicts
+            WHERE provider = ? AND event_id = ?
+            """,
+            (original.provider, "evt_conflict"),
+        ).fetchone()
+        self.assertEqual(conflict["event_type"], "subscription.updated")
+        self.assertEqual(conflict["payload_sha256"], "b" * 64)
+
+    def test_conflicting_duplicate_event_type_is_ambiguous(self) -> None:
+        original = subscription()
+        self.store.apply_provider_event(event("evt_type_conflict", original))
+        conflicting = ProviderEvent(
+            provider=original.provider,
+            event_id="evt_type_conflict",
+            event_type="subscription.deleted",
+            subscription=subscription(status=SubscriptionStatus.CANCELED),
+            signature_verified=True,
+            received_at=NOW,
+            payload_sha256="a" * 64,
+        )
+
+        result = self.store.apply_provider_event(conflicting)
+
+        self.assertEqual(result.status, ApplyStatus.AMBIGUOUS)
+        stored = self.store.get_subscription("acct_01", "hookstorm-control-plane")
+        self.assertEqual(stored, original)
+        conflict = self.store._connection.execute(
+            """
+            SELECT event_type, payload_sha256
+            FROM event_conflicts
+            WHERE provider = ? AND event_id = ?
+            """,
+            (original.provider, "evt_type_conflict"),
+        ).fetchone()
+        self.assertEqual(conflict["event_type"], "subscription.deleted")
+        self.assertEqual(conflict["payload_sha256"], "a" * 64)
+
     def test_duplicate_provider_event_is_idempotent(self) -> None:
         first = self.store.apply_provider_event(event("evt_duplicate", subscription()))
         second = self.store.apply_provider_event(event("evt_duplicate", subscription()))
@@ -271,6 +335,14 @@ class SubscriptionStoreTests(unittest.TestCase):
                 self.assertNotIn("payload", columns)
                 self.assertNotIn("raw_body", columns)
                 self.assertIn("payload_sha256", columns)
+
+                conflict_columns = {
+                    row[1] for row in connection.execute("PRAGMA table_info(event_conflicts)")
+                }
+                self.assertIn("event_type", conflict_columns)
+                self.assertIn("payload_sha256", conflict_columns)
+                self.assertNotIn("payload", conflict_columns)
+                self.assertNotIn("raw_body", conflict_columns)
             finally:
                 connection.close()
 
