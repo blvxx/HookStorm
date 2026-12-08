@@ -10,8 +10,8 @@ from hookstorm_subscriptions import (
 )
 from hookstorm_workspaces import (
     EntitledPersonalWorkspaceStore,
-    EntitlementDenied,
     EntitledWorkspaceTrendService,
+    EntitlementDenied,
     PersonalWorkspaceDenied,
     RunStatus,
     SQLiteWorkspaceStore,
