@@ -46,7 +46,7 @@ class EntitledWorkspaceIntegrationTests(unittest.TestCase):
 
     def test_team_plan_allows_workspace_project_and_shared_run_history(self) -> None:
         checker = SubscriptionFeatureChecker(make_subscription("team"))
-        workspace = EntitledWorkspaceStore(self.repository, checker)
+        workspace = EntitledWorkspaceStore(self.repository, checker, clock=lambda: NOW)
 
         created = workspace.create_workspace("user_owner", "Payments team", now=NOW)
         project = workspace.register_project(
@@ -81,20 +81,23 @@ class EntitledWorkspaceIntegrationTests(unittest.TestCase):
         workspace = EntitledWorkspaceStore(
             self.repository,
             SubscriptionFeatureChecker(make_subscription("pro")),
+            clock=lambda: NOW,
         )
 
         with self.assertRaises(EntitlementDenied) as raised:
             workspace.create_workspace("user_owner", "Personal space", now=NOW)
 
         self.assertEqual(raised.exception.feature, "team_workspaces")
-        with self.assertRaises(PermissionError):
-            self.repository.get_workspace("ws_does_not_exist", "user_owner")
+        self.assertEqual(
+            self.repository._connection.execute("SELECT COUNT(*) FROM workspaces").fetchone()[0],
+            0,
+        )
 
     def test_expired_team_subscription_is_denied_before_mutation(self) -> None:
         checker = SubscriptionFeatureChecker(
             make_subscription("team", period_end=NOW - timedelta(seconds=1))
         )
-        workspace = EntitledWorkspaceStore(self.repository, checker)
+        workspace = EntitledWorkspaceStore(self.repository, checker, clock=lambda: NOW)
 
         with self.assertRaises(EntitlementDenied):
             workspace.create_workspace("user_owner", "Expired team", now=NOW)
@@ -106,7 +109,7 @@ class EntitledWorkspaceIntegrationTests(unittest.TestCase):
         checker = SubscriptionFeatureChecker(
             make_subscription("team", status=SubscriptionStatus.PAUSED)
         )
-        workspace = EntitledWorkspaceStore(self.repository, checker)
+        workspace = EntitledWorkspaceStore(self.repository, checker, clock=lambda: NOW)
 
         with self.assertRaises(EntitlementDenied):
             workspace.create_workspace("user_owner", "Paused team", now=NOW)
@@ -119,7 +122,7 @@ class EntitledWorkspaceIntegrationTests(unittest.TestCase):
             def has_feature(self, feature: str, *, now: datetime | None = None) -> bool:
                 return feature == "team_workspaces"
 
-        workspace = EntitledWorkspaceStore(self.repository, TeamWithoutHistory())
+        workspace = EntitledWorkspaceStore(self.repository, TeamWithoutHistory(), clock=lambda: NOW)
         created = workspace.create_workspace("user_owner", "Metadata limited team", now=NOW)
         project = workspace.register_project(
             created.workspace_id, "user_owner", "Project", now=NOW
@@ -147,7 +150,9 @@ class EntitledWorkspaceIntegrationTests(unittest.TestCase):
             def has_feature(self, feature: str, *, now: datetime | None = None) -> bool:
                 return 1
 
-        workspace = EntitledWorkspaceStore(self.repository, MisconfiguredChecker())
+        workspace = EntitledWorkspaceStore(
+            self.repository, MisconfiguredChecker(), clock=lambda: NOW
+        )
 
         with self.assertRaises(EntitlementDenied):
             workspace.create_workspace("user_owner", "Reject truthy result", now=NOW)
@@ -166,7 +171,7 @@ class EntitledWorkspaceIntegrationTests(unittest.TestCase):
             grace_period_ends_at=NOW + timedelta(hours=4),
         )
         workspace = EntitledWorkspaceStore(
-            self.repository, SubscriptionFeatureChecker(current)
+            self.repository, SubscriptionFeatureChecker(current), clock=lambda: NOW
         )
 
         created = workspace.create_workspace("user_owner", "Grace period team", now=NOW)
