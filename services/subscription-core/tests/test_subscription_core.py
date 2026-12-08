@@ -372,6 +372,50 @@ class SubscriptionStoreTests(unittest.TestCase):
         self.assertEqual(conflict["event_type"], "subscription.deleted")
         self.assertEqual(conflict["payload_sha256"], "a" * 64)
 
+    def test_event_conflict_remains_ambiguous_after_reopening_store(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "billing.sqlite3"
+            original = subscription()
+            conflicting = ProviderEvent(
+                provider=original.provider,
+                event_id="evt_reopen_conflict",
+                event_type="subscription.updated",
+                subscription=subscription(plan_id="pro"),
+                signature_verified=True,
+                received_at=NOW,
+                payload_sha256="b" * 64,
+            )
+
+            with SQLiteSubscriptionStore(database) as store:
+                first = store.apply_provider_event(
+                    event("evt_reopen_conflict", original)
+                )
+                conflict = store.apply_provider_event(conflicting)
+                self.assertEqual(first.status, ApplyStatus.APPLIED)
+                self.assertEqual(conflict.status, ApplyStatus.AMBIGUOUS)
+
+            with SQLiteSubscriptionStore(database) as reopened:
+                original_replay = reopened.apply_provider_event(
+                    event("evt_reopen_conflict", original)
+                )
+                conflict_replay = reopened.apply_provider_event(conflicting)
+
+                self.assertEqual(original_replay.status, ApplyStatus.AMBIGUOUS)
+                self.assertEqual(conflict_replay.status, ApplyStatus.AMBIGUOUS)
+                self.assertEqual(
+                    reopened.get_subscription("acct_01", "hookstorm-control-plane"),
+                    original,
+                )
+                conflict_count = reopened._connection.execute(
+                    """
+                    SELECT COUNT(*) AS count
+                    FROM event_conflicts
+                    WHERE provider = ? AND event_id = ?
+                    """,
+                    (original.provider, "evt_reopen_conflict"),
+                ).fetchone()
+                self.assertEqual(conflict_count["count"], 2)
+
     def test_duplicate_provider_event_is_idempotent(self) -> None:
         first = self.store.apply_provider_event(event("evt_duplicate", subscription()))
         second = self.store.apply_provider_event(event("evt_duplicate", subscription()))
