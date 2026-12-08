@@ -15,7 +15,7 @@ from .models import (
 )
 from .personal import EntitledPersonalWorkspaceStore, PersonalWorkspaceDenied
 from .store import SQLiteWorkspaceStore
-from .trends import (\n    EntitledWorkspaceTrendService,\n    ProjectTrend,\n    TrendBucket,\n    TrendMetrics,\n    WorkspaceTrendReport,\n)
+from .trends import (\n    EntitledWorkspaceTrendService,\n    ProjectTrend,\n    TrendBucket,\n    TrendGranularity,\n    TrendMetrics,\n    WorkspaceTrendReport,\n)
 
 __all__ = [
     "AuditEvent",
@@ -37,6 +37,6 @@ __all__ = [
     "WorkspaceRole",
     "WorkspaceStatus",
     "WorkspaceTrendReport",
-    "TrendBucket",
+    "TrendBucket",\n    "TrendGranularity",
     "TrendMetrics",
 ]
