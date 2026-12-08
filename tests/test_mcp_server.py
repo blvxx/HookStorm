@@ -2145,6 +2145,12 @@ def test_unified_investigation_exposes_evidence_consistency_and_root_cause_expla
     assert unified["schema_version"] == 1
     assert unified["status"] == "confirmed"
     assert unified["root_cause"]["cause"]["code"] == "signature_invalid"
+    unified_receiver_fact = next(
+        item for item in unified["root_cause"]["confirmed_facts"]
+        if item["id"] == "receiver_failure_code"
+    )
+    assert unified_receiver_fact["source"] == "receiver_structured_log"
+    assert unified_receiver_fact["evidence_refs"] == ["receiver_evidence.root_cause"]
     assert unified["replay"]["execution_started"] is False
     serialized = json.dumps(result)
     assert "private receiver message" not in serialized

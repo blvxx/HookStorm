@@ -15,7 +15,7 @@ This plan tracks implementation and acceptance evidence. A checkbox is marked co
 - [x] Distinguish exact, mismatched and unverified identity links in the graph; no confidence score.
 
 ### Incident explanation and playbooks
-- [ ] Incident report presents sourced facts, contradictions, confirmed receiver error, unknowns, evidence coverage and safe next steps.
+- [x] Incident report presents sourced facts, contradictions, confirmed receiver error, unknowns, evidence coverage and safe next steps (confirmed facts now expose explicit source/evidence references in browser and Markdown views; manual accessibility/browser acceptance remains tracked separately).
 - [x] Operator-selected playbooks for invalid signature, duplicate payment/order, missed acknowledgement, ordering, timeout and downstream failure (PR #181).
 - [x] Playbook content remains a checklist; it does not assert a cause or alter evidence (PR #181).
 - [x] Markdown and JSON exports preserve source references and proof boundaries for playbooks, report fields and per-finding evidence links (PR #181, PR #187).
@@ -46,6 +46,14 @@ This plan tracks implementation and acceptance evidence. A checkbox is marked co
 6. Manual UI/browser checks are recorded separately; CI alone does not close manual acceptance.
 
 ## Execution log
+
+### 8 December 2026 — confirmed facts now expose source provenance
+
+- Added bounded evidence references to each deterministic confirmed fact: receiver root-cause facts point to the structured receiver root-cause record, and facts derived from consistency observations point to their exact observation index.
+- Added a dedicated browser report section for confirmed facts with semantic list semantics, source labels and evidence references; facts are not conflated with findings, unknowns or contradictions.
+- Added the same confirmed-facts section to Markdown exports so the downloaded report preserves source provenance.
+- Extended Python analysis, JavaScript export and Russian localization regression coverage.
+- Root-cause confirmation rules, provider/receiver proof boundaries, report schema version and read-only behavior are unchanged. Manual browser, screen-reader and download acceptance remains open and is not closed by CI.
 
 ### 7 December 2026 — correlation graph merged
 

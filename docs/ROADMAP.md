@@ -117,7 +117,7 @@ Implementation plan and execution log: [PHASE-3-PLAN.md](PHASE-3-PLAN.md).
 - [x] Show source, timestamp, completeness, identity match and limitations for every evidence item (source-specific provenance implemented; unknown values remain explicit).
 - [x] Distinguish consistent, conflicting, incomplete and insufficient-evidence states through the evidence consistency engine.
 - [x] Do not invent a confidence score without a validated method; the unvalidated confidence field was removed in PR #183.
-- [ ] Incident report with facts, contradictions, confirmed receiver error, unknowns, evidence coverage and safe next steps.
+- [x] Incident report with sourced facts, contradictions, confirmed receiver error, unknowns, evidence coverage and safe next steps; confirmed facts include explicit source/evidence references in browser and Markdown views (manual accessibility/browser acceptance remains separate).
 - [x] Operator-selected investigation templates for invalid signature, duplicate payment/order, missed acknowledgement, ordering, timeout and downstream failure (PR #181; checklist only, no inferred diagnosis).
 - [x] Compare investigations and recurring finding IDs with exact source links (PR #182; exact saved evidence paths and unavailable-state handling).
 

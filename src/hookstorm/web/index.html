@@ -1464,6 +1464,9 @@
       "Local run / scenario correlation": "Связь локального запуска и сценария",
       "Evidence consistency": "Согласованность доказательств",
       "Evidence references": "Ссылки на доказательства",
+      "Confirmed facts": "Подтверждённые факты",
+      "No confirmed facts were reported.": "Подтверждённые факты не указаны.",
+      "Confirmed fact": "Подтверждённый факт",
       "Receiver source coverage": "Покрытие источников приёмника",
       "Source selection and coverage": "Выбор источников и покрытие",
       "No receiver evidence sources were selected.": "Источники данных приёмника не выбраны.",
@@ -2596,6 +2599,10 @@
         lines.push("## Receiver-side cause", "", "- No receiver-side root cause is confirmed.");
       }
 
+      appendList("Confirmed facts", Array.isArray(rootCause.confirmed_facts) ? rootCause.confirmed_facts : [], 100, (item) =>
+        (item.id || "confirmed_fact") + ": " + (item.fact || "Fact recorded.") +
+        (item.source ? " — source: " + item.source : "") +
+        refsText(item.evidence_refs));
       appendList("Findings", findings, 100, (item) =>
         "**" + (item.status || "observed") + "** — " +
         (item.title || item.id || "Finding") + ": " + (item.detail || "") +
@@ -2919,6 +2926,32 @@
             localizeText("Evidence references") + ": " + references.slice(0, 20).join(" · ")));
         }
       };
+
+      const confirmedFacts = Array.isArray(rootCause.confirmed_facts) ? rootCause.confirmed_facts : [];
+      investigationResult.appendChild(node(
+        "div", "subsection-title", localizeText("Confirmed facts") + " · " + confirmedFacts.length
+      ));
+      if (confirmedFacts.length) {
+        const factGrid = node("div", "investigation-grid");
+        factGrid.setAttribute("role", "list");
+        factGrid.setAttribute("aria-label", localizeText("Confirmed facts"));
+        for (const item of confirmedFacts.slice(0, 100)) {
+          const card = node("section", "evidence-card");
+          card.setAttribute("role", "listitem");
+          card.appendChild(node("span", "state-tag confirmed", localizeText("Confirmed fact")));
+          card.appendChild(node("h4", "", localizeText(item.id || "Confirmed fact")));
+          card.appendChild(node("p", "", localizeText(item.fact || "Fact recorded.")));
+          if (item.source) {
+            card.appendChild(node("p", "detail-meta",
+              localizeText("Sources") + ": " + localizeText(item.source)));
+          }
+          appendEvidenceReferences(card, item);
+          factGrid.appendChild(card);
+        }
+        investigationResult.appendChild(factGrid);
+      } else {
+        investigationResult.appendChild(node("div", "empty", localizeText("No confirmed facts were reported.")));
+      }
 
       const unknowns = Array.isArray(report.unknowns) ? report.unknowns : [];
       investigationResult.appendChild(node(

@@ -75,6 +75,8 @@ def test_investigation_copy_localizes_empty_states_and_evidence_labels(tmp_path)
             'assert.equal(localizeText("Receiver source selection · " + localizeText("selected")), "Выбор источников приёмника · выбран");',
             'assert.equal(localizeText("Source complete"), "Источник полон");',
             'assert.equal(localizeText("Evidence references"), "Ссылки на доказательства");',
+            'assert.equal(localizeText("Confirmed facts"), "Подтверждённые факты");',
+            'assert.equal(localizeText("No confirmed facts were reported."), "Подтверждённые факты не указаны.");',
             'assert.equal(localizeText("Unknowns"), "Неизвестные обстоятельства");',
             'assert.equal(localizeText("No unknowns were reported."), "Неизвестные обстоятельства не выявлены.");',
             'assert.equal(localizeText("No contradictions were reported."), "Противоречий не выявлено.");',
@@ -121,6 +123,12 @@ def test_investigation_markdown_export_includes_selected_playbook(tmp_path) -> N
             '  investigation_report: {',
             '    event_id: "evt_playbook_test", status: "unconfirmed",',
             '    headline: "Evidence review", summary: "Review available evidence.",',
+            '    root_cause: {confirmed_facts: [{',
+            '      id: "receiver_failure_code",',
+            '      fact: "Receiver logged signature_invalid at authentication.",',
+            '      source: "receiver_structured_log",',
+            '      evidence_refs: ["receiver_evidence.root_cause"]',
+            '    }]},',
             '    investigation_playbook: {',
             '      title: "Duplicate payment", summary: "Check idempotency.",',
             '      questions: ["Was the event processed twice?"],',
@@ -132,6 +140,10 @@ def test_investigation_markdown_export_includes_selected_playbook(tmp_path) -> N
             '    actions: {recommended_next_steps: []},',
             '  },',
             '});',
+            'assert.match(output, /## Confirmed facts/);',
+            'assert.match(output, /Receiver logged signature_invalid at authentication\\./);',
+            'assert.match(output, /source: receiver_structured_log/);',
+            'assert.match(output, /receiver_evidence\\.root_cause/);',
             'assert.match(output, /## Investigation playbook/);',
             'assert.match(output, /Was the event processed twice\\?/);',
             'assert.match(output, /Compare stable event IDs\\./);',
@@ -213,6 +225,10 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         assert '"Suggested next step"' in html
         assert "function renderHistoryError(error)" in html
         assert "function renderInvestigationHistoryError()" in html
+        assert "const confirmedFacts = Array.isArray(rootCause.confirmed_facts)" in html
+        assert 'factGrid.setAttribute("role", "list")' in html
+        assert 'localizeText("Confirmed facts")' in html
+        assert "No confirmed facts were reported." in html
         assert "Investigation history could not be loaded" in html
         assert 'retry.addEventListener("click", () => {' in html
         assert "Recurring findings are unavailable while local investigation history cannot be loaded." in html

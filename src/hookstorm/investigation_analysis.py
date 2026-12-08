@@ -506,13 +506,15 @@ def build_root_cause_explanation(
         confirmed_facts.append(
             {
                 "id": "receiver_failure_code",
-                "source": "receiver_structured_logs",
+                "source": cause.get("source") or "receiver_structured_log",
                 "fact": f"Receiver logged allowlisted failure code {cause['code']} at stage {cause['stage']}.",
+                "evidence_refs": ["receiver_evidence.root_cause"],
             }
         )
 
-    for observation_value in consistency_observations:
+    for observation_index, observation_value in enumerate(consistency_observations):
         observation = _dict(observation_value)
+        observation_ref = f"evidence_consistency.observations[{observation_index}]"
         if observation.get("id") == "provider_record_observed":
             confirmed_facts.append(
                 {
@@ -525,6 +527,7 @@ def build_root_cause_explanation(
                     ),
                     "record_count": observation.get("record_count"),
                     "provider": observation.get("provider"),
+                    "evidence_refs": [observation_ref],
                 }
             )
         elif observation.get("id") in {"provider_local_link_confirmed", "receiver_source_observed"}:
@@ -534,6 +537,7 @@ def build_root_cause_explanation(
                     "source": observation.get("source"),
                     "fact": observation.get("detail")
                     or f"Receiver source {observation.get('source')} returned matching records.",
+                    "evidence_refs": [observation_ref],
                 }
             )
         elif observation.get("id") in {"provider_http_status_observed", "local_http_status_observed"}:
@@ -544,6 +548,7 @@ def build_root_cause_explanation(
                     "fact": observation.get("detail"),
                     "status_codes": observation.get("status_codes"),
                     "run_id": observation.get("run_id"),
+                    "evidence_refs": [observation_ref],
                 }
             )
         elif observation.get("id") == "guarded_replay_attempt_recorded":
@@ -555,6 +560,7 @@ def build_root_cause_explanation(
                     "state": observation.get("state"),
                     "replay_run_id": observation.get("replay_run_id"),
                     "detail_code": observation.get("detail_code"),
+                    "evidence_refs": [observation_ref],
                 }
             )
         elif observation.get("id") in {"idempotency_probe_passed", "idempotency_probe_failed"}:
@@ -565,6 +571,7 @@ def build_root_cause_explanation(
                     "fact": observation.get("detail"),
                     "count": observation.get("count"),
                     "stages": observation.get("stages"),
+                    "evidence_refs": [observation_ref],
                 }
             )
 
