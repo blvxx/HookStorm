@@ -104,6 +104,29 @@ after authenticating the account and resolving the subscription from trusted sto
 No checkout, payment provider, customer identity service, network endpoint, telemetry or
 entitlement enforcement of Community capabilities is introduced.
 
+### Pro Personal Workspace facade
+
+The local `hookstorm_workspaces.personal.EntitledPersonalWorkspaceStore` composes the same
+SQLite domain repository with the `personal_workspace` entitlement. It exposes only private
+workspace lifecycle, project registry and personal metadata-only run-summary operations.
+
+| Operation group | Required catalog feature |
+|---|---|
+| Private workspace lifecycle, project registry and personal run-summary writes/reads | `personal_workspace` |
+
+Before every workspace-scoped operation, the facade confirms that the caller is the sole member
+and has the owner role. A workspace with any additional member is rejected. Team membership,
+invitations, role changes, seat counts and administrative audit reads are deliberately absent
+from this facade; use the Team facade for collaboration primitives.
+
+Personal run summaries are not the same entitlement as shared Team run history. The separate
+`workspace_trends` catalog feature is reserved for cross-project aggregation and dashboards;
+those trend calculations and UI are not implemented by this increment.
+
+This remains local prototype behavior. It is not production identity, tenant isolation or server
+authorization, and the low-level SQLite repository can still be called directly by local Python
+code.
+
 ## 6. Local threat boundary
 
 The prototype assumes a trusted local caller that has already authenticated a user and passes an
