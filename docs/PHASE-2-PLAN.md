@@ -349,3 +349,10 @@ Record each execution in the work log using: date; OS/version; browser/version; 
 - Added regression coverage for the three history GET routes, run-history save failure and investigation comparison failure. Tests assert that synthetic private database paths and SQLite diagnostics are not returned to the browser.
 - When run-history persistence fails after delivery execution, the UI explicitly tells the user to inspect receiver state before retrying, because the receiver may already have processed the webhook.
 - No database schema or execution semantics changed. CI validation is pending.
+
+### 9 December 2026 — distinguish absent history items from storage failures
+
+- Saved-run lookup, saved-investigation lookup and report export now return HTTP 404 only when the requested record is actually absent.
+- SQLite read failures return a generic actionable HTTP 500 response; detailed exceptions remain in the local terminal log and are not sent to the browser.
+- Added regression tests for all three endpoints in both cases: malformed/failed storage reads and legitimate missing records.
+- This prevents a broken history database from appearing as an ordinary "record not found" result.
