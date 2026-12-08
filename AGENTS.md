@@ -45,7 +45,7 @@ The roadmap is the single source of truth for engineering priorities and phase o
 
 - Follow `docs/COMMERCIAL_EXECUTION_PLAN.md` in gate order. The engineering phase order in `docs/ROADMAP.md` remains authoritative and cannot be bypassed by commercial ideas.
 - Keep existing Community functionality and notices under the published MIT terms. Do not retroactively move features behind a paywall or imply that MIT prevents commercial forks.
-- Gate 0 rights/distribution checks and Gate 1 independent user validation must be evidenced before paid-value validation or paid infrastructure work.
+- Gate 1 evidence is required before paid-value validation. Gate 0 rights/distribution evidence is required before proprietary code or paid distribution. Paid infrastructure additionally requires the applicable product/security design gate.
 - Do not invent prices, customers, testimonials, adoption, revenue, legal clearance, or completion of a gate.
 - Do not create hosted storage, telemetry, billing, a proprietary code copy, or dual-licensing workflow before the required gates pass.
 - Do not perform external outreach, send marketing messages, buy licenses, or publish releases without explicit authorization for that specific side effect.
