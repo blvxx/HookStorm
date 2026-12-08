@@ -234,6 +234,15 @@ class SubscriptionStoreTests(unittest.TestCase):
             (original.provider, "evt_conflict"),
         ).fetchone()
         self.assertEqual(outcome["outcome"], "ambiguous")
+
+        replayed_original = self.store.apply_provider_event(event("evt_conflict", original))
+        self.assertEqual(replayed_original.status, ApplyStatus.AMBIGUOUS)
+        replayed_outcome = self.store._connection.execute(
+            "SELECT outcome FROM processed_events WHERE provider = ? AND event_id = ?",
+            (original.provider, "evt_conflict"),
+        ).fetchone()
+        self.assertEqual(replayed_outcome["outcome"], "ambiguous")
+
         conflict = self.store._connection.execute(
             """
             SELECT event_type, payload_sha256
