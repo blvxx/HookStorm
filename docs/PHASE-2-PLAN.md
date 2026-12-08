@@ -127,6 +127,13 @@ Record each execution in the work log using: date; OS/version; browser/version; 
 
 ## 8. Work log
 
+### 8 December 2026 — investigation history recovery
+
+- Separate an unavailable local investigation history from the legitimate empty-history state.
+- Add a dedicated alert with a retry action and a matching unavailable state for recurring findings; do not render an empty list as though no reports exist when the storage request failed.
+- Add Russian localization and UI regression assertions. The UI remains read-only and no history records, payloads or credentials are changed.
+- This is a source/CI recovery improvement; manual screen-reader and browser acceptance remain open.
+
 ### 7 December 2026 — startup recovery guidance
 
 - Replaced the generic startup-data failure banner with a bilingual recovery message and an explicit retry action when the local health or scenario-list request fails.
