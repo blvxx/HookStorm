@@ -35,5 +35,5 @@ The release is a pre-release for evaluation. It is not a production webhook rela
 ## Post-release validation
 
 - [ ] Ask independent Python/backend engineers who own webhook receivers to run the local quickstart and commit-then-drop demo.
-- [ ] Record anonymized results using `docs/VALIDATION_SESSION_TEMPLATE.md`.
+- [ ] Record anonymized results using `docs/user-validation.md`; after validation-template PR #213 merges, use `docs/VALIDATION_SESSION_TEMPLATE.md` for each tester.
 - [ ] Complete Gate 1 before deciding whether to invest in hosted Pro/Team or a paid pilot.
