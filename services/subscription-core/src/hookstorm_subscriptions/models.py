@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import StrEnum
 
 
@@ -85,7 +85,7 @@ class ProviderEvent:
     event_type: str
     subscription: Subscription
     signature_verified: bool
-    received_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    received_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     payload_sha256: str | None = None
 
     def __post_init__(self) -> None:
