@@ -7,7 +7,7 @@
 
 > This document describes the intended commercial direction. It does not override the engineering priorities, phase order, acceptance criteria, or launch gates in [the product roadmap](ROADMAP.md). No paid tier, hosted service, customer adoption, production deployment, or revenue should be represented as available or achieved until there is direct evidence.
 
-Operational execution order, current gate status, and shared AI-agent rules are maintained in the [Commercial Execution Plan](COMMERCIAL_EXECUTION_PLAN.md) and its [Russian version](COMMERCIAL_EXECUTION_PLAN.ru.md). Use that runbook rather than creating a parallel commercial checklist.
+Operational execution order, current gate status, and shared AI-agent rules are maintained in the [Commercial Execution Plan](COMMERCIAL_EXECUTION_PLAN.md) and its [Russian version](COMMERCIAL_EXECUTION_PLAN.ru.md). The concrete paid edition hypotheses are recorded in [PAID_PRODUCT_SPEC.md](PAID_PRODUCT_SPEC.md); subscription lifecycle and billing boundaries are in [SUBSCRIPTIONS_ARCHITECTURE.md](SUBSCRIPTIONS_ARCHITECTURE.md). Use these shared documents rather than creating a parallel commercial checklist.
 
 ## 1. Executive direction
 
@@ -222,6 +222,8 @@ Never publish customer names, logos, testimonials, production outcomes, or adopt
 
 ## 11. References
 
+- [Paid product specification](PAID_PRODUCT_SPEC.md)
+- [Subscriptions architecture](SUBSCRIPTIONS_ARCHITECTURE.md)
 - [Commercial execution plan](COMMERCIAL_EXECUTION_PLAN.md)
 - [Product roadmap](ROADMAP.md)
 - [User validation plan](user-validation.md)
