@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 import hashlib
-import importlib.util
 import json
+from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 
 import pytest
@@ -10,10 +10,10 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT_PATH = ROOT / "scripts" / "create_windows_build_manifest.py"
-SPEC = importlib.util.spec_from_file_location("hookstorm_build_manifest", SCRIPT_PATH)
+SPEC = spec_from_file_location("hookstorm_build_manifest", SCRIPT_PATH)
 if SPEC is None or SPEC.loader is None:
     raise RuntimeError(f"Could not load build manifest script: {SCRIPT_PATH}")
-MANIFEST_MODULE = importlib.util.module_from_spec(SPEC)
+MANIFEST_MODULE = module_from_spec(SPEC)
 SPEC.loader.exec_module(MANIFEST_MODULE)
 create_manifest = MANIFEST_MODULE.create_manifest
 main = MANIFEST_MODULE.main
