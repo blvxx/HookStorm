@@ -1591,6 +1591,76 @@ def test_local_ui_compares_two_saved_investigations(ui_server, tmp_path) -> None
     assert comparison["resolved_findings"] == ["receiver_missing"]
 
 
+@pytest.mark.parametrize(
+    ("route", "function_name", "missing_message", "unavailable_message"),
+    [
+        (
+            "/api/investigations/investigation_missing",
+            "get_investigation",
+            "Investigation not found in local history.",
+            "The saved investigation could not be loaded because local history is unavailable. Check the history database and file permissions, then try again.",
+        ),
+        (
+            "/api/runs/run_missing",
+            "get_run",
+            "Run not found in local history.",
+            "Local run history is unavailable. Check the history database and file permissions, then try again.",
+        ),
+        (
+            "/api/runs/run_missing/report.html",
+            "get_run",
+            "Run not found in local history.",
+            "The report could not be generated because local run history is unavailable. Check the history database and file permissions, then try again.",
+        ),
+    ],
+)
+@pytest.mark.parametrize(
+    ("failure", "expected_status", "expected_message"),
+    [
+        ("missing", 404, None),
+        (
+            "storage",
+            500,
+            "The storage error must be replaced with a stable user-facing message.",
+        ),
+    ],
+)
+def test_local_ui_single_history_reads_distinguish_missing_from_storage_errors(
+    ui_server,
+    monkeypatch,
+    route: str,
+    function_name: str,
+    missing_message: str,
+    unavailable_message: str,
+    failure: str,
+    expected_status: int,
+    expected_message: str | None,
+) -> None:
+    _server, base_url = ui_server
+    private_detail = "/private/hookstorm/history.sqlite3: database is locked"
+
+    def fail_history_read(*_args, **_kwargs):
+        if failure == "missing":
+            raise HistoryError(missing_message.removesuffix("."))
+        raise HistoryError(f"Cannot read local history: {private_detail}")
+
+    monkeypatch.setattr(f"hookstorm.ui.{function_name}", fail_history_read)
+
+    with pytest.raises(HTTPError) as error:
+        urlopen(base_url + route, timeout=5)
+
+    assert error.value.code == expected_status
+    response = json.loads(error.value.read().decode("utf-8"))
+    expected = (
+        missing_message
+        if failure == "missing"
+        else unavailable_message
+    )
+    assert response == {"error": expected}
+    assert private_detail not in json.dumps(response)
+    assert "/private/hookstorm/" not in json.dumps(response)
+
+
 def test_local_ui_downloads_sanitized_run_reports(ui_server, tmp_path) -> None:
     _write_scenario(tmp_path)
     _, base_url = ui_server
