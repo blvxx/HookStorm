@@ -1351,6 +1351,9 @@
       "Create scenario": "Создать сценарий",
       "Run history could not be loaded": "Не удалось загрузить историю запусков",
       "The local history database may be unavailable. Check that HookStorm is running, then try again.": "Локальная база истории может быть недоступна. Убедитесь, что HookStorm запущен, и повторите попытку.",
+      "Investigation history could not be loaded": "Не удалось загрузить историю расследований",
+      "The local investigation history may be unavailable. Check that HookStorm is running, then try again.": "Локальная история расследований может быть недоступна. Убедитесь, что HookStorm запущен, и повторите попытку.",
+      "Recurring findings are unavailable while local investigation history cannot be loaded.": "Повторяющиеся находки недоступны, пока не удалось загрузить локальную историю расследований.",
       "Try again": "Повторить",
       "Suggested next step": "Что проверить дальше",
       "Check the local receiver process and confirm that the configured host and port are correct.": "Проверьте, что локальный приёмник запущен, а адрес и порт указаны верно.",
@@ -2345,36 +2348,66 @@
       }
     }
 
+    function renderInvestigationHistoryError() {
+      const list = $("saved-investigations");
+      list.replaceChildren();
+      const state = node("div", "history-state");
+      state.setAttribute("role", "alert");
+      state.setAttribute("aria-live", "assertive");
+      state.appendChild(node("strong", "", localizeText("Investigation history could not be loaded")));
+      state.appendChild(node("p", "", localizeText(
+        "The local investigation history may be unavailable. Check that HookStorm is running, then try again."
+      )));
+      const retry = node("button", "secondary", localizeText("Try again"));
+      retry.type = "button";
+      retry.addEventListener("click", () => {
+        retry.disabled = true;
+        loadInvestigationHistory();
+      });
+      state.appendChild(retry);
+      list.appendChild(state);
+
+      const recurring = $("recurring-findings");
+      recurring.replaceChildren();
+      recurring.appendChild(node("div", "empty", localizeText(
+        "Recurring findings are unavailable while local investigation history cannot be loaded."
+      )));
+    }
+
     async function loadInvestigationHistory() {
-      const [history, recurring] = await Promise.all([
-        api("/api/investigations"),
-        api("/api/recurring-findings")
-      ]);
-      renderInvestigationHistory(history.investigations);
-      const target = $("recurring-findings");
-      target.replaceChildren();
-      const items = recurring.recurring_findings || [];
-      if (!items.length) {
-        target.appendChild(node("div", "empty", "No repeated finding IDs yet. This uses saved local reports; it does not monitor external systems."));
-      } else {
-        for (const item of items) {
-          const card = node("section", "evidence-card");
-          card.appendChild(node("h4", "", item.finding));
-          card.appendChild(node("p", "", item.occurrences + " occurrence(s) across " + item.event_ids.length + " event ID(s)"));
-          for (const occurrence of (item.source_occurrences || []).slice(0, 20)) {
-            const source = node("div", "history-meta");
-            source.appendChild(node("span", "", occurrence.event_id + " · " + occurrence.investigation_id));
-            for (const evidence of (occurrence.evidence || []).slice(0, 5)) {
-              source.appendChild(node("div", "", evidence.path + " · " + evidence.availability));
+      try {
+        const [history, recurring] = await Promise.all([
+          api("/api/investigations"),
+          api("/api/recurring-findings")
+        ]);
+        renderInvestigationHistory(history.investigations);
+        const target = $("recurring-findings");
+        target.replaceChildren();
+        const items = recurring.recurring_findings || [];
+        if (!items.length) {
+          target.appendChild(node("div", "empty", "No repeated finding IDs yet. This uses saved local reports; it does not monitor external systems."));
+        } else {
+          for (const item of items) {
+            const card = node("section", "evidence-card");
+            card.appendChild(node("h4", "", item.finding));
+            card.appendChild(node("p", "", item.occurrences + " occurrence(s) across " + item.event_ids.length + " event ID(s)"));
+            for (const occurrence of (item.source_occurrences || []).slice(0, 20)) {
+              const source = node("div", "history-meta");
+              source.appendChild(node("span", "", occurrence.event_id + " · " + occurrence.investigation_id));
+              for (const evidence of (occurrence.evidence || []).slice(0, 5)) {
+                source.appendChild(node("div", "", evidence.path + " · " + evidence.availability));
+              }
+              const openSource = node("button", "secondary", "Open source report");
+              openSource.type = "button";
+              openSource.addEventListener("click", () => openSavedInvestigation(occurrence.investigation_id));
+              source.appendChild(openSource);
+              card.appendChild(source);
             }
-            const openSource = node("button", "secondary", "Open source report");
-            openSource.type = "button";
-            openSource.addEventListener("click", () => openSavedInvestigation(occurrence.investigation_id));
-            source.appendChild(openSource);
-            card.appendChild(source);
+            target.appendChild(card);
           }
-          target.appendChild(card);
         }
+      } catch (_error) {
+        renderInvestigationHistoryError();
       }
     }
 
