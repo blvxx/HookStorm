@@ -7,7 +7,8 @@ This file is the repository-level operating guide for every AI coding agent and 
 1. `docs/ROADMAP.md` — the authoritative product vision, phase order, scope, acceptance criteria, non-goals, and execution log.
 2. `docs/COMMERCIAL_STRATEGY.md` — the proposed open-core direction, target segments, commercial boundaries, and product hypotheses.
 3. `docs/COMMERCIAL_EXECUTION_PLAN.md` — the ordered commercial gates, current gate status, evidence rules, and instructions for all AI agents. Use `docs/COMMERCIAL_EXECUTION_PLAN.ru.md` as the Russian companion.
-4. `docs/LICENSING.md` — current MIT position, contributor-rights limits, and rules for any future proprietary work.
+4. `docs/PAID_PRODUCT_SPEC.md` and `docs/SUBSCRIPTIONS_ARCHITECTURE.md` — proposed paid scope and the provider-neutral subscription prototype boundaries.
+5. `docs/LICENSING.md` — current MIT position, contributor-rights limits, and rules for any future proprietary work.
 5. `docs/LICENSING_AUDIT.md` — dated preliminary repository audit, its evidence, desktop licensing concerns, and unresolved checks.
 6. `docs/architecture.md` — current architecture and security boundaries.
 7. The relevant module documentation and tests before changing behavior.
@@ -22,6 +23,7 @@ The roadmap is the single source of truth for engineering priorities and phase o
 - Current phase and acceptance criteria: always read `docs/ROADMAP.md`; do not duplicate a phase status here because it can become stale.
 - Commercial direction: open-core is a proposal. Existing public Community code remains under its published MIT license. Pro and Enterprise features are hypotheses, not current releases.
 - Do not start hosted SaaS, cloud synchronization, centralized paid infrastructure, telemetry, or a second execution engine until the roadmap and user-validation gates explicitly permit the work.
+- The product owner has explicitly authorized a local-only, provider-neutral subscription-domain prototype under `services/subscription-core/`. This narrow exception does not pass any commercial gate and must not add provider SDKs, checkout, public HTTP endpoints, real or sandbox credentials, customer PII, hosted storage, telemetry, or production entitlement enforcement.
 - Keep the public Community product useful; do not move existing MIT features behind a paywall.
 
 ## Non-negotiable engineering rules
@@ -46,8 +48,10 @@ The roadmap is the single source of truth for engineering priorities and phase o
 - Follow `docs/COMMERCIAL_EXECUTION_PLAN.md` in gate order. The engineering phase order in `docs/ROADMAP.md` remains authoritative and cannot be bypassed by commercial ideas.
 - Keep existing Community functionality and notices under the published MIT terms. Do not retroactively move features behind a paywall or imply that MIT prevents commercial forks.
 - Gate 1 evidence is required before paid-value validation. Gate 0 rights/distribution evidence is required before proprietary code or paid distribution. Paid infrastructure additionally requires the applicable product/security design gate.
+- The isolated subscription-domain prototype is allowed only within the narrow owner-authorized limits in `docs/SUBSCRIPTIONS_ARCHITECTURE.md`; it is not live billing, a checkout integration, or a released paid feature.
+- Do not connect a payment provider, use sandbox/live credentials, create customer accounts, expose public billing endpoints, or provision paid customer access until the applicable commercial, seller-eligibility, security and legal gates are approved.
 - Do not invent prices, customers, testimonials, adoption, revenue, legal clearance, or completion of a gate.
-- Do not create hosted storage, telemetry, billing, a proprietary code copy, or dual-licensing workflow before the required gates pass.
+- Do not create hosted storage, telemetry, production billing, a proprietary code copy, or dual-licensing workflow before the required gates pass.
 - Do not perform external outreach, send marketing messages, buy licenses, or publish releases without explicit authorization for that specific side effect.
 - Update the commercial plan only from verifiable repository, CI, release, rights-review, or recorded user-validation evidence.
 
