@@ -29,8 +29,8 @@ The first domain increment is intentionally local-only and provider-neutral:
 - Proposed Pro / Team / Enterprise plan-to-feature map, with no prices or provider IDs.
 - Server-side entitlement evaluation; unknown plans/features, missing billing-period start/end boundaries and future-dated period starts fail closed.
 - SQLite subscription snapshots and provider event receipts.
-- Deduplication key: provider + event ID. A repeat with matching event type and payload fingerprint is a duplicate; a conflicting event type or fingerprint is ambiguous.
-- Conflicting duplicate deliveries are retained in a separate metadata-only `event_conflicts` receipt table; raw webhook bodies are never stored, and the conflicting snapshot is not applied. Once an event ID is ambiguous, every replay remains ambiguous until a separate upstream reconciliation workflow resolves the conflict.
+- Deduplication key: provider + event ID. A repeat with matching event type and a non-null, matching payload fingerprint is a duplicate; a conflicting event type/fingerprint or missing fingerprint is ambiguous.
+- Conflicting duplicate deliveries are retained in a separate metadata-only `event_conflicts` receipt table; raw webhook bodies are never stored, and the conflicting snapshot is not applied. A duplicate cannot be confirmed without a non-null fingerprint. Once an event ID is ambiguous, every replay remains ambiguous until a separate upstream reconciliation workflow resolves the conflict.
 - Stale provider snapshots cannot overwrite newer subscription state.
 - Different snapshots with the same provider timestamp are marked ambiguous rather than guessed.
 - Only allowlisted identifiers and event metadata are persisted; raw webhook bodies are not accepted.
