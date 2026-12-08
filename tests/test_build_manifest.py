@@ -9,6 +9,13 @@ import pathlib
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SCRIPT_PATH = ROOT / "scripts" / "create_windows_build_manifest.py"
 
+SPEC = importlib.util.spec_from_file_location("hookstorm_build_manifest", SCRIPT_PATH)
+if SPEC is None or SPEC.loader is None:
+    raise RuntimeError(f"Could not load build manifest script: {SCRIPT_PATH}")
+MANIFEST_MODULE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(MANIFEST_MODULE)
+create_manifest = MANIFEST_MODULE.create_manifest
+main = MANIFEST_MODULE.main
 
 def _assert_value_error(action, expected_message: str) -> None:
     try:
@@ -17,13 +24,6 @@ def _assert_value_error(action, expected_message: str) -> None:
         assert expected_message in str(exc)
     else:
         raise AssertionError(f"Expected ValueError containing {expected_message!r}")
-SPEC = importlib.util.spec_from_file_location("hookstorm_build_manifest", SCRIPT_PATH)
-if SPEC is None or SPEC.loader is None:
-    raise RuntimeError(f"Could not load build manifest script: {SCRIPT_PATH}")
-MANIFEST_MODULE = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(MANIFEST_MODULE)
-create_manifest = MANIFEST_MODULE.create_manifest
-main = MANIFEST_MODULE.main
 
 
 def test_manifest_records_sorted_paths_hashes_and_build_source(tmp_path: pathlib.Path) -> None:
