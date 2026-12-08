@@ -12,7 +12,7 @@ from urllib.request import Request, urlopen
 import pytest
 
 from hookstorm.config import load_scenario, scenario_fingerprint
-from hookstorm.history import save_investigation, save_run
+from hookstorm.history import HistoryError, save_investigation, save_run
 from hookstorm.ui import create_server
 
 
@@ -762,6 +762,47 @@ def test_local_ui_rejects_invalid_scenario_without_creating_a_file(ui_server, tm
         urlopen(request, timeout=5)
     assert error.value.code == 400
     assert list(tmp_path.glob("*.yaml")) == []
+
+
+@pytest.mark.parametrize(
+    ("route", "function_name", "expected_error"),
+    [
+        (
+            "/api/runs",
+            "list_runs",
+            "Local run history is unavailable. Check the history database and file permissions, then try again.",
+        ),
+        (
+            "/api/investigations",
+            "list_investigations",
+            "Local investigation history is unavailable. Check the history database and file permissions, then try again.",
+        ),
+        (
+            "/api/recurring-findings",
+            "recurring_investigation_findings",
+            "Recurring findings could not be loaded from local history. Check the history database and file permissions, then try again.",
+        ),
+    ],
+)
+def test_local_ui_history_api_does_not_expose_database_errors(
+    ui_server, monkeypatch, route: str, function_name: str, expected_error: str
+) -> None:
+    _server, base_url = ui_server
+    private_detail = "/private/hookstorm/history.sqlite3: database is locked"
+
+    def fail_history_read(*_args, **_kwargs):
+        raise HistoryError(f"Cannot read local history: {private_detail}")
+
+    monkeypatch.setattr(f"hookstorm.ui.{function_name}", fail_history_read)
+
+    with pytest.raises(HTTPError) as error:
+        urlopen(base_url + route, timeout=5)
+
+    assert error.value.code == 500
+    response = json.loads(error.value.read().decode("utf-8"))
+    assert response == {"error": expected_error}
+    assert private_detail not in json.dumps(response)
+    assert "/private/hookstorm/" not in json.dumps(response)
 
 
 def test_local_ui_runs_scenario_through_core_and_reads_sanitized_history(
