@@ -7,8 +7,10 @@
 
 ## 1. Scope
 
-This increment establishes local domain behavior for the proposed Team edition. It is intentionally
-separate from the Community runner, the existing local UI server, and the subscription prototype.
+This increment establishes local domain behavior for the proposed Team edition. The workspace
+repository and subscription domain remain separate packages; a small application facade composes
+them without importing the subscription package into the workspace repository. The Community
+runner and existing local UI server remain independent.
 
 Implemented domain operations:
 
