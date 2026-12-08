@@ -142,6 +142,16 @@ class EntitledWorkspaceIntegrationTests(unittest.TestCase):
 
         self.assertEqual(raised.exception.feature, "shared_run_history")
 
+    def test_non_boolean_feature_checker_result_fails_closed(self) -> None:
+        class MisconfiguredChecker:
+            def has_feature(self, feature: str, *, now: datetime | None = None) -> bool:
+                return 1
+
+        workspace = EntitledWorkspaceStore(self.repository, MisconfiguredChecker())
+
+        with self.assertRaises(EntitlementDenied):
+            workspace.create_workspace("user_owner", "Reject truthy result", now=NOW)
+
     def test_subscription_grace_period_keeps_team_features_temporarily_enabled(self) -> None:
         current = Subscription(
             account_id="acct_01",
