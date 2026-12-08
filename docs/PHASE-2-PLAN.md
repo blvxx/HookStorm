@@ -344,7 +344,8 @@ Record each execution in the work log using: date; OS/version; browser/version; 
 
 ### 8 December 2026 — redact local history storage failures from browser API
 
-- The run-history, investigation-history and recurring-findings GET routes now return stable, actionable storage-error messages instead of raw `HistoryError` strings.
-- Full exception details remain in the local HookStorm terminal log for diagnosis; filesystem paths and SQLite diagnostics are not sent to the browser.
-- Added regression coverage for all three routes, including assertions that a synthetic private database path and lock error do not appear in the JSON response.
-- No database schema, runner, execution, or Community offline behavior changed. CI validation is pending.
+- Run-history, investigation-history and recurring-findings reads now return stable, actionable storage-error messages instead of raw `HistoryError` strings.
+- Applied the same boundary to investigation lookup, investigation persistence/comparison and run-history persistence failures; full exceptions stay in the local HookStorm terminal log.
+- Added regression coverage for the three history GET routes, run-history save failure and investigation comparison failure. Tests assert that synthetic private database paths and SQLite diagnostics are not returned to the browser.
+- When run-history persistence fails after delivery execution, the UI explicitly tells the user to inspect receiver state before retrying, because the receiver may already have processed the webhook.
+- No database schema or execution semantics changed. CI validation is pending.
