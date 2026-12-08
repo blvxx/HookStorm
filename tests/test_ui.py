@@ -1615,14 +1615,10 @@ def test_local_ui_compares_two_saved_investigations(ui_server, tmp_path) -> None
     ],
 )
 @pytest.mark.parametrize(
-    ("failure", "expected_status", "expected_message"),
+    ("failure", "expected_status"),
     [
-        ("missing", 404, None),
-        (
-            "storage",
-            500,
-            "The storage error must be replaced with a stable user-facing message.",
-        ),
+        ("missing", 404),
+        ("storage", 500),
     ],
 )
 def test_local_ui_single_history_reads_distinguish_missing_from_storage_errors(
@@ -1634,7 +1630,6 @@ def test_local_ui_single_history_reads_distinguish_missing_from_storage_errors(
     unavailable_message: str,
     failure: str,
     expected_status: int,
-    expected_message: str | None,
 ) -> None:
     _server, base_url = ui_server
     private_detail = "/private/hookstorm/history.sqlite3: database is locked"
