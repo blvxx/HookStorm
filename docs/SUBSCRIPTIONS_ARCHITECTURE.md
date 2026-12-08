@@ -65,10 +65,16 @@ The workspace package exposes an `EntitledWorkspaceStore` facade that accepts a 
 the current normalized subscription snapshot to the existing plan catalog and fail-closed
 lifecycle evaluator.
 
-- `team_workspaces` gates workspace lifecycle, members, invitations, roles, project registry and
-  administrative audit reads.
-- `shared_run_history` separately gates creation and reading of shared run summaries.
-- Pro therefore does not receive Team workspaces, while Team and Enterprise include both features.
+- `personal_workspace` gates the local Pro facade for sole-owner workspace lifecycle,
+  project registry and personal metadata-only run-summary operations. The facade deliberately
+  omits Team membership, invitation, role, seat and administrative-audit operations.
+- `workspace_trends` separately gates the read-only cross-project trend service. Trend reads
+  require both `personal_workspace` and `workspace_trends`.
+- Pro includes `personal_workspace` and `workspace_trends` in the proposed catalog.
+- `team_workspaces` gates shared workspace lifecycle, members, invitations, roles, project
+  registry and administrative audit reads.
+- `shared_run_history` separately gates creation and reading of shared run summaries. Team
+  and Enterprise include the Pro features plus their respective collaboration/enterprise features.
   Community capabilities are not represented in this gate and remain independent.
 - Expired, paused, unpaid, unknown or missing subscriptions deny access. Past-due access follows
   only the configured grace-period end; cancellation retains access only through the paid-through
