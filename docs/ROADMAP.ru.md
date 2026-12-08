@@ -123,7 +123,7 @@ CLI, локальная Web UI, desktop shell, pytest-плагин, GitHub Actio
 - [x] Отображение источника, времени, полноты, identity match и ограничений каждого доказательства; неизвестные значения остаются явными.
 - [x] Чёткие состояния: consistent, conflicting, incomplete, insufficient evidence.
 - [x] Не показывать искусственный confidence score без валидированной методики; неподтверждённое поле confidence удалено в PR #183.
-- [ ] Incident report: facts, contradictions, confirmed receiver error, unknowns, evidence coverage, safe next steps.
+- [x] Incident report: facts, contradictions, confirmed receiver error, unknowns, evidence coverage and safe next steps; sourced facts carry explicit evidence references in browser and Markdown views. Manual browser, accessibility and report-level acceptance remain tracked separately in [PHASE-3-PLAN.md](PHASE-3-PLAN.md).
 - [x] Шаблоны расследований для invalid signature, duplicate payment/order, missed acknowledgement, ordering, timeout и downstream failure (PR #181).
 - [x] Сравнение инцидентов и повторяющиеся finding IDs с точной ссылкой на источник (PR #182).
 
@@ -389,3 +389,10 @@ CLI, локальная Web UI, desktop shell, pytest-плагин, GitHub Actio
 - `SubscriptionFeatureChecker` связывает lifecycle evaluator из subscription-core со структурным протоколом feature checker в workspace-пакете. Пакеты не импортируют реализацию друг друга; провайдер, сервис аккаунтов, платёжный endpoint и hosted storage не добавлялись.
 - Проверка закрывает доступ, если checker возвращает что-либо, кроме буквального boolean `True`. Добавлены управляемые часы и интеграционные тесты для Team, Pro, истёкшей и приостановленной подписки, а также grace period.
 - PR [#208](https://github.com/blvxx/HookStorm/pull/208) проходит CI. Это не завершает Phase 2, не означает прохождение ворот 1/3 и не разрешает hosted service; MIT Community runner и локальные сценарии не затронуты.
+
+
+### 8 декабря 2026 года — синхронизация статуса Phase 3 Incident Report
+
+- Русская дорожная карта синхронизирована с английской: структура Incident Report и содержательные разделы facts / contradictions / confirmed receiver error / unknowns / evidence coverage / safe next steps реализованы.
+- PR #199 merged: подтверждённые факты в browser и Markdown views содержат источники и явные evidence references.
+- Это не закрывает оставшиеся ручные проверки браузера, доступности, скачивания и report-level acceptance. Их статус остаётся открытым в [PHASE-3-PLAN.md](PHASE-3-PLAN.md).
