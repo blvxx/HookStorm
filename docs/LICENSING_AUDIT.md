@@ -205,3 +205,63 @@ This is a useful repository-level signal, not proof that all text, diagrams, exa
 ---
 
 This audit should be refreshed when dependency ranges, packaging strategy, PySide6 modules, build tooling, or the contributor policy changes.
+
+
+## 10. Repository-specific recheck — 8 December 2026
+
+This update checks the current Windows desktop build workflow against the current upstream Qt and Inno Setup guidance. It narrows the audit findings; it does **not** close Gate 0 or constitute legal advice.
+
+### Windows desktop / PySide6 bundle
+
+The current [Windows desktop workflow](../.github/workflows/windows-desktop.yml) installs the optional desktop extra and builds with:
+
+~~~powershell
+python -m PyInstaller --noconfirm --clean --windowed --onedir --name HookStorm --collect-all PySide6 --collect-all shiboken6 --collect-all hookstorm packaging/desktop_entry.py
+~~~
+
+The desktop entry point explicitly imports QtCore, QtWebEngineCore, QtWebEngineWidgets, and QtWidgets. The broad --collect-all PySide6 option is wider than that visible import list. The workflow source alone does not establish the final set of Qt modules, plugins, shared libraries, or third-party components in the resulting directory. Do not claim that a GPL-only component is definitely shipped until the actual artifact is inspected.
+
+Current upstream Qt documentation confirms:
+
+- Qt for Python has a Community Edition under LGPLv3/GPLv3 and a separate Commercial Edition; Qt advises commercial users to use its commercial distribution rather than installing the Community wheels through pip install pyside6.
+- Qt identifies specific modules that are GPLv3-only in the open-source distribution. The full current module list is in the official Qt licensing documentation.
+- A commercial Qt license covers all Qt modules; an LGPL distribution is possible only when the actual LGPL conditions are met.
+
+**Required artifact-level work before a proprietary desktop distribution:**
+
+- [ ] Build the actual Windows artifact from the current workflow and preserve its PyInstaller warnings, build manifest, and complete dist/HookStorm file list.
+- [ ] Map every Qt/PySide/Shiboken module, plugin, binary, and bundled third-party component to its exact version and license.
+- [ ] Confirm whether the broad --collect-all PySide6 option can be replaced with a tested, narrower collection strategy that includes only the modules and runtime resources the desktop shell needs.
+- [ ] Re-run clean-machine smoke tests, download tests, startup/shutdown checks, and packaging tests after any collection change.
+- [ ] Prepare the exact license texts, notices, source/relinking and installation information required by the chosen license route.
+- [ ] If the required LGPL conditions cannot be met for the shipped binary, evaluate an appropriate commercial Qt for Python license before distribution.
+
+The immediate issue is an **unverified bundle inventory and broad collection rule**, not a proven license violation. Do not change the Community license or remove the desktop feature merely to avoid this investigation.
+
+### Inno Setup / Windows CI
+
+The current Windows desktop workflow invokes the Inno Setup compiler (ISCC.exe) in GitHub Actions for the installer artifact.
+
+The current official Inno Setup commercial licensing FAQ states:
+
+- It defines a commercial user as a for-profit organization, or an individual/freelancer using it for for-profit work, with annual revenue exceeding USD 5,000 (or equivalent); donations for open-source/freeware work count toward that threshold.
+- It requests commercial users to purchase a license, while also saying purchase is not strictly required.
+- It says a license can be purchased later when the installer is actually ready for production use.
+- Running the compiler from CI counts as use; concurrently invokable CI machines count as separate users, with at least a single-user license expected. Deploying an already-built installer does not count as using the compiler.
+
+**Required decision before a commercial installer release:**
+
+- [ ] Re-check the vendor terms at the time of release and determine whether HookStorm's actual revenue/use meets the vendor's definition of a commercial user.
+- [ ] Count the number of CI machines that may invoke the compiler concurrently and decide whether to purchase the corresponding license(s).
+- [ ] Record the decision and any license evidence in the release checklist; do not assume that an open-source repository automatically makes the build use non-commercial.
+
+The current information does not require buying a license immediately just to continue development; the vendor says purchase can wait until production-ready installer distribution. It does mean that the build workflow must be budgeted and reviewed before commercial release.
+
+### References checked on 8 December 2026
+
+- [Qt for Python — Commercial Use](https://doc.qt.io/qtforpython-6/commercial/index.html)
+- [Qt 6.12 — Licensing and GPL-only module list](https://doc.qt.io/qt-6/licensing.html)
+- [Inno Setup — Commercial Licenses and FAQ](https://jrsoftware.org/inno-setup/purchase)
+- [HookStorm Windows desktop workflow](../.github/workflows/windows-desktop.yml)
+- [HookStorm desktop entry point](../src/hookstorm/desktop.py)
+
