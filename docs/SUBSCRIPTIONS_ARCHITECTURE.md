@@ -1,8 +1,8 @@
 # HookStorm Subscriptions and Billing Architecture
 
-**Status:** Design plus isolated domain prototype; no payment provider connected.  
+**Status:** Design plus isolated subscription and Team workspace domain prototypes; no payment provider connected.  
 **Last checked:** 8 December 2026  
-**Prototype:** [services/subscription-core/](../services/subscription-core/README.md)  
+**Subscription prototype:** [services/subscription-core/](../services/subscription-core/README.md)  \n**Team workspace prototype:** [services/team-workspace/](../services/team-workspace/README.md) and [domain architecture](TEAM_WORKSPACE_ARCHITECTURE.md)  
 **Product scope:** [PAID_PRODUCT_SPEC.md](PAID_PRODUCT_SPEC.md)
 
 ## 1. Boundaries
@@ -33,6 +33,27 @@ The first domain increment is intentionally local-only and provider-neutral:
 - POSIX database files are set to owner-only permissions (0600).
 
 The prototype does not implement a public endpoint, customer authentication, checkout, invoices, provider API calls, live/sandbox credentials, hosted storage, telemetry or paid feature enforcement.
+
+## 2.1 Local Team workspace domain prototype
+
+A separate local-only package now prototypes the proposed collaboration domain. It is not part
+of subscription-core and does not change the Community runner or loopback UI server.
+
+- Workspace create/rename/archive and single-owner creation.
+- Owner/admin/member/read-only viewer roles, with explicit privilege boundaries.
+- High-entropy invitations whose SHA-256 digests are stored; tokens expire and can be accepted once.
+- Project registry and workspace-scoped queries.
+- Run summaries restricted to status, timestamps, bounded metrics and opaque evidence references.
+- Append-only membership/administrative audit events.
+- Basic membership count for future seat accounting; no plan quota or seat limit is assumed.
+
+The local store receives opaque user IDs from a trusted caller but does not authenticate those
+identities. It does not deliver invitations, expose a network endpoint, synchronize data, or provide
+production tenant isolation. Do not connect it to the existing loopback UI server or use it for
+real customer provisioning. See [TEAM_WORKSPACE_ARCHITECTURE.md](TEAM_WORKSPACE_ARCHITECTURE.md).
+
+This prototype is a technical foundation only. It does not pass Gate 1 or Gate 3 and does not
+authorize hosted storage, identity services, paid access enforcement, or a customer pilot.
 
 ## 3. Canonical subscription state
 
