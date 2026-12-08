@@ -17,6 +17,8 @@ catalog, SQLite persistence, and idempotent provider-event processing.
 - An explicit ambiguous result when two different snapshots share the same provider timestamp.
 - Metadata-only event storage. The store does not accept or persist raw webhook bodies, card data,
   emails, authorization headers, access tokens, or customer payloads.
+- Existing SQLite databases gain the metadata-only `event_conflicts` table when opened by this version;
+  existing subscription snapshots and processed-event receipts are retained. The migration path is covered by a regression test.
 - Owner-only database file permissions on POSIX systems.
 
 ## What is not implemented
