@@ -237,7 +237,7 @@ Every AI agent working on HookStorm must:
 
 ### Immediate next action
 
-The next commercial milestone remains **Gate 1 preparation and execution**, while the engineering roadmap and Gate 0 rights work continue in parallel. The local-only subscription/workspace increments are merged: subscription domain (#203), Team workspace domain (#206), strict signature-flag validation (#207), Team entitlement bridge (#208), Pro personal-workspace facade (#209), and read-only workspace trends (#210). All remain public MIT prototypes; none is live billing, a hosted service, production authorization, a released paid feature, or evidence that customers will pay. The analytics UX and account/identity documents are design proposals only. Gate 0 must pass before proprietary distribution, dual-licensing promises, or a paid desktop binary; it does not block testing the existing MIT Community product. Run the existing two-week validation experiment in user-validation.md with synthetic data and record evidence. Do not build hosted Pro/SaaS functionality or invent pricing before the evidence gates.
+The next commercial milestone remains **Gate 1 preparation and execution**, while the engineering roadmap and Gate 0 rights work continue in parallel. The local-only subscription/workspace increments #203 and #206–#210 are merged: subscription domain, Team workspace domain, strict signature-flag validation, Team entitlement bridge, Pro personal-workspace facade, and read-only workspace trends. PR #215 adds a future-period-start guard to the local entitlement evaluator and is awaiting CI. All remain public MIT prototypes; none is live billing, a hosted service, production authorization, a released paid feature, or evidence that customers will pay. The analytics UX and account/identity documents are design proposals only. Gate 0 must pass before proprietary distribution, dual-licensing promises, or a paid desktop binary; it does not block testing the existing MIT Community product. Run the existing two-week validation experiment in user-validation.md with synthetic data and record evidence. Do not build hosted Pro/SaaS functionality or invent pricing before the evidence gates.
 
 Active GitHub trackers: [#201 — Windows Qt bundle and distribution audit](https://github.com/blvxx/HookStorm/issues/201) and [#202 — independent user validation](https://github.com/blvxx/HookStorm/issues/202).
 
@@ -252,6 +252,14 @@ Active GitHub trackers: [#201 — Windows Qt bundle and distribution audit](http
 - Gates 2–4 remain blocked. No paid tier, price, hosted service, customer adoption or revenue is claimed.
 - The provider-neutral subscription-domain prototype was merged in PR #203. The isolated local Team workspace domain prototype is in PR #206. Neither represents live billing, a provider integration, production access enforcement, hosted storage, a released paid feature or a passed commercial gate.
 - This work records technical groundwork only; it does not mark a commercial gate as passed.
+
+### 8 December 2026 — future billing-period start entitlement guard (PR #215, CI pending)
+
+- The local provider-neutral subscription core now denies paid entitlements before a future `current_period_starts_at` boundary.
+- Regression tests cover ACTIVE/TRIALING states before the boundary and at the exact start instant; the subscription architecture is updated.
+- PR #215 is open. Status remains implemented with CI verification pending; this is not live billing or production entitlement enforcement.
+- Commercial gates are unchanged: Gate 0 remains open, Gate 1 remains unpassed, and Gates 2–4 remain blocked.
+- PR #213 (anonymized Gate 1 session kit) and PR #214 (0.1.0a5 alpha release preparation) remain review items; do not mark their checks or merges complete until GitHub confirms them.
 
 ## 10. References
 
