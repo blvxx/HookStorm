@@ -127,6 +127,28 @@ This remains local prototype behavior. It is not production identity, tenant iso
 authorization, and the low-level SQLite repository can still be called directly by local Python
 code.
 
+### Read-only workspace trends
+
+The local `hookstorm_workspaces.trends.EntitledWorkspaceTrendService` builds deterministic
+aggregates from the allowlisted run-summary records. It checks `workspace_trends` before
+requesting data, then uses the personal facade, which independently checks `personal_workspace`
+and verifies sole-owner access. Both entitlements are required. The current proposed Pro, Team
+and Enterprise catalog entries include both features.
+
+Supported windows are 7, 30 and 90 UTC calendar days. Reports support daily or Monday-aligned
+weekly buckets, project-level aggregates, total run/scenario counts, run success rate, scenario
+pass rate and average run duration. Empty buckets are retained so trend charts do not silently
+hide quiet periods. Rates are `None` when their denominator is zero.
+
+The report samples at most 500 recent run summaries. `truncated` is set when the oldest sampled
+record is still inside the requested window, warning that older in-window records may be omitted.
+No raw payloads, headers, response bodies, secrets, or evidence references are returned. Failure
+categories, percentile latency, long-term retention and a dashboard UI are not part of this
+increment.
+
+This is read-only local aggregation, not a hosted analytics service or production authorization
+boundary. It does not add telemetry or remote execution.
+
 ## 6. Local threat boundary
 
 The prototype assumes a trusted local caller that has already authenticated a user and passes an
