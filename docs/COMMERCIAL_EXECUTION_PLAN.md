@@ -20,6 +20,8 @@ Use these documents together; do not create a competing roadmap:
 | [user-validation.md](user-validation.md) | Independent tester experiment, interview questions, evidence record |
 | [PAID_PRODUCT_SPEC.md](PAID_PRODUCT_SPEC.md) | Proposed Pro / Team / Enterprise value and release sequence |
 | [SUBSCRIPTIONS_ARCHITECTURE.md](SUBSCRIPTIONS_ARCHITECTURE.md) | Provider-neutral subscription design and local prototype boundaries |
+| [WORKSPACE_ANALYTICS_UX_SPEC.md](WORKSPACE_ANALYTICS_UX_SPEC.md) | Design-only analytics dashboard proposal; not implementation approval |
+| [ACCOUNT_IDENTITY_ARCHITECTURE.md](ACCOUNT_IDENTITY_ARCHITECTURE.md) | Design-only account and tenant security proposal; not implementation approval |
 | [launch-plan.md](launch-plan.md) | Public communication and launch preparation |
 
 If documents appear to conflict, ROADMAP.md controls engineering phase order; LICENSING.md controls the repository's stated licensing boundaries; this plan controls the commercial gate sequence. Do not silently override another document—propose a reviewed change.
@@ -159,6 +161,8 @@ Only after Gate 1 passes:
 
 **Current status: BLOCKED for hosted/production functionality by Gates 0–2.**
 
+The UX and identity architecture documents are non-binding design proposals created for review. They do not pass Gate 0, Gate 1 or Gate 2, do not satisfy the complete Gate 3 security/operations review, and do not authorize any hosted code, provider integration, account provisioning or collection of customer data.
+
 **Owner-authorized narrow exception:** local-only, provider-neutral domain prototypes may be developed in `services/subscription-core/` and `services/team-workspace/`. The workspace package may model opaque local identities, roles, hashed single-use invitations, projects, sanitized run summaries and append-only audit events in local SQLite. Both packages are public MIT code; neither contains a provider connection, checkout, public endpoint, identity service, hosted storage, telemetry or production access enforcement. This exception does not pass Gate 0, Gate 1, Gate 2 or Gate 3 and must not be used to provision real customers.
 
 Before implementing hosted or proprietary functionality:
@@ -233,7 +237,7 @@ Every AI agent working on HookStorm must:
 
 ### Immediate next action
 
-The next commercial milestone remains **Gate 1 preparation and execution**, while the engineering roadmap and Gate 0 rights work continue in parallel. The provider-neutral subscription domain is merged in PR #203, the local Team workspace domain in PR #206, and strict signature-flag validation in PR #207. PR #208 adds a local feature-gated bridge between the subscription catalog and Team workspace operations. None is live billing, a hosted service, production authorization, a released paid feature, or a passed gate. Gate 0 must pass before proprietary distribution, dual-licensing promises, or a paid desktop binary; it does not block testing the existing MIT Community product. Run the existing two-week validation experiment in user-validation.md with synthetic data and record evidence. Do not build hosted Pro/SaaS functionality or invent pricing before the evidence gates.
+The next commercial milestone remains **Gate 1 preparation and execution**, while the engineering roadmap and Gate 0 rights work continue in parallel. The local-only subscription/workspace increments are merged: subscription domain (#203), Team workspace domain (#206), strict signature-flag validation (#207), Team entitlement bridge (#208), Pro personal-workspace facade (#209), and read-only workspace trends (#210). All remain public MIT prototypes; none is live billing, a hosted service, production authorization, a released paid feature, or evidence that customers will pay. The analytics UX and account/identity documents are design proposals only. Gate 0 must pass before proprietary distribution, dual-licensing promises, or a paid desktop binary; it does not block testing the existing MIT Community product. Run the existing two-week validation experiment in user-validation.md with synthetic data and record evidence. Do not build hosted Pro/SaaS functionality or invent pricing before the evidence gates.
 
 Active GitHub trackers: [#201 — Windows Qt bundle and distribution audit](https://github.com/blvxx/HookStorm/issues/201) and [#202 — independent user validation](https://github.com/blvxx/HookStorm/issues/202).
 

@@ -3,7 +3,9 @@
 **Status:** isolated local prototype; not a hosted or released paid feature.  
 **Package:** [services/team-workspace/](../services/team-workspace/README.md)  
 **Product direction:** [PAID_PRODUCT_SPEC.md](PAID_PRODUCT_SPEC.md)  
-**Commercial gates:** [COMMERCIAL_EXECUTION_PLAN.md](COMMERCIAL_EXECUTION_PLAN.md)
+**Commercial gates:** [COMMERCIAL_EXECUTION_PLAN.md](COMMERCIAL_EXECUTION_PLAN.md)  
+**Future UX:** [WORKSPACE_ANALYTICS_UX_SPEC.md](WORKSPACE_ANALYTICS_UX_SPEC.md)  
+**Future account boundary:** [ACCOUNT_IDENTITY_ARCHITECTURE.md](ACCOUNT_IDENTITY_ARCHITECTURE.md)
 
 ## 1. Scope
 

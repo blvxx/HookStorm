@@ -8,7 +8,7 @@
 
 > This is the source of truth for HookStorm priorities and phase order. It describes intended work and acceptance criteria, not features that are already implemented. Update the execution log only when code, tests, CI, or a published release provide evidence.
 
-Russian version: [ROADMAP.ru.md](ROADMAP.ru.md). Commercial execution order: [COMMERCIAL_EXECUTION_PLAN.md](COMMERCIAL_EXECUTION_PLAN.md) (Russian: [COMMERCIAL_EXECUTION_PLAN.ru.md](COMMERCIAL_EXECUTION_PLAN.ru.md)). Paid product scope: [PAID_PRODUCT_SPEC.md](PAID_PRODUCT_SPEC.md); subscriptions architecture: [SUBSCRIPTIONS_ARCHITECTURE.md](SUBSCRIPTIONS_ARCHITECTURE.md). Repository-wide AI instructions: [AGENTS.md](../AGENTS.md).
+Russian version: [ROADMAP.ru.md](ROADMAP.ru.md). Commercial execution order: [COMMERCIAL_EXECUTION_PLAN.md](COMMERCIAL_EXECUTION_PLAN.md) (Russian: [COMMERCIAL_EXECUTION_PLAN.ru.md](COMMERCIAL_EXECUTION_PLAN.ru.md)). Paid product scope: [PAID_PRODUCT_SPEC.md](PAID_PRODUCT_SPEC.md); subscriptions architecture: [SUBSCRIPTIONS_ARCHITECTURE.md](SUBSCRIPTIONS_ARCHITECTURE.md); design-only analytics UX: [WORKSPACE_ANALYTICS_UX_SPEC.md](WORKSPACE_ANALYTICS_UX_SPEC.md); design-only account security: [ACCOUNT_IDENTITY_ARCHITECTURE.md](ACCOUNT_IDENTITY_ARCHITECTURE.md). Repository-wide AI instructions: [AGENTS.md](../AGENTS.md).
 
 ## 1. Product vision
 
@@ -382,7 +382,7 @@ A task is done only when the applicable items are satisfied:
 
 - A focused prototype was added in `services/team-workspace/`: workspace lifecycle, owner/admin/member/viewer roles, hashed single-use invitations, project registry, sanitized run summaries, append-only audit events and basic seat counting.
 - The package is isolated from the Community runner and local UI. It has no identity provider, invitation delivery, public endpoint, hosted storage, synchronization, payment integration or production authorization boundary.
-- The role, privacy and threat boundaries are documented in [TEAM_WORKSPACE_ARCHITECTURE.md](TEAM_WORKSPACE_ARCHITECTURE.md). The implementation is under review in [PR #206](https://github.com/blvxx/HookStorm/pull/206); the dedicated workflow is separate from the main product CI.
+- The role, privacy and threat boundaries are documented in [TEAM_WORKSPACE_ARCHITECTURE.md](TEAM_WORKSPACE_ARCHITECTURE.md). [PR #206](https://github.com/blvxx/HookStorm/pull/206) was CI-verified and merged as [b00408f1](https://github.com/blvxx/HookStorm/commit/b00408f14a431d88e10c09fa392190fbf66d46d2); the dedicated workflow passed separately from the main product CI.
 - This is conditional commercial groundwork only. It does not reorder the engineering roadmap, complete Phase 2, demonstrate independent demand, or pass Gate 1 / Gate 3. Hosted Team remains blocked pending validation and security design.
 
 
@@ -391,4 +391,12 @@ A task is done only when the applicable items are satisfied:
 - A prototype application facade now checks the proposed subscription catalog before forwarding Team workspace operations: `team_workspaces` gates workspace/member/invitation/project operations; `shared_run_history` gates shared run-summary reads and writes.
 - `SubscriptionFeatureChecker` binds the subscription-core lifecycle evaluator to the workspace package's structural feature-checker protocol. The packages do not import each other's implementation; no provider, account service, payment endpoint or hosted storage was added.
 - Entitlement checks fail closed unless the checker returns the literal boolean `True`; deterministic clock injection and integration tests cover Team, Pro, expired, paused and past-due grace-period cases.
-- PR [#208](https://github.com/blvxx/HookStorm/pull/208) is under CI review. This does not complete Phase 2, pass Gate 1 / Gate 3, authorize a hosted service, or affect the MIT Community runner and local workflows.
+- [PR #208](https://github.com/blvxx/HookStorm/pull/208) was CI-verified and merged as [547e1e6f](https://github.com/blvxx/HookStorm/commit/547e1e6f5611a37240887678ef46e564229009de). It remains a local-only feature bridge and does not complete Phase 2, pass Gate 1 / Gate 3 or authorize a hosted service.
+
+### 8 December 2026 — Pro workspace and analytics domain prototypes (PRs #209–#210)
+
+- **CI-verified and merged:** [PR #209](https://github.com/blvxx/HookStorm/pull/209) adds the local Pro personal-workspace facade gated by `personal_workspace`. It allows sole-owner workspace/project/personal run-summary operations and deliberately exposes no Team member, invitation, role, seat or administrative-audit methods. Merge commit: [05c05ba6](https://github.com/blvxx/HookStorm/commit/05c05ba60fb5d002df9822d32d2cf984eafb9d5b).
+- **CI-verified and merged:** [PR #210](https://github.com/blvxx/HookStorm/pull/210) adds read-only cross-project trend aggregation gated by `workspace_trends`, composed with the personal-workspace entitlement. It supports 7/30/90-day UTC windows, daily/weekly buckets, project aggregates, success/pass rates, average duration and a bounded 500-run sample with an explicit truncation signal. Merge commit: [18479898](https://github.com/blvxx/HookStorm/commit/18479898da6e3dab7997603134dd1b6868fb377a).
+- Both remain local MIT prototypes. No dashboard UI, identity provider, account service, tenant isolation, hosted analytics, payment provider, checkout, telemetry or production entitlement enforcement was added.
+- **Design-only follow-up:** [WORKSPACE_ANALYTICS_UX_SPEC.md](WORKSPACE_ANALYTICS_UX_SPEC.md) and [ACCOUNT_IDENTITY_ARCHITECTURE.md](ACCOUNT_IDENTITY_ARCHITECTURE.md) record future UX and account-security proposals. They do not pass Gate 0–3 and do not authorize implementation.
+- Commercial gates remain unchanged: Gate 0 is open, Gate 1 is not passed, Gate 2 is blocked by Gate 1, and hosted Gate 3 / pilot Gate 4 remain blocked. Community remains independent and MIT-licensed.

@@ -3,7 +3,8 @@
 **Status:** Product hypotheses and implementation backlog; no paid edition is released.  
 **Last reviewed:** 8 December 2026  
 **Engineering source of truth:** [ROADMAP.md](ROADMAP.md)  
-**Commercial gate sequence:** [COMMERCIAL_EXECUTION_PLAN.md](COMMERCIAL_EXECUTION_PLAN.md)
+**Commercial gate sequence:** [COMMERCIAL_EXECUTION_PLAN.md](COMMERCIAL_EXECUTION_PLAN.md)  
+**Design proposals:** [Workspace Analytics UX](WORKSPACE_ANALYTICS_UX_SPEC.md) · [Account and Identity Architecture](ACCOUNT_IDENTITY_ARCHITECTURE.md)
 
 > This specification defines the first paid-product hypotheses. It does not set prices, announce availability, prove willingness to pay, or authorize hosted production infrastructure. Existing public MIT Community features remain available under their current terms.
 
@@ -145,6 +146,8 @@ Stars, downloads and positive comments do not establish willingness to pay.
 | Subscription-to-Team feature bridge | Local facade prototype; no production authorization |
 | Pro personal workspace facade | Local sole-owner facade prototype; no hosted identity or production tenant isolation |
 | Cross-project workspace trends | Local read-only aggregation prototype gated by `workspace_trends`; no hosted dashboard or production authorization |
+| Workspace analytics UX | Design-only proposal; no dashboard UI implemented or approved |
+| Account and identity architecture | Design-only proposal; no identity service or hosted tenant isolation implemented |
 | SQLite subscription snapshot store | Prototype; metadata-only |
 | Provider signature verification | Not implemented |
 | Paddle / Stripe adapter | Not implemented; no provider selected |

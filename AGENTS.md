@@ -8,11 +8,12 @@ This file is the repository-level operating guide for every AI coding agent and 
 2. `docs/COMMERCIAL_STRATEGY.md` — the proposed open-core direction, target segments, commercial boundaries, and product hypotheses.
 3. `docs/COMMERCIAL_EXECUTION_PLAN.md` — the ordered commercial gates, current gate status, evidence rules, and instructions for all AI agents. Use `docs/COMMERCIAL_EXECUTION_PLAN.ru.md` as the Russian companion.
 4. `docs/PAID_PRODUCT_SPEC.md`, `docs/SUBSCRIPTIONS_ARCHITECTURE.md` and `docs/TEAM_WORKSPACE_ARCHITECTURE.md` — proposed paid scope and the local-only subscription/workspace prototype boundaries.
-5. `docs/LICENSING.md` — current MIT position, contributor-rights limits, and rules for any future proprietary work.
-5. `docs/LICENSING_AUDIT.md` — dated preliminary repository audit, its evidence, desktop licensing concerns, and unresolved checks.
-6. `docs/architecture.md` — current architecture and security boundaries.
-7. The relevant module documentation and tests before changing behavior.
-8. `CONTRIBUTING.md` for repository conventions.
+5. `docs/WORKSPACE_ANALYTICS_UX_SPEC.md` and `docs/ACCOUNT_IDENTITY_ARCHITECTURE.md` — design-only UX and tenant-security proposals; they do not authorize implementation or change commercial gate status.
+6. `docs/LICENSING.md` — current MIT position, contributor-rights limits, and rules for any future proprietary work.
+7. `docs/LICENSING_AUDIT.md` — dated preliminary repository audit, its evidence, desktop licensing concerns, and unresolved checks.
+8. `docs/architecture.md` — current architecture and security boundaries.
+9. The relevant module documentation and tests before changing behavior.
+10. `CONTRIBUTING.md` for repository conventions.
 
 The roadmap is the single source of truth for engineering priorities and phase order. Commercial strategy does not authorize skipping roadmap gates or starting a hosted service. The licensing document does not itself grant ownership or relicense any code.
 
@@ -23,6 +24,7 @@ The roadmap is the single source of truth for engineering priorities and phase o
 - Current phase and acceptance criteria: always read `docs/ROADMAP.md`; do not duplicate a phase status here because it can become stale.
 - Commercial direction: open-core is a proposal. Existing public Community code remains under its published MIT license. Pro and Enterprise features are hypotheses, not current releases.
 - Do not start hosted SaaS, cloud synchronization, centralized paid infrastructure, telemetry, or a second execution engine until the roadmap and user-validation gates explicitly permit the work.
+- The Workspace Analytics UX and Account/Identity architecture documents are design proposals only. They do not pass Gate 0–3 and must not be interpreted as permission to build a dashboard, OIDC login, account service, cloud storage, checkout, or a billing integration.
 - The product owner has explicitly authorized a local-only, provider-neutral subscription-domain prototype under `services/subscription-core/` and an isolated local-only Team workspace domain prototype under `services/team-workspace/`. The workspace prototype may model opaque local identities, roles, one-time invitations, sanitized project/run metadata and append-only audit events in a local SQLite database. This narrow exception does not pass any commercial gate and must not add provider SDKs, checkout, public HTTP endpoints, real or sandbox credentials, customer PII, an identity service, invitation email delivery, hosted storage, telemetry, cross-device sync, or production entitlement/authorization enforcement.
 - Keep the public Community product useful; do not move existing MIT features behind a paywall.
 
@@ -48,6 +50,7 @@ The roadmap is the single source of truth for engineering priorities and phase o
 - Follow `docs/COMMERCIAL_EXECUTION_PLAN.md` in gate order. The engineering phase order in `docs/ROADMAP.md` remains authoritative and cannot be bypassed by commercial ideas.
 - Keep existing Community functionality and notices under the published MIT terms. Do not retroactively move features behind a paywall or imply that MIT prevents commercial forks.
 - Gate 1 evidence is required before paid-value validation. Gate 0 rights/distribution evidence is required before proprietary code or paid distribution. Paid infrastructure additionally requires the applicable product/security design gate.
+- UX and account/identity architecture proposals are non-binding until the required gates pass. Do not convert a diagram, API sketch or design checklist into production code without a separate approved scope.
 - The isolated subscription-domain prototype is allowed only within the narrow owner-authorized limits in `docs/SUBSCRIPTIONS_ARCHITECTURE.md`; it is not live billing, a checkout integration, or a released paid feature.
 - Do not connect a payment provider, use sandbox/live credentials, create customer accounts, expose public billing endpoints, or provision paid customer access until the applicable commercial, seller-eligibility, security and legal gates are approved.
 - Do not invent prices, customers, testimonials, adoption, revenue, legal clearance, or completion of a gate.

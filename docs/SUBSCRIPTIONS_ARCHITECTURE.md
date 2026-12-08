@@ -4,7 +4,9 @@
 **Last checked:** 8 December 2026  
 **Subscription prototype:** [services/subscription-core/](../services/subscription-core/README.md)  
 **Team workspace prototype:** [services/team-workspace/](../services/team-workspace/README.md) and [domain architecture](TEAM_WORKSPACE_ARCHITECTURE.md)  
-**Product scope:** [PAID_PRODUCT_SPEC.md](PAID_PRODUCT_SPEC.md)
+**Product scope:** [PAID_PRODUCT_SPEC.md](PAID_PRODUCT_SPEC.md)  
+**Account / tenant design:** [ACCOUNT_IDENTITY_ARCHITECTURE.md](ACCOUNT_IDENTITY_ARCHITECTURE.md)  
+**Analytics UX design:** [WORKSPACE_ANALYTICS_UX_SPEC.md](WORKSPACE_ANALYTICS_UX_SPEC.md)
 
 ## 1. Boundaries
 
@@ -63,10 +65,16 @@ The workspace package exposes an `EntitledWorkspaceStore` facade that accepts a 
 the current normalized subscription snapshot to the existing plan catalog and fail-closed
 lifecycle evaluator.
 
-- `team_workspaces` gates workspace lifecycle, members, invitations, roles, project registry and
-  administrative audit reads.
-- `shared_run_history` separately gates creation and reading of shared run summaries.
-- Pro therefore does not receive Team workspaces, while Team and Enterprise include both features.
+- `personal_workspace` gates the local Pro facade for sole-owner workspace lifecycle,
+  project registry and personal metadata-only run-summary operations. The facade deliberately
+  omits Team membership, invitation, role, seat and administrative-audit operations.
+- `workspace_trends` separately gates the read-only cross-project trend service. Trend reads
+  require both `personal_workspace` and `workspace_trends`.
+- Pro includes `personal_workspace` and `workspace_trends` in the proposed catalog.
+- `team_workspaces` gates shared workspace lifecycle, members, invitations, roles, project
+  registry and administrative audit reads.
+- `shared_run_history` separately gates creation and reading of shared run summaries. Team
+  and Enterprise include the Pro features plus their respective collaboration/enterprise features.
   Community capabilities are not represented in this gate and remain independent.
 - Expired, paused, unpaid, unknown or missing subscriptions deny access. Past-due access follows
   only the configured grace-period end; cancellation retains access only through the paid-through
@@ -169,7 +177,25 @@ The eventual service may expose endpoints with authenticated access:
 
 These endpoints must not be added to the existing loopback-only HookStorm UI server. The local UI and future hosted control plane have different authentication, network and threat-model requirements.
 
-## 7. Required production controls
+## 7. Account identity and workspace analytics designs (design-only)
+
+Two proposal documents now describe the future account/tenant boundary and the proposed Pro
+analytics experience:
+
+- [ACCOUNT_IDENTITY_ARCHITECTURE.md](ACCOUNT_IDENTITY_ARCHITECTURE.md) defines OIDC identity mapping,
+  server-side sessions, tenant isolation, role checks, entitlement checks, billing trust boundaries,
+  data minimization and the minimum threat model.
+- [WORKSPACE_ANALYTICS_UX_SPEC.md](WORKSPACE_ANALYTICS_UX_SPEC.md) defines the dashboard information
+  architecture, metric definitions, empty/truncated/error states and a proposed authenticated API
+  contract.
+
+These are review artifacts only. They do not select an identity or payment provider, approve
+hosting, permit customer onboarding, or pass Gate 0–3. The current trends implementation remains a
+local read-only prototype without a dashboard UI or hosted account service. Do not implement the
+proposed public API, OIDC, checkout, or hosted data store until the commercial and security gates
+are explicitly approved.
+
+## 8. Required production controls
 
 Before a sandbox or production provider adapter can be released:
 
