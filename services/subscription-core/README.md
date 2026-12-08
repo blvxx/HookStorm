@@ -8,8 +8,9 @@ catalog, SQLite persistence, and idempotent provider-event processing.
 
 - Normalized subscription states: trialing, active, past due, paused, canceled, expired, unpaid.
 - A proposed Pro / Team / Enterprise feature catalog. It contains no prices or provider product IDs.
-- Server-side entitlement evaluation with fail-closed behavior for unknown plans, missing period
-  ends, expired subscriptions, paused subscriptions, and unpaid subscriptions.
+- Server-side entitlement evaluation with fail-closed behavior for unknown plans, missing billing-period
+  start/end boundaries, future-dated period starts, expired subscriptions, paused subscriptions,
+  and unpaid subscriptions.
 - Configurable grace-window support through an explicit grace-period end timestamp.
 - SQLite snapshots and webhook-event deduplication by provider + event ID.
 - Protection against stale provider snapshots overwriting newer subscription state.
