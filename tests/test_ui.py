@@ -914,6 +914,89 @@ def test_local_ui_investigation_compare_error_does_not_expose_database_details(
     assert private_detail not in json.dumps(response)
 
 
+@pytest.mark.parametrize(
+    ("route", "function_name", "expected_error"),
+    [
+        (
+            "/api/investigations/investigation_001",
+            "get_investigation",
+            "Local investigation history is unavailable. Check the history database and file permissions, then try again.",
+        ),
+        (
+            "/api/runs/run_001",
+            "get_run",
+            "Local run history is unavailable. Check the history database and file permissions, then try again.",
+        ),
+        (
+            "/api/runs/run_001/report.json",
+            "get_run",
+            "Local run history is unavailable. Check the history database and file permissions, then try again.",
+        ),
+    ],
+)
+def test_local_ui_saved_history_reads_redact_database_errors(
+    ui_server, monkeypatch, route: str, function_name: str, expected_error: str
+) -> None:
+    _server, base_url = ui_server
+    private_detail = "/private/hookstorm/history.sqlite3: database disk image is malformed"
+
+    def fail_history_read(*_args, **_kwargs):
+        raise HistoryError(f"Cannot read local history: {private_detail}")
+
+    monkeypatch.setattr(f"hookstorm.ui.{function_name}", fail_history_read)
+
+    with pytest.raises(HTTPError) as error:
+        urlopen(base_url + route, timeout=5)
+
+    assert error.value.code == 500
+    response = json.loads(error.value.read().decode("utf-8"))
+    assert response == {"error": expected_error}
+    assert private_detail not in json.dumps(response)
+    assert "/private/hookstorm/" not in json.dumps(response)
+
+
+@pytest.mark.parametrize(
+    ("route", "function_name", "missing_message", "expected_error"),
+    [
+        (
+            "/api/investigations/investigation_missing",
+            "get_investigation",
+            "Investigation not found in local history",
+            "Investigation not found in local history.",
+        ),
+        (
+            "/api/runs/run_missing",
+            "get_run",
+            "Run 'run_missing' was not found in local history",
+            "Run not found in local history.",
+        ),
+        (
+            "/api/runs/run_missing/report.json",
+            "get_run",
+            "Run 'run_missing' was not found in local history",
+            "Run not found in local history.",
+        ),
+    ],
+)
+def test_local_ui_saved_history_missing_records_remain_404(
+    ui_server, monkeypatch, route: str, function_name: str,
+    missing_message: str, expected_error: str,
+) -> None:
+    _server, base_url = ui_server
+
+    def missing_history_record(*_args, **_kwargs):
+        raise HistoryError(missing_message)
+
+    monkeypatch.setattr(f"hookstorm.ui.{function_name}", missing_history_record)
+
+    with pytest.raises(HTTPError) as error:
+        urlopen(base_url + route, timeout=5)
+
+    assert error.value.code == 404
+    response = json.loads(error.value.read().decode("utf-8"))
+    assert response == {"error": expected_error}
+
+
 def test_local_ui_runs_scenario_through_core_and_reads_sanitized_history(
     ui_server, tmp_path, receiver
 ) -> None:
