@@ -52,6 +52,26 @@ class WorkspaceStoreTests(unittest.TestCase):
         self.assertEqual(self.workspace.status, WorkspaceStatus.ACTIVE)
         self.assertEqual(self.store.seat_count(self.workspace.workspace_id, "user_owner"), 1)
 
+    def test_identifiers_and_display_names_reject_contact_and_location_data(self) -> None:
+        with self.assertRaises(ValueError):
+            self.store.create_workspace("owner@example.com", "Another team", now=NOW)
+        with self.assertRaises(ValueError):
+            self.store.create_workspace("user/with/path", "Another team", now=NOW)
+        with self.assertRaises(ValueError):
+            self.store.rename_workspace(
+                self.workspace.workspace_id,
+                "user_owner",
+                "https://example.invalid/project",
+                now=NOW,
+            )
+        with self.assertRaises(ValueError):
+            self.store.rename_workspace(
+                self.workspace.workspace_id,
+                "user_owner",
+                "owner@example.com",
+                now=NOW,
+            )
+
     def test_non_member_cannot_discover_workspace(self) -> None:
         with self.assertRaises(PermissionError):
             self.store.get_workspace(self.workspace.workspace_id, "outsider")
