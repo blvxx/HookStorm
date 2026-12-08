@@ -1,7 +1,6 @@
 """HookStorm local Team workspace domain prototype."""
 
 from .access import EntitledWorkspaceStore, EntitlementDenied, FeatureChecker
-
 from .models import (
     AuditEvent,
     CreatedInvitation,
