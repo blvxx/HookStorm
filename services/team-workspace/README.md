@@ -12,7 +12,8 @@ authorization boundary.
   digests are stored. No email address or invitation delivery channel is included.
 - Role checks performed inside the repository methods, scoped to a workspace.
 - A Team entitlement-gated facade that checks `team_workspaces` before workspace/project/member operations and `shared_run_history` before shared run history reads/writes.
-- A Pro personal-workspace facade that checks `personal_workspace` before private workspace, project registry and personal metadata-only run-summary operations; it requires exactly one owner membership and exposes no team membership/invitation/role/seat/audit operations.\n- A read-only cross-project trend service, gated separately by `workspace_trends`, with 7/30/90-day UTC calendar windows, daily/weekly buckets, project breakdowns, success rates and average run duration.
+- A Pro personal-workspace facade that checks `personal_workspace` before private workspace, project registry and personal metadata-only run-summary operations; it requires exactly one owner membership and exposes no team membership/invitation/role/seat/audit operations.
+- A read-only cross-project trend service, gated separately by `workspace_trends`, with 7/30/90-day UTC calendar windows, daily/weekly buckets, project breakdowns, success rates and average run duration.
 - Owner-controlled role changes; admins can manage only lower-privilege member/viewer access.
 - Project registry with archive support.
 - Shared run index containing only status, timestamps, bounded scenario counts/duration and opaque
@@ -33,10 +34,12 @@ From this directory:
 The workspace repository uses only the Python standard library and requires Python 3.11 or newer.
 The feature-gated facades accept the structural `FeatureChecker` protocol; the reference
 `SubscriptionFeatureChecker` implementation is provided by the sibling subscription-core package.
-Use `EntitledWorkspaceStore` for Team collaboration primitives and
-`EntitledPersonalWorkspaceStore` for private sole-owner workspaces. Personal run summaries are
-part of the `personal_workspace` prototype scope; cross-project trend aggregation under
-`workspace_trends` is not implemented yet.
+Use `EntitledWorkspaceStore` for Team collaboration primitives,
+`EntitledPersonalWorkspaceStore` for private sole-owner workspaces and
+`EntitledWorkspaceTrendService` for cross-project aggregation. Trend reads require both
+`personal_workspace` and `workspace_trends`; the current proposed Pro, Team and Enterprise catalog
+entries include both features. Reports sample at most 500 recent run summaries and expose a
+`truncated` flag when the sample cap may omit in-window runs.
 
 ## Important boundaries
 
@@ -55,7 +58,8 @@ part of the `personal_workspace` prototype scope; cross-project trend aggregatio
   identifiers, not URLs or file paths.
 - Audit events are append-only. Retention, export, erasure, backup, restore and owner-transfer
   workflows are not implemented.
-- Trend reports aggregate only sanitized local metadata and do not include evidence references, payloads, response bodies, headers or secrets. Failure-category analytics, cloud dashboards and long-term retention controls are not implemented.\n- No scheduled tests, remote execution, production replay, cloud sync, telemetry, provider SDK,
+- Trend reports aggregate only sanitized local metadata and do not include evidence references, payloads, response bodies, headers or secrets. Failure-category analytics, cloud dashboards and long-term retention controls are not implemented.
+- No scheduled tests, remote execution, production replay, cloud sync, telemetry, provider SDK,
   checkout, billing API, identity service or production paid-entitlement enforcement exists here.
 - The Community CLI, local UI, runner, reports and current integrations remain independent and
   usable without this package.
