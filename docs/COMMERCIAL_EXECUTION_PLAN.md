@@ -231,6 +231,8 @@ Every AI agent working on HookStorm must:
 
 The next commercial milestone is **Gate 1 preparation and execution**, while the engineering roadmap and Gate 0 rights work continue in parallel. Gate 0 must pass before proprietary distribution, dual-licensing promises, or a paid desktop binary; it does not block testing the existing MIT Community product. Run the existing two-week validation experiment in user-validation.md with synthetic data and record evidence. Do not build Pro/SaaS features or invent pricing to make the project appear more commercial.
 
+Active GitHub trackers: [#201 — Windows Qt bundle and distribution audit](https://github.com/blvxx/HookStorm/issues/201) and [#202 — independent user validation](https://github.com/blvxx/HookStorm/issues/202).
+
 ## 9. Status snapshot and change log
 
 ### 8 December 2026 — execution plan established
