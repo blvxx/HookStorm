@@ -15,9 +15,11 @@ from __future__ import annotations
 import argparse
 import hashlib
 import importlib.metadata
+import importlib.util
 import json
 import os
 import platform
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -189,6 +191,121 @@ def _distribution_inventory() -> list[dict[str, Any]]:
     )
 
 
+_OPENSSL_DLL_NAMES = {
+    "libcrypto-3.dll",
+    "libcrypto-3-x64.dll",
+    "libssl-3.dll",
+    "libssl-3-x64.dll",
+}
+
+
+def _native_dependency_search_roots() -> list[tuple[str, Path]]:
+    """Return labelled native-DLL search roots without exposing absolute paths."""
+    roots: dict[Path, list[str]] = {}
+
+    def add(label: str, candidate: Path | None) -> None:
+        if candidate is None:
+            return
+        try:
+            resolved = candidate.expanduser().resolve()
+            if not resolved.is_dir():
+                return
+        except OSError:
+            return
+        roots.setdefault(resolved, []).append(label)
+
+    python_root = Path(sys.base_prefix)
+    add("python_base", python_root)
+    add("python_dlls", python_root / "DLLs")
+
+    for package, label in (("PySide6", "pyside6_package"), ("shiboken6", "shiboken6_package")):
+        try:
+            spec = importlib.util.find_spec(package)
+        except (ImportError, ModuleNotFoundError, ValueError):
+            spec = None
+        locations = getattr(spec, "submodule_search_locations", None) if spec else None
+        if locations:
+            add(label, Path(next(iter(locations))))
+        elif spec is not None and spec.origin:
+            add(label, Path(spec.origin).parent)
+
+    for index, value in enumerate(os.environ.get("PATH", "").split(os.pathsep)):
+        if value.strip():
+            add(f"PATH[{index:03d}]", Path(value))
+
+    return [
+        (label, root)
+        for root, labels in sorted(roots.items(), key=lambda item: str(item[0]).casefold())
+        for label in sorted(labels)
+    ]
+
+
+def _native_dependency_source_inventory(
+    artifact_files: list[dict[str, Any]],
+    search_roots: list[tuple[str, Path]],
+) -> dict[str, Any]:
+    """Inventory OpenSSL DLL candidates in build roots and match them by hash.
+
+    Only allowlisted filenames are inspected. Absolute paths are intentionally
+    omitted; source-root labels are stable, reviewable identifiers.
+    """
+    candidates: dict[tuple[str, str, int], dict[str, Any]] = {}
+
+    for label, root in search_roots:
+        try:
+            children = list(root.iterdir())
+        except OSError:
+            continue
+        for path in children:
+            filename = path.name.casefold()
+            if filename not in _OPENSSL_DLL_NAMES or not path.is_file():
+                continue
+            try:
+                size_bytes = path.stat().st_size
+                digest = _sha256(path)
+            except OSError:
+                continue
+            key = (filename, digest, size_bytes)
+            record = candidates.setdefault(
+                key,
+                {
+                    "filename": filename,
+                    "size_bytes": size_bytes,
+                    "sha256": digest,
+                    "search_roots": [],
+                    "pe": _pe_metadata(path),
+                    "matches_in_artifact": [],
+                },
+            )
+            record["search_roots"].append(label)
+
+    for record in candidates.values():
+        record["search_roots"] = sorted(set(record["search_roots"]))
+        record["matches_in_artifact"] = sorted(
+            item["path"]
+            for item in artifact_files
+            if Path(item["path"]).name.casefold() == record["filename"]
+            and item["sha256"] == record["sha256"]
+        )
+
+    records = sorted(
+        candidates.values(),
+        key=lambda item: (item["filename"], item["sha256"], item["search_roots"]),
+    )
+    unresolved = sorted(
+        name
+        for name in _OPENSSL_DLL_NAMES
+        if not any(item["filename"] == name for item in records)
+    )
+    return {
+        "schema": "hookstorm.windows-native-source-inventory.v1",
+        "scope": "allowlisted OpenSSL DLL candidates in known build-time search roots",
+        "absolute_paths_recorded": False,
+        "files": records,
+        "unresolved_filenames": unresolved,
+    }
+
+
 def _included_files(root: Path, include_paths: list[str]) -> list[Path]:
     root_resolved = root.resolve()
     found: dict[str, Path] = {}
@@ -263,6 +380,9 @@ def create_manifest(
             "workflow_run_id": workflow_run_id or os.getenv("GITHUB_RUN_ID"),
         },
         "build_environment": environment,
+        "native_dependency_sources": _native_dependency_source_inventory(
+            files, _native_dependency_search_roots()
+        ),
         "included_paths": sorted(include_paths),
         "files": files,
     }
