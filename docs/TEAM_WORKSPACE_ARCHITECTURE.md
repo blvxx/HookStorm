@@ -79,7 +79,32 @@ SQLite transactions protect each multi-row domain operation. Project-to-workspac
 also represented by a composite foreign key. Audit rows are append-only and SQLite triggers reject
 updates and deletes. POSIX database files are restricted to mode 0600.
 
-## 5. Local threat boundary
+## 5. Subscription entitlement bridge
+
+The local application facade in `hookstorm_workspaces.access.EntitledWorkspaceStore` composes
+the low-level SQLite repository with a structural `FeatureChecker` protocol.
+
+| Operation group | Required catalog feature |
+|---|---|
+| Workspace lifecycle, members, invitations, roles, project registry and admin audit reads | `team_workspaces` |
+| Recording and reading shared run summaries | `shared_run_history` |
+
+The sibling `hookstorm_subscriptions.SubscriptionFeatureChecker` implements this protocol for a
+normalized subscription snapshot. The subscription package does not import the workspace package,
+and the workspace repository does not duplicate plan definitions. Unknown, expired, paused,
+unpaid or missing subscriptions fail closed through the existing entitlement evaluator. Past-due
+access follows only the explicit grace-period end stored in the normalized snapshot.
+
+The facade checks the feature before forwarding the operation and requires the checker to return
+the literal boolean `True`; truthy values are denied. A clock can be injected for deterministic
+tests. The low-level SQLite repository remains directly callable by Python code, so this is not
+a production security boundary. A future hosted service must enforce entitlements server-side
+after authenticating the account and resolving the subscription from trusted storage.
+
+No checkout, payment provider, customer identity service, network endpoint, telemetry or
+entitlement enforcement of Community capabilities is introduced.
+
+## 6. Local threat boundary
 
 The prototype assumes a trusted local caller that has already authenticated a user and passes an
 opaque internal user ID. That assumption is not implemented or independently verified here.
@@ -91,7 +116,7 @@ export, owner-transfer process, migration framework or operational monitoring.
 
 Use synthetic data only. The package is not approved for real customer accounts or paid access.
 
-## 6. Production prerequisites
+## 7. Production prerequisites
 
 Before a hosted or multi-user implementation:
 
