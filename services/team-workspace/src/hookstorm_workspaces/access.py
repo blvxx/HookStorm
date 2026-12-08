@@ -7,7 +7,7 @@ application behavior only; it is not a production authentication or authorizatio
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import datetime
+from datetime import UTC, datetime
 from functools import wraps
 from typing import Any, Protocol
 
@@ -64,11 +64,14 @@ class EntitledWorkspaceStore:
         self,
         store: SQLiteWorkspaceStore,
         feature_checker: FeatureChecker,
+        *,
+        clock: Callable[[], datetime] | None = None,
     ) -> None:
         if not callable(getattr(feature_checker, "has_feature", None)):
             raise TypeError("feature_checker must provide has_feature(feature, *, now=None)")
         self._store = store
         self._feature_checker = feature_checker
+        self._clock = clock or (lambda: datetime.now(UTC))
 
     def __getattr__(self, name: str) -> Any:
         feature = _FEATURE_BY_OPERATION.get(name)
@@ -80,6 +83,8 @@ class EntitledWorkspaceStore:
         @wraps(operation)
         def guarded(*args: Any, **kwargs: Any) -> Any:
             now = kwargs.get("now")
+            if now is None:
+                now = self._clock()
             if self._feature_checker.has_feature(feature, now=now) is not True:
                 raise EntitlementDenied(feature)
             return operation(*args, **kwargs)
