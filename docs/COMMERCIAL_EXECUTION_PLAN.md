@@ -89,7 +89,7 @@ These are not current products. No feature, SLA, support response time, SSO, hos
 
 ## 5. Commercial decision gates
 
-Work through these gates in order. A later gate is blocked while its prerequisites are open.
+Gate 0 (rights/distribution) and Gate 1 (independent validation) can proceed in parallel. Gate 2 requires Gate 1; proprietary implementation or distribution requires Gate 0 plus the applicable later gates. A gate remains blocked while its own prerequisites are open.
 
 ### Gate 0 — rights, dependencies and distribution
 
