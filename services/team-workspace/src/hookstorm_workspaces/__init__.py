@@ -13,16 +13,19 @@ from .models import (
     WorkspaceRole,
     WorkspaceStatus,
 )
+from .personal import EntitledPersonalWorkspaceStore, PersonalWorkspaceDenied
 from .store import SQLiteWorkspaceStore
 
 __all__ = [
     "AuditEvent",
     "CreatedInvitation",
+    "EntitledPersonalWorkspaceStore",
     "EntitledWorkspaceStore",
     "EntitlementDenied",
     "FeatureChecker",
     "Invitation",
     "Membership",
+    "PersonalWorkspaceDenied",
     "Project",
     "RunStatus",
     "RunSummary",

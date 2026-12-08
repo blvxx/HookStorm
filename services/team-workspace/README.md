@@ -11,7 +11,8 @@ authorization boundary.
 - Expiring, single-use invitations. Invitation tokens are returned once; only SHA-256 token
   digests are stored. No email address or invitation delivery channel is included.
 - Role checks performed inside the repository methods, scoped to a workspace.
-- An entitlement-gated application facade that checks `team_workspaces` before workspace/project/member operations and `shared_run_history` before shared run history reads/writes.
+- A Team entitlement-gated facade that checks `team_workspaces` before workspace/project/member operations and `shared_run_history` before shared run history reads/writes.
+- A Pro personal-workspace facade that checks `personal_workspace` before private workspace, project registry and personal metadata-only run-summary operations; it requires exactly one owner membership and exposes no team membership/invitation/role/seat/audit operations.
 - Owner-controlled role changes; admins can manage only lower-privilege member/viewer access.
 - Project registry with archive support.
 - Shared run index containing only status, timestamps, bounded scenario counts/duration and opaque
@@ -30,8 +31,12 @@ From this directory:
     pytest
 
 The workspace repository uses only the Python standard library and requires Python 3.11 or newer.
-The feature-gated facade accepts the structural `FeatureChecker` protocol; the reference
+The feature-gated facades accept the structural `FeatureChecker` protocol; the reference
 `SubscriptionFeatureChecker` implementation is provided by the sibling subscription-core package.
+Use `EntitledWorkspaceStore` for Team collaboration primitives and
+`EntitledPersonalWorkspaceStore` for private sole-owner workspaces. Personal run summaries are
+part of the `personal_workspace` prototype scope; cross-project trend aggregation under
+`workspace_trends` is not implemented yet.
 
 ## Important boundaries
 
@@ -39,7 +44,7 @@ The feature-gated facade accepts the structural `FeatureChecker` protocol; the r
   authenticate users, create accounts, recover accounts or resolve real-world identities.
 - Invitation tokens must be delivered through a separately designed trusted channel. This package
   does not send email or expose an HTTP endpoint.
-- The raw SQLite repository is a low-level persistence primitive. Use `EntitledWorkspaceStore` at the local application boundary to apply the subscription feature checks. Python callers can still bypass that facade, so neither the facade nor the role checks are a production authorization boundary.
+- The raw SQLite repository is a low-level persistence primitive. Use `EntitledWorkspaceStore` for Team operations and `EntitledPersonalWorkspaceStore` for Pro personal operations at the local application boundary. The personal facade rejects workspaces with more than one membership and deliberately omits Team-only methods. Python callers can still bypass these facades, so neither facade nor the role checks are production authorization boundaries.
 - The package is not safe to expose over a network. Its role checks are prototype domain behavior,
   not a substitute for production authentication, tenant isolation, abuse protection or a security
   review.
