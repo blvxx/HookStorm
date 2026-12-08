@@ -15,22 +15,36 @@ from .models import (
 )
 from .personal import EntitledPersonalWorkspaceStore, PersonalWorkspaceDenied
 from .store import SQLiteWorkspaceStore
+from .trends import (
+    EntitledWorkspaceTrendService,
+    ProjectTrend,
+    TrendBucket,
+    TrendGranularity,
+    TrendMetrics,
+    WorkspaceTrendReport,
+)
 
 __all__ = [
     "AuditEvent",
     "CreatedInvitation",
     "EntitledPersonalWorkspaceStore",
     "EntitledWorkspaceStore",
+    "EntitledWorkspaceTrendService",
     "EntitlementDenied",
     "FeatureChecker",
     "Invitation",
     "Membership",
     "PersonalWorkspaceDenied",
     "Project",
+    "ProjectTrend",
     "RunStatus",
     "RunSummary",
     "SQLiteWorkspaceStore",
     "Workspace",
     "WorkspaceRole",
     "WorkspaceStatus",
+    "TrendBucket",
+    "TrendGranularity",
+    "TrendMetrics",
+    "WorkspaceTrendReport",
 ]
