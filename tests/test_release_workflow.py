@@ -255,14 +255,14 @@ def test_changelog_has_single_current_alpha_section_and_versioned_history() -> N
     assert len(versioned_sections) == 1
     release_heading = versioned_sections[0]
     assert changelog.index(release_heading) < changelog.index("## 0.1.0a4 — ")
-    release_section = changelog.split(release_heading, 1)[1].split("\\n## ", 1)[0]
+    release_section = changelog.split(release_heading, 1)[1].split("\n## ", 1)[0]
     assert "`hookstorm quickstart`" in release_section
     assert "bilingual onboarding updates" in release_section
     assert "wheel/source-distribution smoke tests" in release_section
     assert "Require a fresh successful YAML preview" in release_section
     assert "Add live local run progress" in release_section
 
-    a3_section = changelog.split("## 0.1.0a3 — ", 1)[1].split("\\n## ", 1)[0]
+    a3_section = changelog.split("## 0.1.0a3 — ", 1)[1].split("\n## ", 1)[0]
     assert "receiver readiness check" in a3_section
     assert "three-step Quickstart panel" in a3_section
 
