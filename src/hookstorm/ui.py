@@ -818,6 +818,9 @@ def create_server(
                 if not isinstance(baseline_id, str) or not isinstance(current_id, str):
                     self._json(400, {"error": "Choose a baseline and current investigation."})
                     return
+                if baseline_id == current_id:
+                    self._json(400, {"error": "Choose two different investigations to compare."})
+                    return
                 try:
                     comparison = compare_investigations(
                         baseline_id, current_id, self.server.history_db
