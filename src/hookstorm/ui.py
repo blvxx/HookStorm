@@ -82,8 +82,12 @@ _REPORT_READ_UNAVAILABLE = (
 
 
 def _history_record_not_found(error: HistoryError) -> bool:
-    """Distinguish a missing row from a failed history read without exposing details."""
-    return "not found in local history" in str(error).lower()
+    """Distinguish missing/invalid identifiers from failed reads without exposing details."""
+    message = str(error).lower()
+    return (
+        "not found in local history" in message
+        or message == "invalid investigation identifier"
+    )
 
 
 
