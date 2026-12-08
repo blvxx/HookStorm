@@ -1656,6 +1656,17 @@ def test_local_ui_single_history_reads_distinguish_missing_from_storage_errors(
     assert "/private/hookstorm/" not in json.dumps(response)
 
 
+def test_local_ui_invalid_saved_investigation_id_remains_not_found(ui_server) -> None:
+    _, base_url = ui_server
+
+    with pytest.raises(HTTPError) as error:
+        urlopen(base_url + "/api/investigations/not-a-valid-id", timeout=5)
+
+    assert error.value.code == 404
+    response = json.loads(error.value.read().decode("utf-8"))
+    assert response == {"error": "Investigation not found in local history."}
+
+
 def test_local_ui_downloads_sanitized_run_reports(ui_server, tmp_path) -> None:
     _write_scenario(tmp_path)
     _, base_url = ui_server
