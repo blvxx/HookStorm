@@ -126,11 +126,11 @@ Do not build a hosted service, dashboard, paid infrastructure, or provider-speci
 
 ## Feedback record
 
-Keep one record per independent tester:
+Use the [anonymized validation session template](VALIDATION_SESSION_TEMPLATE.md) for each independent tester and the aggregate Gate 1 evidence ledger. It records observable outcomes without collecting names, employer/customer identities, endpoint URLs, credentials, payloads or private logs. Keep one record per independent tester:
 
 ~~~text
-Tester / team:
-Role and technical stack:
+Anonymous tester ID (for example T01):
+Role category and technical stack category:
 Webhook provider or event type:
 Current testing approach:
 Installed successfully: yes / no
@@ -142,4 +142,4 @@ Main blocker or missing capability:
 Next action agreed:
 ~~~
 
-The experiment is complete only when the evidence is recorded. Stars, downloads, and “looks cool” comments are not substitutes for independent use.
+The experiment is complete only when the evidence is recorded. Stars, downloads, and “looks cool” comments are not substitutes for independent use. Store anonymized notes only; public names, logos, quotes or results require separate explicit permission. Never retain credentials, payloads, private URLs or customer logs in the validation record.
