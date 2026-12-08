@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 
-_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
+_OPAQUE_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}\\Z")\n_EMAIL_RE = re.compile(r"\\b[^\\s@]+@[^\\s@]+\\.[^\\s@]+\\b")\n_URL_RE = re.compile(r"(?i)(?:https?://|www\\.)")\n_CONTROL_RE = re.compile(r"[\\x00-\\x1f\\x7f]")
 
 
 class WorkspaceStatus(StrEnum):
@@ -110,8 +110,8 @@ class AuditEvent:
 def validate_identifier(name: str, value: str, *, max_length: int = 128) -> str:
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f"{name} must be a non-empty opaque identifier")
-    if len(value) > max_length or _CONTROL_RE.search(value):
-        raise ValueError(f"{name} is invalid")
+    if len(value) > max_length or not _OPAQUE_ID_RE.fullmatch(value):
+        raise ValueError(f"{name} must use only letters, digits, dot, underscore or hyphen")
     return value
 
 
@@ -119,8 +119,17 @@ def validate_display_name(name: str, value: str, *, max_length: int = 100) -> st
     if not isinstance(value, str):
         raise ValueError(f"{name} must be a string")
     normalized = value.strip()
-    if not normalized or len(normalized) > max_length or _CONTROL_RE.search(normalized):
-        raise ValueError(f"{name} must contain 1 to {max_length} printable characters")
+    if (
+        not normalized
+        or len(normalized) > max_length
+        or _CONTROL_RE.search(normalized)
+        or _EMAIL_RE.search(normalized)
+        or _URL_RE.search(normalized)
+    ):
+        raise ValueError(
+            f"{name} must contain 1 to {max_length} printable characters "
+            "and must not contain an email address or URL"
+        )
     return normalized
 
 
