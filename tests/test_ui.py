@@ -12,7 +12,7 @@ from urllib.request import Request, urlopen
 import pytest
 
 from hookstorm.config import load_scenario, scenario_fingerprint
-from hookstorm.history import save_investigation, save_run
+from hookstorm.history import HistoryError, save_investigation, save_run
 from hookstorm.ui import create_server
 
 
@@ -81,6 +81,11 @@ def test_investigation_copy_localizes_empty_states_and_evidence_labels(tmp_path)
             'assert.equal(localizeText("No unknowns were reported."), "Неизвестные обстоятельства не выявлены.");',
             'assert.equal(localizeText("No contradictions were reported."), "Противоречий не выявлено.");',
             'assert.equal(localizeText("Sources"), "Источники");',
+            'assert.equal(localizeText("Local run history is unavailable. Check the history database and file permissions, then try again."), "Локальная история запусков недоступна. Проверьте базу истории и права доступа к файлам, затем повторите попытку.");',
+            'assert.equal(localizeText("Local investigation history is unavailable. Check the history database and file permissions, then try again."), "Локальная история расследований недоступна. Проверьте базу истории и права доступа к файлам, затем повторите попытку.");',
+            'assert.equal(localizeText("Recurring findings could not be loaded from local history. Check the history database and file permissions, then try again."), "Не удалось загрузить повторяющиеся находки из локальной истории. Проверьте базу истории и права доступа к файлам, затем повторите попытку.");',
+            'assert.equal(localizeText("The run finished, but its result could not be saved to local history. Check the history database and file permissions, then inspect receiver state before retrying."), "Запуск завершился, но результат не удалось сохранить в локальную историю. Проверьте базу истории и права доступа к файлам; перед повтором проверьте состояние приёмника.");',
+            'assert.equal(localizeText("The selected investigations could not be compared because local history is unavailable. Check the history database and file permissions, then try again."), "Не удалось сравнить выбранные расследования: локальная история недоступна. Проверьте базу истории и права доступа к файлам, затем повторите попытку.");',
             'assert.equal(localizeText("This screen never executes replay."), "На этой странице повторный запуск не выполняется.");',
         ]
     )
@@ -224,6 +229,8 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         assert '"retry_after_limit"' in html
         assert '"Suggested next step"' in html
         assert "function renderHistoryError(error)" in html
+        assert 'localizeText(error.message)' in html
+        assert 'localizeText("Run history could not be loaded")' in html
         assert "function renderInvestigationHistoryError()" in html
         assert "const confirmedFacts = Array.isArray(rootCause.confirmed_facts)" in html
         assert 'factGrid.setAttribute("role", "list")' in html
@@ -762,6 +769,149 @@ def test_local_ui_rejects_invalid_scenario_without_creating_a_file(ui_server, tm
         urlopen(request, timeout=5)
     assert error.value.code == 400
     assert list(tmp_path.glob("*.yaml")) == []
+
+
+@pytest.mark.parametrize(
+    ("route", "function_name", "expected_error"),
+    [
+        (
+            "/api/runs",
+            "list_runs",
+            "Local run history is unavailable. Check the history database and file permissions, then try again.",
+        ),
+        (
+            "/api/investigations",
+            "list_investigations",
+            "Local investigation history is unavailable. Check the history database and file permissions, then try again.",
+        ),
+        (
+            "/api/recurring-findings",
+            "recurring_investigation_findings",
+            "Recurring findings could not be loaded from local history. Check the history database and file permissions, then try again.",
+        ),
+    ],
+)
+def test_local_ui_history_api_does_not_expose_database_errors(
+    ui_server, monkeypatch, route: str, function_name: str, expected_error: str
+) -> None:
+    _server, base_url = ui_server
+    private_detail = "/private/hookstorm/history.sqlite3: database is locked"
+
+    def fail_history_read(*_args, **_kwargs):
+        raise HistoryError(f"Cannot read local history: {private_detail}")
+
+    monkeypatch.setattr(f"hookstorm.ui.{function_name}", fail_history_read)
+
+    with pytest.raises(HTTPError) as error:
+        urlopen(base_url + route, timeout=5)
+
+    assert error.value.code == 500
+    response = json.loads(error.value.read().decode("utf-8"))
+    assert response == {"error": expected_error}
+    assert private_detail not in json.dumps(response)
+    assert "/private/hookstorm/" not in json.dumps(response)
+
+
+def test_local_ui_run_history_save_error_does_not_expose_database_details(
+    ui_server, tmp_path, monkeypatch
+) -> None:
+    _write_scenario(tmp_path)
+    server, base_url = ui_server
+    private_detail = "/private/hookstorm/history.sqlite3: disk I/O error"
+
+    async def fake_run_scenario(*_args, **_kwargs):
+        return {"run_id": "run_history_save_error"}
+
+    def fail_history_save(*_args, **_kwargs):
+        raise HistoryError(f"Cannot save run to HookStorm history: {private_detail}")
+
+    monkeypatch.setattr("hookstorm.ui.run_scenario", fake_run_scenario)
+    monkeypatch.setattr("hookstorm.ui.save_run", fail_history_save)
+    request = Request(
+        base_url + "/api/runs",
+        data=json.dumps(
+            {"scenario": "local.yaml", "target": "http://127.0.0.1:8000/webhook"}
+        ).encode("utf-8"),
+        headers={
+            "Origin": f"http://127.0.0.1:{server.server_port}",
+            "Content-Type": "application/json",
+            "X-HookStorm-Request": "1",
+        },
+    )
+
+    with pytest.raises(HTTPError) as error:
+        urlopen(request, timeout=5)
+
+    assert error.value.code == 500
+    response = json.loads(error.value.read().decode("utf-8"))
+    assert response == {
+        "error": (
+            "The run finished, but its result could not be saved to local history. "
+            "Check the history database and file permissions, then inspect receiver "
+            "state before retrying."
+        )
+    }
+    assert private_detail not in json.dumps(response)
+
+
+def test_local_ui_investigation_compare_rejects_same_report_before_storage(
+    ui_server
+) -> None:
+    server, base_url = ui_server
+    request = Request(
+        base_url + "/api/investigations/compare",
+        data=json.dumps(
+            {"baseline_id": "same_report", "current_id": "same_report"}
+        ).encode("utf-8"),
+        headers={
+            "Origin": f"http://127.0.0.1:{server.server_port}",
+            "Content-Type": "application/json",
+            "X-HookStorm-Request": "1",
+        },
+    )
+
+    with pytest.raises(HTTPError) as error:
+        urlopen(request, timeout=5)
+
+    assert error.value.code == 400
+    response = json.loads(error.value.read().decode("utf-8"))
+    assert response == {"error": "Choose two different investigations to compare."}
+
+
+def test_local_ui_investigation_compare_error_does_not_expose_database_details(
+    ui_server, monkeypatch
+) -> None:
+    server, base_url = ui_server
+    private_detail = "/private/hookstorm/history.sqlite3: database is malformed"
+
+    def fail_compare(*_args, **_kwargs):
+        raise HistoryError(f"Cannot read HookStorm history: {private_detail}")
+
+    monkeypatch.setattr("hookstorm.ui.compare_investigations", fail_compare)
+    request = Request(
+        base_url + "/api/investigations/compare",
+        data=json.dumps(
+            {"baseline_id": "baseline_001", "current_id": "current_001"}
+        ).encode("utf-8"),
+        headers={
+            "Origin": f"http://127.0.0.1:{server.server_port}",
+            "Content-Type": "application/json",
+            "X-HookStorm-Request": "1",
+        },
+    )
+
+    with pytest.raises(HTTPError) as error:
+        urlopen(request, timeout=5)
+
+    assert error.value.code == 500
+    response = json.loads(error.value.read().decode("utf-8"))
+    assert response == {
+        "error": (
+            "The selected investigations could not be compared because local history "
+            "is unavailable. Check the history database and file permissions, then try again."
+        )
+    }
+    assert private_detail not in json.dumps(response)
 
 
 def test_local_ui_runs_scenario_through_core_and_reads_sanitized_history(

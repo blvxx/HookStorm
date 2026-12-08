@@ -341,3 +341,11 @@ Record each execution in the work log using: date; OS/version; browser/version; 
 - A Windows command-line smoke run exposed console encoding failures in the PASS/FAIL summary. Replaced Unicode status glyphs and decorative separators with portable text, then verified the commit-then-drop scenario from PowerShell with a temporary history database and report outside the repository: 1/1 delivery passed, 2 attempts, and receiver-state verification passed.
 - Inspected the local console start page and expanded first-run guide in Chrome on Windows at the default desktop viewport. Confirmed the setup card is initially 0/3 and explicitly says preflight validates configuration and opens a local TCP connection without sending a webhook.
 - This was a partial UI inspection only. The full template → preflight → preview → save → run workflow, keyboard-only use, screen-reader announcements, narrow-screen/touch behavior, and report download/reopen flow were not exercised. All manual first-run acceptance items above remain unchecked.
+
+### 8 December 2026 — redact local history storage failures from browser API
+
+- Run-history, investigation-history and recurring-findings reads now return stable, actionable storage-error messages instead of raw `HistoryError` strings.
+- Applied the same boundary to investigation lookup, investigation persistence/comparison and run-history persistence failures; full exceptions stay in the local HookStorm terminal log.
+- Added regression coverage for the three history GET routes, run-history save failure and investigation comparison failure. Tests assert that synthetic private database paths and SQLite diagnostics are not returned to the browser.
+- When run-history persistence fails after delivery execution, the UI explicitly tells the user to inspect receiver state before retrying, because the receiver may already have processed the webhook.
+- No database schema or execution semantics changed. CI validation is pending.
