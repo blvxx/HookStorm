@@ -12,7 +12,7 @@ catalog, SQLite persistence, and idempotent provider-event processing.
   start/end boundaries, future-dated period starts, expired subscriptions, paused subscriptions,
   and unpaid subscriptions.
 - Configurable grace-window support through an explicit grace-period end timestamp.
-- SQLite snapshots and webhook-event deduplication by provider + event ID.
+- SQLite snapshots and webhook-event deduplication by provider + event ID; conflicting duplicate metadata/payload fingerprints are marked ambiguous, retained as metadata-only conflict receipts, and cannot apply a second snapshot. A matching duplicate requires a non-null matching SHA-256 payload fingerprint; missing fingerprints fail closed as ambiguous. An ambiguous event ID stays ambiguous on every replay until an explicit upstream reconciliation process resolves it.
 - Protection against stale provider snapshots overwriting newer subscription state.
 - An explicit ambiguous result when two different snapshots share the same provider timestamp.
 - Metadata-only event storage. The store does not accept or persist raw webhook bodies, card data,
