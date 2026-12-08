@@ -233,7 +233,7 @@ Every AI agent working on HookStorm must:
 
 ### Immediate next action
 
-The next commercial milestone remains **Gate 1 preparation and execution**, while the engineering roadmap and Gate 0 rights work continue in parallel. The local-only subscription-core prototype is an owner-authorized technical foundation, not a passed gate or a released paid feature. Gate 0 must pass before proprietary distribution, dual-licensing promises, or a paid desktop binary; it does not block testing the existing MIT Community product. Run the existing two-week validation experiment in user-validation.md with synthetic data and record evidence. Do not build hosted Pro/SaaS functionality or invent pricing before the evidence gates.
+The next commercial milestone remains **Gate 1 preparation and execution**, while the engineering roadmap and Gate 0 rights work continue in parallel. The provider-neutral subscription domain is merged in PR #203; the local-only Team workspace domain prototype is under review in PR #206. Neither is live billing, production authorization, a hosted service, a released paid feature, or a passed gate. Gate 0 must pass before proprietary distribution, dual-licensing promises, or a paid desktop binary; it does not block testing the existing MIT Community product. Run the existing two-week validation experiment in user-validation.md with synthetic data and record evidence. Do not build hosted Pro/SaaS functionality or invent pricing before the evidence gates.
 
 Active GitHub trackers: [#201 — Windows Qt bundle and distribution audit](https://github.com/blvxx/HookStorm/issues/201) and [#202 — independent user validation](https://github.com/blvxx/HookStorm/issues/202).
 
@@ -246,13 +246,14 @@ Active GitHub trackers: [#201 — Windows Qt bundle and distribution audit](http
 - Gate 0 remains open; the licensing audit still lists unresolved provenance, Qt/Inno Setup, transitive dependency, SBOM and notices work.
 - Gate 1 remains unpassed; independent demand is not demonstrated in the validation record.
 - Gates 2–4 remain blocked. No paid tier, price, hosted service, customer adoption or revenue is claimed.
-- A local-only subscription domain prototype and paid-product specification are available in the feature branch; they do not represent live billing, provider integration, production enforcement or a passed commercial gate.
+- The provider-neutral subscription-domain prototype was merged in PR #203. The isolated local Team workspace domain prototype is in PR #206. Neither represents live billing, a provider integration, production access enforcement, hosted storage, a released paid feature or a passed commercial gate.
 - This work records technical groundwork only; it does not mark a commercial gate as passed.
 
 ## 10. References
 
 - [Paid product specification](PAID_PRODUCT_SPEC.md)
 - [Subscriptions architecture](SUBSCRIPTIONS_ARCHITECTURE.md)
+- [Team workspace architecture](TEAM_WORKSPACE_ARCHITECTURE.md)
 - [Product roadmap](ROADMAP.md)
 - [Commercial strategy](COMMERCIAL_STRATEGY.md)
 - [Licensing and contributor rights](LICENSING.md)
