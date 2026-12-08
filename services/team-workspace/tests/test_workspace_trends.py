@@ -8,6 +8,7 @@ from hookstorm_subscriptions import (
     SubscriptionFeatureChecker,
     SubscriptionStatus,
 )
+
 from hookstorm_workspaces import (
     EntitledPersonalWorkspaceStore,
     EntitledWorkspaceTrendService,
