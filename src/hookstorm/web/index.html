@@ -2118,7 +2118,15 @@
       return "Review the local verification endpoint and its expected response. This check is read-only and does not change receiver state.";
     }
 
-    async function downloadReport(runId, format, extension) {
+    function setDownloadStatus(statusNode, message, kind) {
+      statusNode.textContent = localizeText(message);
+      statusNode.className = "status visible " + kind;
+      statusNode.setAttribute("role", kind === "error" ? "alert" : "status");
+      statusNode.setAttribute("aria-live", kind === "error" ? "assertive" : "polite");
+      statusNode.hidden = false;
+    }
+
+    async function downloadReport(runId, format, extension, statusNode) {
       const fallbackMessage = "The report could not be downloaded. Check local history and try again.";
       try {
         const response = await fetch(
@@ -2131,13 +2139,13 @@
             const data = await response.json();
             if (data && typeof data.error === "string") message = data.error;
           } catch (_error) {}
-          showStatus(localizeText(message), "error");
+          setDownloadStatus(statusNode, message, "error");
           return;
         }
 
         const blob = await response.blob();
         if (!blob || blob.size === 0) {
-          showStatus(localizeText("The report response was empty."), "error");
+          setDownloadStatus(statusNode, "The report response was empty.", "error");
           return;
         }
 
@@ -2150,10 +2158,10 @@
         downloadLink.click();
         downloadLink.remove();
         window.setTimeout(() => URL.revokeObjectURL(objectUrl), 10000);
-        showStatus(localizeText("Report download started."), "success");
+        setDownloadStatus(statusNode, "Report download started.", "success");
       } catch (_error) {
         // Do not surface raw browser/network exception details in the local UI.
-        showStatus(localizeText(fallbackMessage), "error");
+        setDownloadStatus(statusNode, fallbackMessage, "error");
       }
     }
 
@@ -2168,13 +2176,18 @@
       detailBox.appendChild(node("div", "detail-meta", "Run ID: " + run.run_id + " · " + run.started_at));
       detailBox.appendChild(node("div", "detail-meta", "Deliveries: " + summary.passed + "/" + summary.total_deliveries + " · HTTP attempts: " + summary.attempts + " · Duration: " + Number(run.duration_ms || 0).toFixed(0) + " ms"));
       const downloads = node("div", "download-links");
+      const downloadStatus = node("div", "status");
+      downloadStatus.setAttribute("role", "status");
+      downloadStatus.setAttribute("aria-live", "polite");
+      downloadStatus.hidden = true;
+      downloads.appendChild(downloadStatus);
       for (const [format, label, extension] of [["html", "Download HTML report", "html"], ["json", "Download JSON", "json"], ["junit", "Download JUnit XML", "xml"]]) {
         const link = node("a", "download-link", localizeText(label));
         link.href = "/api/runs/" + encodeURIComponent(run.run_id) + "/report." + format;
         link.download = "hookstorm-" + run.run_id + "." + extension;
         link.addEventListener("click", (event) => {
           event.preventDefault();
-          downloadReport(run.run_id, format, extension);
+          downloadReport(run.run_id, format, extension, downloadStatus);
         });
         downloads.appendChild(link);
       }
