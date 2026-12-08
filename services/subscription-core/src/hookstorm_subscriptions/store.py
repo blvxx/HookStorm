@@ -133,7 +133,7 @@ class SQLiteSubscriptionStore:
                 if inserted == 0:
                     existing_event = self._connection.execute(
                         """
-                        SELECT event_type, payload_sha256
+                        SELECT event_type, payload_sha256, outcome
                         FROM processed_events
                         WHERE provider = ? AND event_id = ?
                         """,
@@ -141,6 +141,14 @@ class SQLiteSubscriptionStore:
                     ).fetchone()
                     if existing_event is None:
                         raise RuntimeError("duplicate event receipt disappeared inside transaction")
+
+                    if existing_event["outcome"] == "ambiguous":
+                        self._connection.execute("COMMIT")
+                        return _result(
+                            event,
+                            ApplyStatus.AMBIGUOUS,
+                            "Event ID has a recorded conflict and remains ambiguous until upstream reconciliation.",
+                        )
 
                     same_metadata = (
                         existing_event["event_type"] == event.event_type
