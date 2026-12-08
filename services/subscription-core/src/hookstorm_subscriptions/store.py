@@ -90,7 +90,7 @@ class SQLiteSubscriptionStore:
         snapshots with identical provider timestamps are marked ambiguous and require a fresh
         provider read/reconciliation rather than guessing an order.
         """
-        if not event.signature_verified:
+        if event.signature_verified is not True:
             raise ValueError("provider event must be signature-verified before persistence")
 
         subscription = event.subscription
