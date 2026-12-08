@@ -12,7 +12,7 @@ authorization boundary.
   digests are stored. No email address or invitation delivery channel is included.
 - Role checks performed inside the repository methods, scoped to a workspace.
 - A Team entitlement-gated facade that checks `team_workspaces` before workspace/project/member operations and `shared_run_history` before shared run history reads/writes.
-- A Pro personal-workspace facade that checks `personal_workspace` before private workspace, project registry and personal metadata-only run-summary operations; it requires exactly one owner membership and exposes no team membership/invitation/role/seat/audit operations.
+- A Pro personal-workspace facade that checks `personal_workspace` before private workspace, project registry and personal metadata-only run-summary operations; it requires exactly one owner membership and exposes no team membership/invitation/role/seat/audit operations.\n- A read-only cross-project trend service, gated separately by `workspace_trends`, with 7/30/90-day UTC calendar windows, daily/weekly buckets, project breakdowns, success rates and average run duration.
 - Owner-controlled role changes; admins can manage only lower-privilege member/viewer access.
 - Project registry with archive support.
 - Shared run index containing only status, timestamps, bounded scenario counts/duration and opaque
@@ -55,7 +55,7 @@ part of the `personal_workspace` prototype scope; cross-project trend aggregatio
   identifiers, not URLs or file paths.
 - Audit events are append-only. Retention, export, erasure, backup, restore and owner-transfer
   workflows are not implemented.
-- No scheduled tests, remote execution, production replay, cloud sync, telemetry, provider SDK,
+- Trend reports aggregate only sanitized local metadata and do not include evidence references, payloads, response bodies, headers or secrets. Failure-category analytics, cloud dashboards and long-term retention controls are not implemented.\n- No scheduled tests, remote execution, production replay, cloud sync, telemetry, provider SDK,
   checkout, billing API, identity service or production paid-entitlement enforcement exists here.
 - The Community CLI, local UI, runner, reports and current integrations remain independent and
   usable without this package.
