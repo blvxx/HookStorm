@@ -297,6 +297,30 @@ class WorkspaceTrendServiceTests(unittest.TestCase):
                 as_of=datetime(2026, 12, 8, 12, 0),
             )
 
+    def test_trend_sample_cap_is_reported_as_truncated(self) -> None:
+        for index in range(501):
+            self.add_run(
+                f"run_cap_{index:04d}",
+                self.project_a.project_id,
+                RunStatus.SUCCEEDED,
+                NOW - timedelta(minutes=index),
+                scenarios=0,
+                passed=0,
+                failed=0,
+                duration_ms=0,
+            )
+
+        report = self.service.get_workspace_trends(
+            self.workspace.workspace_id,
+            "user_owner",
+            window_days=7,
+            as_of=NOW,
+        )
+
+        self.assertEqual(report.sampled_run_count, 500)
+        self.assertEqual(report.metrics.run_count, 500)
+        self.assertTrue(report.truncated)
+
     def test_zero_run_report_has_zero_counts_and_undefined_rates(self) -> None:
         report = self.service.get_workspace_trends(
             self.workspace.workspace_id,
