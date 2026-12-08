@@ -4,7 +4,9 @@
 **Last checked:** 8 December 2026  
 **Subscription prototype:** [services/subscription-core/](../services/subscription-core/README.md)  
 **Team workspace prototype:** [services/team-workspace/](../services/team-workspace/README.md) and [domain architecture](TEAM_WORKSPACE_ARCHITECTURE.md)  
-**Product scope:** [PAID_PRODUCT_SPEC.md](PAID_PRODUCT_SPEC.md)
+**Product scope:** [PAID_PRODUCT_SPEC.md](PAID_PRODUCT_SPEC.md)  
+**Account / tenant design:** [ACCOUNT_IDENTITY_ARCHITECTURE.md](ACCOUNT_IDENTITY_ARCHITECTURE.md)  
+**Analytics UX design:** [WORKSPACE_ANALYTICS_UX_SPEC.md](WORKSPACE_ANALYTICS_UX_SPEC.md)
 
 ## 1. Boundaries
 
@@ -169,7 +171,25 @@ The eventual service may expose endpoints with authenticated access:
 
 These endpoints must not be added to the existing loopback-only HookStorm UI server. The local UI and future hosted control plane have different authentication, network and threat-model requirements.
 
-## 7. Required production controls
+## 7. Account identity and workspace analytics designs (design-only)
+
+Two proposal documents now describe the future account/tenant boundary and the proposed Pro
+analytics experience:
+
+- [ACCOUNT_IDENTITY_ARCHITECTURE.md](ACCOUNT_IDENTITY_ARCHITECTURE.md) defines OIDC identity mapping,
+  server-side sessions, tenant isolation, role checks, entitlement checks, billing trust boundaries,
+  data minimization and the minimum threat model.
+- [WORKSPACE_ANALYTICS_UX_SPEC.md](WORKSPACE_ANALYTICS_UX_SPEC.md) defines the dashboard information
+  architecture, metric definitions, empty/truncated/error states and a proposed authenticated API
+  contract.
+
+These are review artifacts only. They do not select an identity or payment provider, approve
+hosting, permit customer onboarding, or pass Gate 0–3. The current trends implementation remains a
+local read-only prototype without a dashboard UI or hosted account service. Do not implement the
+proposed public API, OIDC, checkout, or hosted data store until the commercial and security gates
+are explicitly approved.
+
+## 8. Required production controls
 
 Before a sandbox or production provider adapter can be released:
 
