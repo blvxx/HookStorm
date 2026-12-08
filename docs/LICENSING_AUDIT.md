@@ -281,3 +281,15 @@ The current information does not require buying a license immediately just to co
 - [HookStorm Windows desktop workflow](../.github/workflows/windows-desktop.yml)
 - [HookStorm desktop entry point](../src/hookstorm/desktop.py)
 
+### 9 December 2026 — prefer Windows Schannel over optional Qt OpenSSL
+
+The manifest-enabled build identified the packaged OpenSSL 3.5.9 x64 pair as an exact hash match to the Windows runner's `Program Files/MySQL/MySQL Server 8.4/bin` directory. Qt's official [Qt 6.12.1 SSL packaging guidance](https://doc.qt.io/qt-6/ssl.html#considerations-while-packaging-your-application) states that Windows has a native Schannel TLS backend; the OpenSSL backend provides additional features and can be omitted when those features are not required.
+
+The HookStorm desktop shell supervises a loopback-only local HTTP UI. It does not use QtNetwork to contact an external service. The proposed packaging policy is therefore:
+
+- Keep `qschannelbackend.dll` so Qt retains native Windows TLS support.
+- Remove the optional `qopensslbackend.dll` and the extra Qt OpenSSL DLL pair `libssl-3-x64.dll` / `libcrypto-3-x64.dll` that was accidentally sourced from MySQL Server on the CI runner.
+- Keep CPython's separate `libssl-3.dll` / `libcrypto-3.dll` pair; Python's `_ssl.pyd` and `_hashlib.pyd` depend on it.
+- Run a packaged-EXE TLS backend smoke check and the existing desktop UI/report-download smoke test after filtering.
+
+Implementation and CI verification are tracked in the Windows Schannel packaging PR. Until the clean artifact and runtime checks pass, this is a proposed packaging policy, not completed release evidence. It does not settle the Python OpenSSL license notices, Qt license route, full SBOM, or clean-machine lifecycle acceptance. Gate 0 remains OPEN.
