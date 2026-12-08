@@ -1,4 +1,4 @@
-""""Local SQLite repository for the isolated Team workspace prototype.
+"""Local SQLite repository for the isolated Team workspace prototype.
 
 This module is not a hosted API, identity provider, or production authorization boundary.
 Callers must supply an already-authenticated opaque user ID. No customer payloads, response
