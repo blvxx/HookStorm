@@ -47,6 +47,30 @@ _MAX_REQUEST_BYTES = 16 * 1024
 _MAX_SCENARIO_IMPORT_BYTES = 256 * 1024
 _RUN_ID_PATTERN = re.compile(r"[A-Za-z0-9_-]{1,128}\Z")
 _SCENARIO_SUFFIXES = {".yaml", ".yml"}
+_RUN_HISTORY_UNAVAILABLE = (
+    "Local run history is unavailable. Check the history database and "
+    "file permissions, then try again."
+)
+_INVESTIGATION_HISTORY_UNAVAILABLE = (
+    "Local investigation history is unavailable. Check the history database and "
+    "file permissions, then try again."
+)
+_RECURRING_FINDINGS_UNAVAILABLE = (
+    "Recurring findings could not be loaded from local history. Check the "
+    "history database and file permissions, then try again."
+)
+_INVESTIGATION_COMPARE_UNAVAILABLE = (
+    "The selected investigations could not be compared because local history is "
+    "unavailable. Check the history database and file permissions, then try again."
+)
+_INVESTIGATION_SAVE_UNAVAILABLE = (
+    "The investigation could not be saved to local history. Check the history database "
+    "and file permissions, then try again."
+)
+_RUN_SAVE_UNAVAILABLE = (
+    "The run finished, but its result could not be saved to local history. Check the "
+    "history database and file permissions, then inspect receiver state before retrying."
+)
 
 
 
@@ -234,7 +258,7 @@ def create_server(
                     logging.getLogger(__name__).exception("Could not read local run history")
                     self._json(
                         500,
-                        {"error": "Local run history is unavailable. Check the history database and file permissions, then try again."},
+                        {"error": _RUN_HISTORY_UNAVAILABLE},
                     )
                 return
             if path == "/api/investigations":
@@ -244,7 +268,7 @@ def create_server(
                     logging.getLogger(__name__).exception("Could not read local investigation history")
                     self._json(
                         500,
-                        {"error": "Local investigation history is unavailable. Check the history database and file permissions, then try again."},
+                        {"error": _INVESTIGATION_HISTORY_UNAVAILABLE},
                     )
                 return
             if path == "/api/recurring-findings":
@@ -254,7 +278,7 @@ def create_server(
                     logging.getLogger(__name__).exception("Could not read recurring findings from local history")
                     self._json(
                         500,
-                        {"error": "Recurring findings could not be loaded from local history. Check the history database and file permissions, then try again."},
+                        {"error": _RECURRING_FINDINGS_UNAVAILABLE},
                     )
                 return
             investigation_prefix = "/api/investigations/"
@@ -354,7 +378,11 @@ def create_server(
                 ):
                     raise ValueError("The selected run does not contain this event ID.")
                 scenario_reference = str(scenario_path.relative_to(self.server.mcp_scenario_root))
-            except (OSError, ValueError, HistoryError) as exc:
+            except HistoryError:
+                logging.getLogger(__name__).exception("Could not read the selected run from local history")
+                self._json(500, {"error": _RUN_HISTORY_UNAVAILABLE})
+                return
+            except (OSError, ValueError) as exc:
                 self._json(400, {"error": str(exc)[:400]})
                 return
 
@@ -474,7 +502,10 @@ def create_server(
                         "detail": str(exc)[:200],
                     },
                 )
-            except (HistoryError, ValueError, OSError) as exc:
+            except HistoryError:
+                logging.getLogger(__name__).exception("Could not persist local investigation history")
+                self._json(500, {"error": _INVESTIGATION_SAVE_UNAVAILABLE})
+            except (ValueError, OSError) as exc:
                 self._json(400, {"error": str(exc)[:400]})
             except Exception:
                 logging.getLogger(__name__).exception("Unexpected local investigation failure")
@@ -792,8 +823,9 @@ def create_server(
                         baseline_id, current_id, self.server.history_db
                     )
                     self._json(200, {"comparison": comparison})
-                except HistoryError as exc:
-                    self._json(400, {"error": str(exc)[:400]})
+                except HistoryError:
+                    logging.getLogger(__name__).exception("Could not compare local investigations")
+                    self._json(500, {"error": _INVESTIGATION_COMPARE_UNAVAILABLE})
                 return
 
             try:
@@ -864,7 +896,12 @@ def create_server(
                         result.get("summary", {}).get("success")
                     )
                 self._json(201, {"run": stored})
-            except (HistoryError, ValueError, OSError) as exc:
+            except HistoryError:
+                with self.server.run_progress_lock:
+                    self.server.run_progress["state"] = "failed"
+                logging.getLogger(__name__).exception("Could not persist local run history")
+                self._json(500, {"error": _RUN_SAVE_UNAVAILABLE})
+            except (ValueError, OSError) as exc:
                 with self.server.run_progress_lock:
                     self.server.run_progress["state"] = "failed"
                 self._json(400, {"error": str(exc)[:400]})
