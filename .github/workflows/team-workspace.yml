@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "services/team-workspace/**"
+      - "services/subscription-core/**"
       - ".github/workflows/team-workspace.yml"
   push:
     branches: [main]
@@ -38,6 +39,7 @@ jobs:
         working-directory: services/team-workspace
         run: |
           python -m pip install --upgrade pip build
+          python -m pip install -e ../subscription-core
           python -m pip install -e ".[dev]"
 
       - name: Lint
