@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0a5 — Safer guided workflow, investigation and CI integrations (2026-12-08)
 
 - Refresh the English and Russian first-run guides around source installation and the one-command quickstart; make the local commit-then-drop example the primary demo.
 
@@ -20,7 +20,6 @@
 
 - Improve keyboard focus visibility, announce the selected UI language to assistive technology, and strengthen narrow-screen layout behavior.
 - Add UI regression checks for language state, focus styling, live status regions and responsive breakpoints.
-
 
 
 - Allow users to choose a safe filename when saving an edited YAML scenario copy; reject path traversal and filename collisions without overwriting existing files.
@@ -49,9 +48,6 @@
 - Extract bounded sanitized delivery-history search from the MCP server into a focused helper module, preserving the public tool name, arguments, result shape, and filtering behavior.
 - Move read-only GitHub webhook delivery and Stripe Event MCP tool registration into `mcp_provider_tools.py`, keeping provider adapters, correlation callbacks, tool schemas, and result contracts unchanged.
 - Move read-only Shopify app-log MCP tool registration into `mcp_shopify_tools.py`, preserving its filters, local-run correlation, result metadata, and CLI-backed read-only behavior.
-
-
-## 0.1.0a5 — CI integrations and provider signatures (2026-12-04)
 
 - Retain the guided `hookstorm quickstart` first-run flow, which runs a local retry/duplicate self-test, saves an HTML report, and creates a starter scenario without contacting external endpoints.
 - Preserve the bilingual onboarding updates and scenario catalog introduced in 0.1.0a4.
