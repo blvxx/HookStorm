@@ -298,6 +298,51 @@ class SubscriptionStoreTests(unittest.TestCase):
         ).fetchone()
         self.assertIsNone(conflict["payload_sha256"])
 
+    def test_later_conflicting_replays_are_retained_without_applying_snapshots(self) -> None:
+        original = subscription(status=SubscriptionStatus.ACTIVE, plan_id="team")
+        self.store.apply_provider_event(event("evt_multiple_conflicts", original))
+
+        first_conflict = ProviderEvent(
+            provider=original.provider,
+            event_id="evt_multiple_conflicts",
+            event_type="subscription.updated",
+            subscription=subscription(status=SubscriptionStatus.ACTIVE, plan_id="pro"),
+            signature_verified=True,
+            received_at=NOW,
+            payload_sha256="b" * 64,
+        )
+        second_conflict = ProviderEvent(
+            provider=original.provider,
+            event_id="evt_multiple_conflicts",
+            event_type="subscription.deleted",
+            subscription=subscription(status=SubscriptionStatus.CANCELED, plan_id="team"),
+            signature_verified=True,
+            received_at=NOW + timedelta(seconds=1),
+            payload_sha256="c" * 64,
+        )
+
+        self.assertEqual(
+            self.store.apply_provider_event(first_conflict).status,
+            ApplyStatus.AMBIGUOUS,
+        )
+        self.assertEqual(
+            self.store.apply_provider_event(second_conflict).status,
+            ApplyStatus.AMBIGUOUS,
+        )
+        self.assertEqual(
+            self.store.get_subscription("acct_01", "hookstorm-control-plane"),
+            original,
+        )
+        conflict_count = self.store._connection.execute(
+            """
+            SELECT COUNT(*) AS count
+            FROM event_conflicts
+            WHERE provider = ? AND event_id = ?
+            """,
+            (original.provider, "evt_multiple_conflicts"),
+        ).fetchone()
+        self.assertEqual(conflict_count["count"], 2)
+
     def test_conflicting_duplicate_event_type_is_ambiguous(self) -> None:
         original = subscription()
         self.store.apply_provider_event(event("evt_type_conflict", original))
