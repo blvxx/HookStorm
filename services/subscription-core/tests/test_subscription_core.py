@@ -11,8 +11,8 @@ from hookstorm_subscriptions import (
     ProviderEvent,
     SQLiteSubscriptionStore,
     Subscription,
-    SubscriptionStatus,
     SubscriptionFeatureChecker,
+    SubscriptionStatus,
     enabled_features,
     has_feature,
 )
