@@ -143,7 +143,7 @@ Stars, downloads and positive comments do not establish willingness to pay.
 | Plan/feature catalog | Prototype; no prices or provider product IDs |
 | Entitlement evaluation | Prototype; no production enforcement |
 | Subscription-to-Team feature bridge | Local facade prototype; no production authorization |
-| Pro personal workspace facade | Local sole-owner facade prototype; no hosted identity, production tenant isolation or trend dashboard |
+| Pro personal workspace facade | Local sole-owner facade prototype; no hosted identity or production tenant isolation |\n| Cross-project workspace trends | Local read-only aggregation prototype gated by `workspace_trends`; no hosted dashboard or production authorization |
 | SQLite subscription snapshot store | Prototype; metadata-only |
 | Provider signature verification | Not implemented |
 | Paddle / Stripe adapter | Not implemented; no provider selected |
