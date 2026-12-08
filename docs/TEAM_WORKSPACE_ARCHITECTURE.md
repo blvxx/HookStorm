@@ -1,0 +1,106 @@
+# Team Workspace — local domain prototype architecture
+
+**Status:** isolated local prototype; not a hosted or released paid feature.  
+**Package:** [services/team-workspace/](../services/team-workspace/README.md)  
+**Product direction:** [PAID_PRODUCT_SPEC.md](PAID_PRODUCT_SPEC.md)  
+**Commercial gates:** [COMMERCIAL_EXECUTION_PLAN.md](COMMERCIAL_EXECUTION_PLAN.md)
+
+## 1. Scope
+
+This increment establishes local domain behavior for the proposed Team edition. It is intentionally
+separate from the Community runner, the existing local UI server, and the subscription prototype.
+
+Implemented domain operations:
+
+- create, rename and archive a workspace;
+- establish exactly one owner at creation;
+- create expiring single-use invitations and accept/revoke them;
+- assign owner, admin, member and read-only viewer roles;
+- register, rename, archive and list projects;
+- record and query sanitized run summaries;
+- append audit events for workspace, invitation, membership, project and run-summary changes;
+- count active memberships for future seat accounting, without enforcing a quota.
+
+This is local domain groundwork only. It does not satisfy Gate 1 or Gate 3 and does not authorize
+hosted storage, customer onboarding, or paid access.
+
+## 2. Role policy implemented in the prototype
+
+| Operation | Owner | Admin | Member | Viewer |
+|---|---:|---:|---:|---:|
+| Read workspace, members, projects and run summaries | Yes | Yes | Yes | Yes |
+| Rename workspace | Yes | Yes | No | No |
+| Archive workspace | Yes | No | No | No |
+| Invite member/viewer | Yes | Yes | No | No |
+| Invite admin | Yes | No | No | No |
+| Change member roles | Yes | No | No | No |
+| Remove admin | Yes | No | No | No |
+| Remove member/viewer | Yes | Yes | No | No |
+| Register project | Yes | Yes | Yes | No |
+| Rename/archive project | Yes | Yes | No | No |
+| Record a run summary | Yes | Yes | Yes | No |
+| Read administrative audit events | Yes | Yes | No | No |
+
+Owner transfer is deliberately not implemented. An owner cannot be removed through ordinary member
+removal or role assignment. Admins cannot grant or revoke admin access.
+
+These checks are prototype domain rules inside a local SQLite repository. They are not a substitute
+for a future authenticated service enforcing authorization at every server boundary.
+
+## 3. Invitation lifecycle
+
+- Generate a high-entropy random token and return it once to the caller.
+- Persist only the SHA-256 token digest; never persist the raw token.
+- Enforce an expiry between five minutes and thirty days.
+- Accept once; subsequent attempts fail.
+- Revocation, expiry, acceptance and archived-workspace checks happen within a write transaction.
+- No invitation email, user lookup, login or account recovery is performed.
+
+A future service must deliver invitations through a verified channel and bind acceptance to an
+authenticated identity. It must not trust an email address or user ID supplied by an anonymous
+request.
+
+## 4. Data minimization
+
+The run index accepts only:
+
+- opaque run, workspace and project identifiers;
+- run status and timezone-aware timestamps;
+- bounded scenario, pass/fail and duration counters;
+- up to twenty unique opaque evidence references.
+
+The schema contains no request payload, response body, raw HTTP header, authorization value,
+signing secret, provider credential, email, repository URL, endpoint URL or filesystem path field.
+Evidence references are identifiers only; the package does not resolve or fetch them.
+
+SQLite transactions protect each multi-row domain operation. Project-to-workspace membership is
+also represented by a composite foreign key. Audit rows are append-only and SQLite triggers reject
+updates and deletes. POSIX database files are restricted to mode 0600.
+
+## 5. Local threat boundary
+
+The prototype assumes a trusted local caller that has already authenticated a user and passes an
+opaque internal user ID. That assumption is not implemented or independently verified here.
+
+Do not expose the package through the loopback UI server or any network endpoint. It has no
+production tenant-isolation threat model, rate limiting, abuse controls, identity provider, secrets
+management, encryption-at-rest design, backup/recovery process, retention/deletion workflow, audit
+export, owner-transfer process, migration framework or operational monitoring.
+
+Use synthetic data only. The package is not approved for real customer accounts or paid access.
+
+## 6. Production prerequisites
+
+Before a hosted or multi-user implementation:
+
+1. Complete independent demand and paid-value validation.
+2. Produce a service-specific PRD, trust boundaries, data-flow diagram and reviewed threat model.
+3. Select an authentication/identity model and bind server-side identities to opaque account IDs.
+4. Define invitation delivery, account recovery, owner transfer and session revocation.
+5. Define tenant isolation, least-privilege authorization, rate limits and abuse detection.
+6. Define export, deletion, retention, backups, restore, audit access and incident response.
+7. Test cross-tenant denial, invitation replay/expiry/revocation, concurrent role changes and removal.
+8. Review data protection, legal terms and operational readiness before any customer data is stored.
+
+The Community CLI and local UI remain fully usable without any workspace account, subscription,
+network call or cloud control plane.

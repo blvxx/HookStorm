@@ -1,0 +1,59 @@
+name: Team Workspace Prototype
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "services/team-workspace/**"
+      - ".github/workflows/team-workspace.yml"
+  push:
+    branches: [main]
+    paths:
+      - "services/team-workspace/**"
+      - ".github/workflows/team-workspace.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install isolated package
+        working-directory: services/team-workspace
+        run: |
+          python -m pip install --upgrade pip build
+          python -m pip install -e ".[dev]"
+
+      - name: Lint
+        working-directory: services/team-workspace
+        run: ruff check src tests
+
+      - name: Run unit tests
+        working-directory: services/team-workspace
+        run: python -m unittest discover -s tests -v
+
+      - name: Build distributions
+        working-directory: services/team-workspace
+        run: python -m build --sdist --wheel
+
+      - name: Smoke-test built wheel
+        working-directory: services/team-workspace
+        run: |
+          python -m pip install --no-deps --target "${{ runner.temp }}/workspace-install" dist/*.whl
+          PYTHONPATH="${{ runner.temp }}/workspace-install" python -c "from hookstorm_workspaces import SQLiteWorkspaceStore; store = SQLiteWorkspaceStore(); workspace = store.create_workspace('smoke-owner', 'Smoke test'); assert workspace.name == 'Smoke test'; store.close()"

@@ -91,13 +91,14 @@ Required lifecycle behavior:
 
 ## 4. Initial release order
 
-1. **Subscription domain prototype** — provider-neutral statuses, plan catalog, server-side entitlement evaluation, event deduplication and metadata-only SQLite store. This is the first isolated implementation in services/subscription-core/.
-2. **Provider sandbox adapter** — only after seller-country eligibility and a merchant/provider decision. It must verify exact raw webhook bytes, deduplicate provider event IDs and normalize subscription snapshots.
-3. **Account and workspace service** — identity mapping, workspace ownership, role checks and deletion/export design. This is gated by the product/security architecture review.
-4. **Team Workspace MVP** — invitations, roles, project registry and metadata-only shared run index.
-5. **Pro trend views** — cross-project trend dashboards and bounded retention controls.
-6. **Billing activation** — hosted checkout, subscription management and customer portal only after provider selection, security review, legal/tax readiness and an approved pilot.
-7. **Enterprise controls** — only when a specific buyer demonstrates the need and the support/operations model is sustainable.
+1. **Subscription domain prototype** — provider-neutral statuses, plan catalog, server-side entitlement evaluation, event deduplication and metadata-only SQLite store. Implemented as a local prototype in services/subscription-core/; not production billing.
+2. **Local Team workspace domain prototype** — workspace lifecycle, role policy, hashed one-time invitations, project registry, sanitized run summaries and append-only audit events in services/team-workspace/. This does not include authentication, invitation delivery, hosting or production authorization.
+3. **Provider sandbox adapter** — only after seller-country eligibility and a merchant/provider decision. It must verify exact raw webhook bytes, deduplicate provider event IDs and normalize subscription snapshots.
+4. **Account and workspace service** — identity mapping, workspace ownership, role enforcement, invitation delivery and deletion/export design. This is gated by the product/security architecture review.
+5. **Hosted Team Workspace MVP** — authenticated invitations, roles, project registry and metadata-only shared run index, only after Gate 1 and Gate 3.
+6. **Pro trend views** — cross-project trend dashboards and bounded retention controls, only after repeated buyer demand and data-handling approval.
+7. **Billing activation** — hosted checkout, subscription management and customer portal only after provider selection, security review, legal/tax readiness and an approved pilot.
+8. **Enterprise controls** — only when a specific buyer demonstrates the need and the support/operations model is sustainable.
 
 Do not build the checkout UI before the account, entitlement, webhook and data-flow boundaries are settled.
 
@@ -145,7 +146,7 @@ Stars, downloads and positive comments do not establish willingness to pay.
 | Provider signature verification | Not implemented |
 | Paddle / Stripe adapter | Not implemented; no provider selected |
 | Checkout / customer portal | Not implemented |
-| User accounts / workspace service | Not implemented |
+| Local Team workspace domain | Local-only prototype in services/team-workspace/; not production |\n| Invitations, role checks, projects and run index | Local prototype only; no identity service, email delivery or hosted sync |\n| User accounts / workspace service | Not implemented |
 | Hosted control plane | Not implemented |
 | Production subscriptions | Not available |
 

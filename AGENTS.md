@@ -7,7 +7,7 @@ This file is the repository-level operating guide for every AI coding agent and 
 1. `docs/ROADMAP.md` — the authoritative product vision, phase order, scope, acceptance criteria, non-goals, and execution log.
 2. `docs/COMMERCIAL_STRATEGY.md` — the proposed open-core direction, target segments, commercial boundaries, and product hypotheses.
 3. `docs/COMMERCIAL_EXECUTION_PLAN.md` — the ordered commercial gates, current gate status, evidence rules, and instructions for all AI agents. Use `docs/COMMERCIAL_EXECUTION_PLAN.ru.md` as the Russian companion.
-4. `docs/PAID_PRODUCT_SPEC.md` and `docs/SUBSCRIPTIONS_ARCHITECTURE.md` — proposed paid scope and the provider-neutral subscription prototype boundaries.
+4. `docs/PAID_PRODUCT_SPEC.md`, `docs/SUBSCRIPTIONS_ARCHITECTURE.md` and `docs/TEAM_WORKSPACE_ARCHITECTURE.md` — proposed paid scope and the local-only subscription/workspace prototype boundaries.
 5. `docs/LICENSING.md` — current MIT position, contributor-rights limits, and rules for any future proprietary work.
 5. `docs/LICENSING_AUDIT.md` — dated preliminary repository audit, its evidence, desktop licensing concerns, and unresolved checks.
 6. `docs/architecture.md` — current architecture and security boundaries.
@@ -23,7 +23,7 @@ The roadmap is the single source of truth for engineering priorities and phase o
 - Current phase and acceptance criteria: always read `docs/ROADMAP.md`; do not duplicate a phase status here because it can become stale.
 - Commercial direction: open-core is a proposal. Existing public Community code remains under its published MIT license. Pro and Enterprise features are hypotheses, not current releases.
 - Do not start hosted SaaS, cloud synchronization, centralized paid infrastructure, telemetry, or a second execution engine until the roadmap and user-validation gates explicitly permit the work.
-- The product owner has explicitly authorized a local-only, provider-neutral subscription-domain prototype under `services/subscription-core/`. This narrow exception does not pass any commercial gate and must not add provider SDKs, checkout, public HTTP endpoints, real or sandbox credentials, customer PII, hosted storage, telemetry, or production entitlement enforcement.
+- The product owner has explicitly authorized a local-only, provider-neutral subscription-domain prototype under `services/subscription-core/` and an isolated local-only Team workspace domain prototype under `services/team-workspace/`. The workspace prototype may model opaque local identities, roles, one-time invitations, sanitized project/run metadata and append-only audit events in a local SQLite database. This narrow exception does not pass any commercial gate and must not add provider SDKs, checkout, public HTTP endpoints, real or sandbox credentials, customer PII, an identity service, invitation email delivery, hosted storage, telemetry, cross-device sync, or production entitlement/authorization enforcement.
 - Keep the public Community product useful; do not move existing MIT features behind a paywall.
 
 ## Non-negotiable engineering rules

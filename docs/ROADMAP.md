@@ -376,3 +376,11 @@ A task is done only when the applicable items are satisfied:
 - All seven CI jobs and webhook integration passed on PR head [523cdf02](https://github.com/blvxx/HookStorm/commit/523cdf02d6b8f771a95095a930970182f529240f); merge commit: [d7aef13e](https://github.com/blvxx/HookStorm/commit/d7aef13e75d2634dcbe2b16665c6c10af3d3ba38).
 
 **Next Phase 3 increment:** unify timeline provenance across provider, receiver and local-run observations. Preserve source-specific timestamp basis, completeness and identity status without implying causation or inventing missing metadata.
+
+
+### 8 December 2026 — local Team workspace domain prototype (PR #206)
+
+- A focused prototype was added in `services/team-workspace/`: workspace lifecycle, owner/admin/member/viewer roles, hashed single-use invitations, project registry, sanitized run summaries, append-only audit events and basic seat counting.
+- The package is isolated from the Community runner and local UI. It has no identity provider, invitation delivery, public endpoint, hosted storage, synchronization, payment integration or production authorization boundary.
+- The role, privacy and threat boundaries are documented in [TEAM_WORKSPACE_ARCHITECTURE.md](TEAM_WORKSPACE_ARCHITECTURE.md). The implementation is under review in [PR #206](https://github.com/blvxx/HookStorm/pull/206); the dedicated workflow is separate from the main product CI.
+- This is conditional commercial groundwork only. It does not reorder the engineering roadmap, complete Phase 2, demonstrate independent demand, or pass Gate 1 / Gate 3. Hosted Team remains blocked pending validation and security design.
