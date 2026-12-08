@@ -1,7 +1,7 @@
 """HookStorm subscription domain prototype."""
 
 from .catalog import FEATURE_DESCRIPTIONS, PLANS, Plan, get_plan
-from .entitlements import enabled_features, has_feature
+from .entitlements import SubscriptionFeatureChecker, enabled_features, has_feature
 from .models import (
     ApplyResult,
     ApplyStatus,
@@ -20,6 +20,7 @@ __all__ = [
     "ProviderEvent",
     "SQLiteSubscriptionStore",
     "Subscription",
+    "SubscriptionFeatureChecker",
     "SubscriptionStatus",
     "enabled_features",
     "get_plan",

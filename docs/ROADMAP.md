@@ -384,3 +384,11 @@ A task is done only when the applicable items are satisfied:
 - The package is isolated from the Community runner and local UI. It has no identity provider, invitation delivery, public endpoint, hosted storage, synchronization, payment integration or production authorization boundary.
 - The role, privacy and threat boundaries are documented in [TEAM_WORKSPACE_ARCHITECTURE.md](TEAM_WORKSPACE_ARCHITECTURE.md). The implementation is under review in [PR #206](https://github.com/blvxx/HookStorm/pull/206); the dedicated workflow is separate from the main product CI.
 - This is conditional commercial groundwork only. It does not reorder the engineering roadmap, complete Phase 2, demonstrate independent demand, or pass Gate 1 / Gate 3. Hosted Team remains blocked pending validation and security design.
+
+
+### 8 December 2026 — local subscription-to-Team entitlement bridge (PR #208)
+
+- A prototype application facade now checks the proposed subscription catalog before forwarding Team workspace operations: `team_workspaces` gates workspace/member/invitation/project operations; `shared_run_history` gates shared run-summary reads and writes.
+- `SubscriptionFeatureChecker` binds the subscription-core lifecycle evaluator to the workspace package's structural feature-checker protocol. The packages do not import each other's implementation; no provider, account service, payment endpoint or hosted storage was added.
+- Entitlement checks fail closed unless the checker returns the literal boolean `True`; deterministic clock injection and integration tests cover Team, Pro, expired, paused and past-due grace-period cases.
+- PR [#208](https://github.com/blvxx/HookStorm/pull/208) is under CI review. This does not complete Phase 2, pass Gate 1 / Gate 3, authorize a hosted service, or affect the MIT Community runner and local workflows.

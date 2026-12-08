@@ -2,7 +2,8 @@
 
 **Status:** Design plus isolated subscription and Team workspace domain prototypes; no payment provider connected.  
 **Last checked:** 8 December 2026  
-**Subscription prototype:** [services/subscription-core/](../services/subscription-core/README.md)  \n**Team workspace prototype:** [services/team-workspace/](../services/team-workspace/README.md) and [domain architecture](TEAM_WORKSPACE_ARCHITECTURE.md)  
+**Subscription prototype:** [services/subscription-core/](../services/subscription-core/README.md)  
+**Team workspace prototype:** [services/team-workspace/](../services/team-workspace/README.md) and [domain architecture](TEAM_WORKSPACE_ARCHITECTURE.md)  
 **Product scope:** [PAID_PRODUCT_SPEC.md](PAID_PRODUCT_SPEC.md)
 
 ## 1. Boundaries
@@ -32,7 +33,7 @@ The first domain increment is intentionally local-only and provider-neutral:
 - Only allowlisted identifiers and event metadata are persisted; raw webhook bodies are not accepted.
 - POSIX database files are set to owner-only permissions (0600).
 
-The prototype does not implement a public endpoint, customer authentication, checkout, invoices, provider API calls, live/sandbox credentials, hosted storage, telemetry or paid feature enforcement.
+The prototypes do not implement a public endpoint, customer authentication, checkout, invoices, provider API calls, live/sandbox credentials, hosted storage, telemetry or production paid-feature enforcement. A local-only feature-gated Team workspace facade is described below.
 
 ## 2.1 Local Team workspace domain prototype
 
@@ -53,7 +54,31 @@ production tenant isolation. Do not connect it to the existing loopback UI serve
 real customer provisioning. See [TEAM_WORKSPACE_ARCHITECTURE.md](TEAM_WORKSPACE_ARCHITECTURE.md).
 
 This prototype is a technical foundation only. It does not pass Gate 1 or Gate 3 and does not
-authorize hosted storage, identity services, paid access enforcement, or a customer pilot.
+authorize hosted storage, identity services, production paid access enforcement, or a customer pilot.
+
+## 2.2 Local subscription-to-workspace entitlement bridge
+
+The workspace package exposes an `EntitledWorkspaceStore` facade that accepts a structural
+`FeatureChecker`. The subscription package exposes `SubscriptionFeatureChecker`, which binds
+the current normalized subscription snapshot to the existing plan catalog and fail-closed
+lifecycle evaluator.
+
+- `team_workspaces` gates workspace lifecycle, members, invitations, roles, project registry and
+  administrative audit reads.
+- `shared_run_history` separately gates creation and reading of shared run summaries.
+- Pro therefore does not receive Team workspaces, while Team and Enterprise include both features.
+  Community capabilities are not represented in this gate and remain independent.
+- Expired, paused, unpaid, unknown or missing subscriptions deny access. Past-due access follows
+  only the configured grace-period end; cancellation retains access only through the paid-through
+  period.
+- The facade fails closed unless the checker returns the literal boolean `True`.
+
+The packages communicate through a small structural protocol; neither imports the other's
+implementation. The workspace CI installs both local packages and runs integration tests across
+Python 3.11–3.14. This is local prototype composition only: the low-level repository can still
+be called directly, and there is no authenticated account service or hosted enforcement boundary.
+Do not use it to provision real customers.
+
 
 ## 3. Canonical subscription state
 
