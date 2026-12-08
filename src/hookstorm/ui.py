@@ -378,9 +378,12 @@ def create_server(
                 ):
                     raise ValueError("The selected run does not contain this event ID.")
                 scenario_reference = str(scenario_path.relative_to(self.server.mcp_scenario_root))
-            except HistoryError:
-                logging.getLogger(__name__).exception("Could not read the selected run from local history")
-                self._json(500, {"error": _RUN_HISTORY_UNAVAILABLE})
+            except HistoryError as exc:
+                if "was not found in local history" in str(exc):
+                    self._json(400, {"error": "The selected run was not found in local history."})
+                else:
+                    logging.getLogger(__name__).exception("Could not read the selected run from local history")
+                    self._json(500, {"error": _RUN_HISTORY_UNAVAILABLE})
                 return
             except (OSError, ValueError) as exc:
                 self._json(400, {"error": str(exc)[:400]})
@@ -826,9 +829,15 @@ def create_server(
                         baseline_id, current_id, self.server.history_db
                     )
                     self._json(200, {"comparison": comparison})
-                except HistoryError:
-                    logging.getLogger(__name__).exception("Could not compare local investigations")
-                    self._json(500, {"error": _INVESTIGATION_COMPARE_UNAVAILABLE})
+                except HistoryError as exc:
+                    if "not found in local history" in str(exc):
+                        self._json(
+                            400,
+                            {"error": "One or both selected investigations were not found in local history."},
+                        )
+                    else:
+                        logging.getLogger(__name__).exception("Could not compare local investigations")
+                        self._json(500, {"error": _INVESTIGATION_COMPARE_UNAVAILABLE})
                 return
 
             try:
