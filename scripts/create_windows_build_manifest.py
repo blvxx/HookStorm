@@ -179,7 +179,14 @@ def _distribution_inventory() -> list[dict[str, Any]]:
                 "requires_dist": sorted(metadata.get_all("Requires-Dist") or []),
             }
         )
-    return sorted(items, key=lambda item: (item["name"].casefold(), item["version"]))
+    return sorted(
+        items,
+        key=lambda item: (
+            item["name"].casefold(),
+            item["version"],
+            json.dumps(item, sort_keys=True, separators=(",", ":")),
+        ),
+    )
 
 
 def _included_files(root: Path, include_paths: list[str]) -> list[Path]:
