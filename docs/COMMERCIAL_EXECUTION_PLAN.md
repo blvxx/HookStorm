@@ -257,9 +257,9 @@ Active GitHub trackers: [#201 — Windows Qt bundle and distribution audit](http
 
 - The local provider-neutral subscription core now denies paid entitlements before a future `current_period_starts_at` boundary.
 - Regression tests cover ACTIVE/TRIALING states before the boundary and at the exact start instant; the subscription architecture is updated.
-- PR #215 is open. Status remains implemented with CI verification pending; this is not live billing or production entitlement enforcement.
+- PR #215 is open; the main CI matrix, Subscription Core and Team Workspace workflows have all passed. The change is CI verified and awaiting merge; it is not live billing or production entitlement enforcement.
+- Release-preparation PR #214 has merged into main, but the 0.1.0a5 tag and GitHub release have not been published. PR #213 was closed without merging and superseded by the refreshed Gate 1 kit in PR #216.
 - Commercial gates are unchanged: Gate 0 remains open, Gate 1 remains unpassed, and Gates 2–4 remain blocked.
-- PR #213 (anonymized Gate 1 session kit) and PR #214 (0.1.0a5 alpha release preparation) remain review items; do not mark their checks or merges complete until GitHub confirms them.
 
 ## 10. References
 
