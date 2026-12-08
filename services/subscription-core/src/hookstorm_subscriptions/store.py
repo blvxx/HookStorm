@@ -142,14 +142,6 @@ class SQLiteSubscriptionStore:
                     if existing_event is None:
                         raise RuntimeError("duplicate event receipt disappeared inside transaction")
 
-                    if existing_event["outcome"] == "ambiguous":
-                        self._connection.execute("COMMIT")
-                        return _result(
-                            event,
-                            ApplyStatus.AMBIGUOUS,
-                            "Event ID has a recorded conflict and remains ambiguous until upstream reconciliation.",
-                        )
-
                     same_fingerprint = (
                         existing_event["payload_sha256"] is not None
                         and event.payload_sha256 is not None
@@ -194,6 +186,14 @@ class SQLiteSubscriptionStore:
                             event,
                             ApplyStatus.AMBIGUOUS,
                             "Event ID was already recorded with different metadata or payload fingerprint; snapshot was not changed.",
+                        )
+
+                    if existing_event["outcome"] == "ambiguous":
+                        self._connection.execute("COMMIT")
+                        return _result(
+                            event,
+                            ApplyStatus.AMBIGUOUS,
+                            "Event ID has a recorded conflict and remains ambiguous until upstream reconciliation.",
                         )
 
                     self._connection.execute("COMMIT")
