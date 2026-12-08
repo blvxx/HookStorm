@@ -843,13 +843,15 @@ class SQLiteWorkspaceStore:
             raise ValueError("a succeeded run must have all scenarios passed")
         if run_status is RunStatus.FAILED and failed_count == 0:
             raise ValueError("a failed run must include at least one failed scenario")
-        if isinstance(evidence_refs, (str, bytes)):
+        if not isinstance(evidence_refs, Sequence) or isinstance(evidence_refs, (str, bytes)):
             raise ValueError("evidence_refs must be a sequence of opaque identifiers")
+        if len(evidence_refs) > self.MAX_EVIDENCE_REFS:
+            raise ValueError("evidence_refs must contain at most 20 unique identifiers")
         refs = tuple(
             validate_identifier("evidence reference", item, max_length=128)
             for item in evidence_refs
         )
-        if len(refs) > self.MAX_EVIDENCE_REFS or len(set(refs)) != len(refs):
+        if len(set(refs)) != len(refs):
             raise ValueError("evidence_refs must contain at most 20 unique identifiers")
         refs_json = json.dumps(refs, separators=(",", ":"))
         with self._transaction() as connection:
