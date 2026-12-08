@@ -1,0 +1,253 @@
+# HookStorm Commercial Execution Plan
+
+**Status:** Validation-first operating plan; no commercial tier is released.  
+**Last checked:** 8 December 2026  
+**Canonical engineering plan:** [ROADMAP.md](ROADMAP.md)
+
+> This is the shared execution runbook for the project owner and every AI coding agent. It turns the open-core strategy into ordered work and decision gates. It does not claim that customers, revenue, paid plans, or commercial infrastructure exist.
+
+## 1. Source of truth and document responsibilities
+
+Use these documents together; do not create a competing roadmap:
+
+| Document | Authority |
+|---|---|
+| [ROADMAP.md](ROADMAP.md) | Engineering phases, phase order, architecture, acceptance criteria, current implementation status |
+| [COMMERCIAL_STRATEGY.md](COMMERCIAL_STRATEGY.md) | Open-core thesis, target segments, edition hypotheses, commercial boundaries |
+| **This document** | Order of commercial work, go/no-go gates, current commercial status, agent execution rules |
+| [LICENSING.md](LICENSING.md) | Existing MIT rights, contribution policy, and restrictions on future proprietary work |
+| [LICENSING_AUDIT.md](LICENSING_AUDIT.md) | Preliminary rights/dependency review and unresolved distribution checks |
+| [user-validation.md](user-validation.md) | Independent tester experiment, interview questions, evidence record |
+| [launch-plan.md](launch-plan.md) | Public communication and launch preparation |
+
+If documents appear to conflict, ROADMAP.md controls engineering phase order; LICENSING.md controls the repository's stated licensing boundaries; this plan controls the commercial gate sequence. Do not silently override another document—propose a reviewed change.
+
+## 2. Current verified baseline
+
+The following is the repository's documented state as checked on 8 December 2026:
+
+| Area | Verified position |
+|---|---|
+| Product | Local-first webhook reliability testing and evidence-bounded incident investigation |
+| Lifecycle | Alpha |
+| Source version | **0.1.0a5** in pyproject.toml and README |
+| GitHub release | README identifies **v0.1.0a4** as the latest published pre-release |
+| PyPI | README says PyPI installation is not enabled |
+| Community license | MIT; keep existing published code and notices under their current terms |
+| Existing product value | CLI, local browser UI, scenario runner, reports/history, integrations, pytest/CI and optional MCP workflows are already in the public repository |
+| Desktop | Prototype/build for review, not a stable public desktop release |
+| Independent demand | Not yet demonstrated in the user-validation document |
+| Pro / Enterprise | Hypotheses only; not released |
+| Pricing / revenue | No approved price or revenue claim is recorded |
+
+Do not turn planned capabilities into present-tense marketing claims. Re-check the files above before publishing any status statement.
+
+## 3. Positioning and first buyer
+
+### Product promise
+
+> Test whether your webhook handler stays correct when delivery is unreliable — before you trust it in production.
+
+The first use case to demonstrate is a receiver that commits a business change but loses the HTTP acknowledgement. The retry must not apply the same business effect twice. This is tangible, explainable, and can be demonstrated safely with synthetic data.
+
+HookStorm is a **test runner and investigation toolkit**. It is not a webhook relay, inbox, message broker, production gateway, provider delivery service, or general monitoring platform. Never promise universal exactly-once delivery.
+
+### Initial audience
+
+Prioritize, in this order:
+
+1. Python backend engineers who own inbound webhook handlers for payments, orders, subscriptions, or account events.
+2. SaaS integration developers who maintain provider callbacks and idempotency behavior.
+3. QA/reliability engineers who need repeatable webhook failure scenarios in CI.
+4. Platform/support engineers who investigate delivery incidents using receiver-side evidence.
+
+Do not broaden to every developer or every programming language before Python-first onboarding and repeated use are validated.
+
+## 4. Open-core product boundary
+
+### Community — current product
+
+- Keep the existing public Community code under its published MIT license.
+- Keep the current CLI, local execution core, local UI, reports/history, provider formats, pytest/CI integrations and investigation capabilities useful.
+- Do not retroactively move existing MIT features behind a paywall.
+- Do not add mandatory accounts, telemetry, cloud dependencies or implicit remote traffic to the local-first core.
+- Preserve license notices and third-party attributions.
+
+MIT permits commercial use of the already-published code, including commercial forks. Do not claim that the current license prevents others from selling a fork. The official product must earn preference through trusted maintenance, brand, releases, support, and distinct future value—not through obscurity.
+
+### Potential paid value — hypotheses only
+
+| Offer | Potential buyer value | Release gate |
+|---|---|---|
+| Support / onboarding package | Help adapting scenarios to a team's receiver, CI and release process | Gate 1 validates a repeated problem; support capacity and scope are explicit |
+| Pro | Team workspaces, shared project history, collaboration, reports, notifications or managed scheduling | Gate 2 proves recurring team value; Gate 3 approves hosted data/security architecture |
+| Enterprise | Controlled self-hosting/deployment, organization controls, auditability, SSO and support commitments | Rights audit, security review, real buyer demand, tested packaging and contractual readiness |
+
+These are not current products. No feature, SLA, support response time, SSO, hosted history or self-hosted package may be advertised as available until it exists and has passed the relevant release checks.
+
+**Recommended sequence to test, not a final business decision:** begin with a narrowly scoped paid onboarding/support pilot if users demonstrate a concrete need. It tests willingness to pay without first building a hosted control plane. Consider Pro/Enterprise software only after repeated demand explains why a service package is insufficient.
+
+## 5. Commercial decision gates
+
+Work through these gates in order. A later gate is blocked while its prerequisites are open.
+
+### Gate 0 — rights, dependencies and distribution
+
+**Current status: OPEN.** See [LICENSING_AUDIT.md](LICENSING_AUDIT.md).
+
+Before proprietary code, a paid desktop binary, or a dual-licensing promise:
+
+- [ ] Confirm the rights chain for substantial code, tests, docs, diagrams, artwork and generated assets; check employment, client, contractor and AI-assisted source obligations where relevant.
+- [ ] Reconcile the HookStorm Contributors copyright/author metadata with the actual rights-holder evidence. Do not rewrite notices until supported.
+- [ ] Review the actual PySide6/Qt modules and plugins included in the Windows bundle; decide on a compliant LGPL route or an appropriate commercial Qt license.
+- [ ] Re-check Inno Setup commercial-use terms and the CI compiler-use position before paid installer distribution.
+- [ ] Resolve the transitive dependency inventory: generate a reproducible resolved dependency export for core, dev, MCP and desktop.
+- [ ] Generate a release SBOM (SPDX or CycloneDX) and a THIRD_PARTY_NOTICES.md/license-text package appropriate to the actual distribution.
+- [ ] Review bundled native libraries and files collected by PyInstaller, not only pyproject.toml.
+- [ ] Check HookStorm name, logo, domain and brand-use position before investing in a proprietary brand offer.
+- [ ] Obtain qualified legal review where rights or licensing obligations remain unclear.
+
+**Gate 0 pass condition:** P0 provenance and distribution questions are resolved with recorded evidence; the relevant release artifact has a checked dependency/SBOM/notices inventory. A GitHub commit history alone is not proof of legal ownership.
+
+Do not change LICENSE, pyproject.toml license metadata, copyright notices or contributor terms as a shortcut. Do not create a private repository and copy code into it before rights and dependency checks are approved.
+
+### Gate 1 — independent user validation
+
+**Current status: NOT PASSED.** Independent demand is not yet demonstrated in [user-validation.md](user-validation.md).
+
+Run the two-week experiment defined there:
+
+| Measure | Target | What counts |
+|---|---:|---|
+| Personalized invitations | 15 | Relevant Python/backend engineers who actually own webhook receivers |
+| Substantive conversations | 5 | Specific current pain and workaround are understood |
+| Independent hands-on runs | 3 | People outside the project install and complete the local demo |
+| Application-level validation | 1+ | A tester adapts a scenario to an isolated receiver they own/control |
+| Strong continuation signal | 1+ | Repeat run, CI adoption, or a concrete blocker they ask to resolve |
+
+Rules:
+
+- Demonstrate the committed-side-effect/lost-acknowledgement case first.
+- Use only a local or isolated staging endpoint with synthetic data and explicit authorization.
+- Record outcomes in user-validation.md; distinguish observed behavior from opinions.
+- Ask about the current workflow, friction, application-level result, repeat intent and blockers.
+- Do not count stars, impressions, downloads, compliments or hypothetical "I would use it" statements as validation.
+- Do not publish customer names, logos, quotes or results without permission.
+- Do not mass-message, scrape contacts, manufacture engagement or make claims based on unverified feedback.
+
+**Gate 1 pass condition:** the experiment's hands-on and application-level evidence is recorded, with at least one credible continuation signal. If the experiment fails, narrow the product or pause commercial expansion; do not respond by building more features automatically.
+
+### Gate 2 — paid-value validation
+
+**Current status: BLOCKED by Gate 1.**
+
+Only after Gate 1 passes:
+
+- [ ] Interview teams that actually completed an application-level test.
+- [ ] Identify the budget owner separately from the end user and technical evaluator.
+- [ ] Identify the recurring task, current cost/workaround, frequency and consequence of failure.
+- [ ] Test whether the buyer needs support, self-hosting, team collaboration, shared history or a managed service.
+- [ ] Compare the cost of delivery, support, security, hosting, retention, backups and acquisition.
+- [ ] Record explicit willingness-to-pay evidence, procurement constraints and reasons to decline.
+- [ ] Compare support-led, Pro subscription and Enterprise agreement models.
+
+**Do not set or publish prices before this work.** A hypothetical price reaction is not a sale. Do not create a pricing page or claim an available paid plan without an approved offer.
+
+### Gate 3 — product, security and operations design
+
+**Current status: BLOCKED by Gates 0–2.**
+
+Before implementing hosted or proprietary functionality:
+
+- [ ] Write a narrowly scoped PRD from validated buyer requirements.
+- [ ] Write a threat model and data-flow diagram.
+- [ ] Define tenant isolation, authentication, authorization, roles, secrets management and audit events.
+- [ ] Define data minimization, retention, export, deletion, backup, restore and incident response.
+- [ ] Keep the existing Python execution core as the sole source of scenario validation, delivery, retries, signing, assertions and safety policy.
+- [ ] Use adapters/service boundaries; do not fork or reimplement the runner in a paid service, desktop UI or MCP adapter.
+- [ ] Define billing, entitlements, licensing, upgrades, support scope and customer terms.
+- [ ] Make telemetry explicit, opt-in and separately reviewed; never add hidden telemetry to Community.
+- [ ] Keep customer payloads, response bodies, authorization headers and secrets out of hosted systems by default.
+
+No cloud sync, centralized run history, scheduled remote testing or customer-data ingestion is authorized by this plan alone.
+
+### Gate 4 — limited paid pilot
+
+**Current status: BLOCKED by Gates 0–3.**
+
+Only after a real buyer, bounded scope and operational capacity exist:
+
+- [ ] Agree the pilot scope, supported workflow, price, duration and success criteria in writing.
+- [ ] Define support ownership, response expectations, escalation and exclusions.
+- [ ] Agree data handling, retention, deletion and security responsibilities before receiving customer data.
+- [ ] Measure activation, time to first useful run, repeat use, CI adoption, support effort and renewal intent.
+- [ ] Label the result a pilot; do not call it general availability.
+- [ ] Make a documented go/no-go decision before expanding the offer.
+
+## 6. Engineering sequence and dependencies
+
+Commercial urgency does not reorder the engineering roadmap. Use ROADMAP.md for the live status and acceptance criteria.
+
+1. Complete the active engineering phase gates, including manual browser/accessibility acceptance where still open.
+2. Complete evidence-bounded investigation requirements without weakening provider/receiver proof boundaries.
+3. Stabilize the desktop lifecycle and distribution only after the actual packaging/license checks are addressed.
+4. Complete release quality: synchronized version/changelog/tag/assets, PyPI Trusted Publishing only after ownership/OIDC/environment verification, pinned GitHub Action, pytest and MCP compatibility tests.
+5. Run Gate 1 independent validation.
+6. Run Gate 2 paid-value validation only if Gate 1 passes.
+7. Design and implement Gate 3/4 scope only after the corresponding decisions are approved.
+
+Do not confuse CI passing, a GitHub pre-release, a working demo or repository stars with independent adoption or commercial readiness.
+
+## 7. Metrics and evidence
+
+Track evidence that reflects product use:
+
+- time from clean install to first successful demo;
+- independent installs and completed local demos;
+- independent application-level scenarios;
+- repeat runs and CI adoption;
+- observed gaps found or existing controls confirmed;
+- recurring user blockers and their resolution;
+- pilot activation, retention, support hours and renewal intent if a pilot exists.
+
+Keep evidence minimal and privacy-safe. Use anonymous tester IDs unless a tester explicitly agrees to be identified. Never store production payloads, credentials or customer logs in the repository.
+
+## 8. Shared execution rules for AI agents
+
+Every AI agent working on HookStorm must:
+
+1. Read AGENTS.md, ROADMAP.md, this file, COMMERCIAL_STRATEGY.md, LICENSING.md, LICENSING_AUDIT.md and the relevant validation/launch document before making a commercial change.
+2. Check the current default branch, recent commits, open PRs and relevant CI before editing; do not assume a prior chat summary reflects current GitHub state.
+3. Work on a focused branch and use a reviewable PR for non-trivial changes.
+4. Update this plan and the relevant source document only when backed by a commit, test result, CI run, release, or recorded user evidence.
+5. Use exact status labels: planned, implemented, locally tested, CI verified, released, gate passed, or blocked.
+6. Never fabricate testers, interviews, customer logos, adoption, benchmarks, revenue, prices or legal clearance.
+7. Never change the existing MIT license, ownership metadata, copyright notices or contribution terms without an explicit reviewed task and the checks in LICENSING.md.
+8. Never start paid infrastructure, hosted storage, telemetry, billing, a proprietary code copy or a dual-licensing process before its gates pass.
+9. Do not publish to PyPI, create external accounts, purchase licenses, contact prospects, send marketing messages or disclose project/user information without explicit authorization for that specific external action.
+10. Preserve backwards compatibility, one execution core, local-first safety, privacy and evidence boundaries.
+
+### Immediate next action
+
+The next commercial milestone is **Gate 1 preparation and execution**, while the engineering roadmap continues independently. First close or explicitly disposition the Gate 0 P0 rights/distribution checks. Then run the existing two-week validation experiment in user-validation.md and record evidence. Do not build Pro/SaaS features or invent pricing to make the project appear more commercial.
+
+## 9. Status snapshot and change log
+
+### 8 December 2026 — execution plan established
+
+- Added this shared operating plan and linked it from the agent instructions and product/commercial roadmaps.
+- Reconfirmed the documented MIT Community boundary and the alpha / pre-PyPI baseline.
+- Gate 0 remains open; the licensing audit still lists unresolved provenance, Qt/Inno Setup, transitive dependency, SBOM and notices work.
+- Gate 1 remains unpassed; independent demand is not demonstrated in the validation record.
+- Gates 2–4 remain blocked. No paid tier, price, hosted service, customer adoption or revenue is claimed.
+- This change records the process and current evidence only; it does not mark a commercial gate as passed.
+
+## 10. References
+
+- [Product roadmap](ROADMAP.md)
+- [Commercial strategy](COMMERCIAL_STRATEGY.md)
+- [Licensing and contributor rights](LICENSING.md)
+- [Preliminary licensing audit](LICENSING_AUDIT.md)
+- [User validation plan](user-validation.md)
+- [Launch and promotion plan](launch-plan.md)
+- [AI agent instructions](../AGENTS.md)
