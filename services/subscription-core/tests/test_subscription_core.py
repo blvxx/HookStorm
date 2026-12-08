@@ -12,6 +12,7 @@ from hookstorm_subscriptions import (
     SQLiteSubscriptionStore,
     Subscription,
     SubscriptionStatus,
+    SubscriptionFeatureChecker,
     enabled_features,
     has_feature,
 )
@@ -68,6 +69,17 @@ class EntitlementTests(unittest.TestCase):
         self.assertIn("shared_run_history", features)
         self.assertNotIn("sso", features)
         self.assertFalse(has_feature(current, "feature-that-does-not-exist", now=NOW))
+
+    def test_subscription_feature_checker_exposes_the_shared_feature_contract(self) -> None:
+        current = subscription(plan_id="team")
+        checker = SubscriptionFeatureChecker(current)
+
+        self.assertTrue(checker.has_feature("team_workspaces", now=NOW))
+        self.assertTrue(checker.has_feature("shared_run_history", now=NOW))
+        self.assertFalse(checker.has_feature("sso", now=NOW))
+        self.assertFalse(
+            SubscriptionFeatureChecker(None).has_feature("team_workspaces", now=NOW)
+        )
 
     def test_expired_active_subscription_fails_closed(self) -> None:
         current = subscription(period_end=NOW - timedelta(seconds=1))
