@@ -96,7 +96,7 @@ Required lifecycle behavior:
 3. **Provider sandbox adapter** — only after seller-country eligibility and a merchant/provider decision. It must verify exact raw webhook bytes, deduplicate provider event IDs and normalize subscription snapshots.
 4. **Account and workspace service** — identity mapping, workspace ownership, role enforcement, invitation delivery and deletion/export design. This is gated by the product/security architecture review.
 5. **Hosted Team Workspace MVP** — authenticated invitations, roles, project registry and metadata-only shared run index, only after Gate 1 and Gate 3.
-6. **Pro trend views** — cross-project trend dashboards and bounded retention controls, only after repeated buyer demand and data-handling approval.
+6. **Pro trend views** — a local read-only aggregation prototype now exists behind the `workspace_trends` entitlement; hosted dashboards and bounded retention controls remain gated on repeated buyer demand and data-handling approval.
 7. **Billing activation** — hosted checkout, subscription management and customer portal only after provider selection, security review, legal/tax readiness and an approved pilot.
 8. **Enterprise controls** — only when a specific buyer demonstrates the need and the support/operations model is sustainable.
 
@@ -143,7 +143,8 @@ Stars, downloads and positive comments do not establish willingness to pay.
 | Plan/feature catalog | Prototype; no prices or provider product IDs |
 | Entitlement evaluation | Prototype; no production enforcement |
 | Subscription-to-Team feature bridge | Local facade prototype; no production authorization |
-| Pro personal workspace facade | Local sole-owner facade prototype; no hosted identity or production tenant isolation |\n| Cross-project workspace trends | Local read-only aggregation prototype gated by `workspace_trends`; no hosted dashboard or production authorization |
+| Pro personal workspace facade | Local sole-owner facade prototype; no hosted identity or production tenant isolation |
+| Cross-project workspace trends | Local read-only aggregation prototype gated by `workspace_trends`; no hosted dashboard or production authorization |
 | SQLite subscription snapshot store | Prototype; metadata-only |
 | Provider signature verification | Not implemented |
 | Paddle / Stripe adapter | Not implemented; no provider selected |
