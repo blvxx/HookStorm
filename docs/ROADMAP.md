@@ -8,7 +8,7 @@
 
 > This is the source of truth for HookStorm priorities and phase order. It describes intended work and acceptance criteria, not features that are already implemented. Update the execution log only when code, tests, CI, or a published release provide evidence.
 
-Russian version: [ROADMAP.ru.md](ROADMAP.ru.md). Commercial execution order: [COMMERCIAL_EXECUTION_PLAN.md](COMMERCIAL_EXECUTION_PLAN.md) (Russian: [COMMERCIAL_EXECUTION_PLAN.ru.md](COMMERCIAL_EXECUTION_PLAN.ru.md)). Repository-wide AI instructions: [AGENTS.md](../AGENTS.md).
+Russian version: [ROADMAP.ru.md](ROADMAP.ru.md). Commercial execution order: [COMMERCIAL_EXECUTION_PLAN.md](COMMERCIAL_EXECUTION_PLAN.md) (Russian: [COMMERCIAL_EXECUTION_PLAN.ru.md](COMMERCIAL_EXECUTION_PLAN.ru.md)). Paid product scope: [PAID_PRODUCT_SPEC.md](PAID_PRODUCT_SPEC.md); subscriptions architecture: [SUBSCRIPTIONS_ARCHITECTURE.md](SUBSCRIPTIONS_ARCHITECTURE.md). Repository-wide AI instructions: [AGENTS.md](../AGENTS.md).
 
 ## 1. Product vision
 
