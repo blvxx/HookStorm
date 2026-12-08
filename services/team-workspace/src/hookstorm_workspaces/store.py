@@ -75,7 +75,8 @@ CREATE TABLE IF NOT EXISTS projects (
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     archived_at TEXT,
-    UNIQUE (workspace_id, name)
+    UNIQUE (workspace_id, name),
+    UNIQUE (project_id, workspace_id)
 );
 
 CREATE TABLE IF NOT EXISTS run_summaries (
