@@ -165,7 +165,90 @@ The workflow installs the desktop extra with ordinary `pip install -e ".[desktop
 
 This audit records packaged files and upstream documentation. It does not determine legal compatibility for the entire HookStorm work or substitute for legal advice.
 
-## 8. References
+## 8. Focused Windows desktop packaging merged — 8 December 2026
+
+PR #219 is merged into `main` as commit `9cdb327cf27a8c219aa492ddd54c58c9094a0d18`. The Windows build uses import-driven Qt collection and two HookStorm-only PyInstaller hooks instead of package-wide `--collect-all PySide6` / `--collect-all shiboken6`. The QtQml hook preserves Qt dependency analysis but omits the unused full QML import tree; the QtGui hook omits the unused virtual-keyboard platform input plugin. The built-in QtWebEngine hook remains enabled.
+
+| Field | Observed value |
+|---|---|
+| PR | [#219 — merged](https://github.com/blvxx/HookStorm/pull/219) |
+| Merge commit | `9cdb327cf27a8c219aa492ddd54c58c9094a0d18` |
+| Re-based PR source commit | `d16161a920baaaa80b69a29bb1baf880609b8d83` |
+| Windows workflow run | [48131800361](https://github.com/blvxx/HookStorm/actions/runs/48131800361) |
+| CI workflow run | [48131800376](https://github.com/blvxx/HookStorm/actions/runs/48131800376) |
+| Artifact ID | `16198659549` |
+| Artifact SHA-256 | `aea4ff41232d4141fe12f77b716e956fb0d7e74bb6724682552538c634386ef8` |
+| ZIP size | 336,731,571 bytes (about 321 MiB) |
+| Embedded package version | `0.1.0a5` |
+| Main executable | `HookStorm.exe` — 8,290,227 bytes |
+| Installer | `HookStorm-Setup-0.1.0a5.exe` — 136,832,842 bytes |
+
+### 8.1 Before / after inventory
+
+| Inventory item | Original broad-collection artifact | Focused candidate |
+|---|---:|---:|
+| ZIP size | 461,528,784 bytes | 336,736,246 bytes |
+| Archive entries | 4,111 | 447 |
+| Qt Python extension modules (`.pyd`) | 61 | 13 |
+| Qt runtime DLLs (`Qt6*.dll`) | 152 | 19 |
+| Regular Qt plugin DLLs | 76 | 36 |
+| QML plugin DLLs | 104 | 0 |
+| Files under the QML import tree | 2,630 | 0 |
+| Matches in the targeted Qt 6.12 GPL-only filename audit | Multiple | 0 |
+
+The detailed file-count inventory above was measured on the first focused artifact from run [48116223934](https://github.com/blvxx/HookStorm/actions/runs/48116223934): it was about 27% smaller by ZIP size and had no QML import tree or known Qt 6.12 GPL-only filename matches. PR #219 was then re-based without changing its five packaging/test files; the final pre-merge run [48131800361](https://github.com/blvxx/HookStorm/actions/runs/48131800361) rebuilt the bundle, passed the same Qt filename audit, packaged-executable smoke checks and installer compilation, and uploaded the artifact identified above.
+
+### 8.2 Runtime and workflow validation
+
+The Windows workflow run [48131800361](https://github.com/blvxx/HookStorm/actions/runs/48131800361) completed all of the following successfully on the re-based PR source commit:
+
+- desktop lifecycle and package smoke tests;
+- PyInstaller onedir build using the focused hooks;
+- targeted audit for known Qt 6.12 GPL-only components;
+- packaged executable `--version` check;
+- packaged desktop `--smoke-test`;
+- Inno Setup per-user installer compilation;
+- upload of the Windows desktop application and installer as a CI artifact.
+
+This is **CI-verified packaging evidence for the implementation now merged in main**, not a public desktop release or a complete license clearance. The artifact is retained by GitHub Actions for a limited period and is not a permanent public installer.
+
+### 8.3 Additional native-library and license-metadata observations
+
+A second scan of the final focused ZIP found the following items:
+
+| Item | Observed evidence | What remains unknown |
+|---|---|---|
+| OpenSSL native libraries | `libcrypto-3-x64.dll` (6,946,448 bytes; embedded string/build path identifies OpenSSL 3.5.9; SHA-256 `d51f2b081e5ac0f94c2bf15650a6b55cf48da1de8c313c9f90003d9ed08ccc9e`) and `libssl-3-x64.dll` (1,296,520 bytes; same 3.5.9 build-path marker; SHA-256 `a2cb46897a5365a740c8f898bf1b9119ba23f01807ad0ba1efb69a9997b43ba0`); plus `libcrypto-3.dll` (5,231,472 bytes; embedded string identifies OpenSSL 3.0.16; SHA-256 `ccfffddcd3defb8d899026298af9af43bc186130f8483d77e97c93233d5f27d7`) and `libssl-3.dll` (794,992 bytes; SHA-256 `007142039f04d04e0ed607bda53de095e5bc6a8a10d26ecedde94ea7d2d7eefe`). | Two distinct OpenSSL version families are present (3.5.9 and 3.0.16). The strings establish version markers in the two `libcrypto` DLLs and a matching build-path marker in the `-x64` `libssl` DLL; exact package provenance, loading relationship and license/notice obligations still need verification. |
+| Packaged Python distribution metadata | Only three `.dist-info` metadata/license directories were found: HookStorm 0.1.0a5, Click 8.5.1 and Pluggy 1.7.0. | No PySide6, Shiboken6, Qt or OpenSSL `.dist-info` metadata/license directory was present in the inspected archive. Upstream license and notice obligations must be resolved from the actual dependency/build inventory, not inferred from the absence of metadata. |
+| FFmpeg-named DLLs | No files matching the common `avcodec`, `avformat`, `avutil`, `swresample` or `swscale` DLL names were found in this focused ZIP scan. | This filename check alone does not establish whether codecs or FFmpeg-derived code are embedded in other binaries or WebEngine resources. |
+
+These observations make the packaging smaller, but also show why archive contents and PyPI metadata alone are not a complete SBOM or a complete license-notice package.
+
+### 8.4 Remaining licensing and distribution work
+
+The focused candidate materially reduces unnecessary Qt modules and removes the known GPL-only filename matches checked by this script. It does not settle the full Qt or native dependency license position. Still required:
+
+- map every remaining PySide6/Shiboken/Qt module, plugin, DLL and data file to an exact component/version/license;
+- review Qt WebEngine, Chromium, FFmpeg, OpenSSL, image codecs and other native dependencies, including their separate notices/redistribution terms;
+- select and validate an LGPL-compliant distribution route or an applicable Qt Commercial Edition route, including the required license copies, source availability, replacement/relinking and installation information;
+- produce a complete resolved dependency inventory/SBOM and consolidated third-party notices;
+- review Inno Setup commercial-use/CI terms;
+- test install, upgrade, uninstall, report downloads and WebEngine behavior on a clean Windows profile after the packaging change is merged.
+
+**Gate 0 remains OPEN.** PR #219 is merged and the focused packaging is now part of main, but it does not make the desktop distribution legally cleared or authorize paid/proprietary distribution.
+
+## 9. References
+
+- [Qt 6.12 licensing and GPL-only module list](https://doc.qt.io/qt-6.12/licensing.html)
+- [Qt for Python commercial-use guidance](https://doc.qt.io/qtforpython-6/commercial/index.html)
+- [Qt LGPL/GPL obligations](https://www.qt.io/development/open-source-lgpl-obligations)
+- [Qt Open Source Licensing FAQ — LGPL and third-party components](https://www.qt.io/faq/qt-open-source-licensing)
+- [Original broad-collection Windows desktop workflow run 47964408288](https://github.com/blvxx/HookStorm/actions/runs/47964408288)
+- [Initial focused inventory Windows workflow run 48116223934](https://github.com/blvxx/HookStorm/actions/runs/48116223934)
+- [Re-based merged-PR Windows workflow run 48131800361](https://github.com/blvxx/HookStorm/actions/runs/48131800361)
+- [Focused packaging PR #219](https://github.com/blvxx/HookStorm/pull/219)
+- [Windows desktop workflow](../.github/workflows/windows-desktop.yml)
+- [Desktop entry point](../src/hookstorm/desktop.py)
 
 - [Qt 6.12 licensing and GPL-only module list](https://doc.qt.io/qt-6/licensing.html)
 - [Qt for Python commercial-use guidance](https://doc.qt.io/qtforpython-6/commercial/index.html)

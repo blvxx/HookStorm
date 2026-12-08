@@ -14,7 +14,7 @@ The Python runtime dependencies directly declared in pyproject.toml that were ch
 - **PySide6 / Qt for Python:** LGPLv3/GPLv3 or Qt commercial licensing. The Windows build currently collects the PySide6 and Shiboken distributions broadly. The exact Qt modules included in the executable and the applicable obligations need a release-specific review.
 - **Inno Setup:** the Windows workflow invokes the Inno Setup compiler. Its publisher currently asks commercial users to purchase a license and states that CI use of the compiler counts as use. This should be budgeted and confirmed before commercial installer production.
 
-The dependency review is not complete because the repository has no dependency lockfile, resolved environment manifest, SBOM, or third-party notices inventory. The transitive dependency graph therefore cannot be certified from pyproject.toml alone.
+The dependency review is not complete because the repository has no dependency lockfile, resolved environment manifest, SBOM, or third-party notices inventory. The focused Windows artifact also contains two differently named OpenSSL-style DLL pairs with distinct hashes, while only HookStorm, Click and Pluggy `.dist-info` license metadata directories are present in the ZIP. Their exact provenance/version/license mapping remains open. The transitive dependency graph therefore cannot be certified from pyproject.toml or the bundled ZIP metadata alone.
 
 ## 2. GitHub authorship and contribution history
 
@@ -93,9 +93,13 @@ The table below reflects the dependency declarations and build workflows in the 
 
 ### Qt / PySide6 — desktop release gate
 
-The project declares PySide6 >=6.8,<7 as an optional desktop dependency. The Windows workflow builds a self-contained executable using PyInstaller with collect-all for PySide6 and Shiboken6.
+The project declares PySide6 >=6.8,<7 as an optional desktop dependency. The original v0.1.0a5 review artifact was built with package-wide `--collect-all PySide6 --collect-all shiboken6`, which copied many unrelated bindings/plugins and known GPL-only Qt 6.12 components. The artifact-derived evidence is recorded in [WINDOWS_DESKTOP_ARTIFACT_AUDIT_2026-12-08.md](WINDOWS_DESKTOP_ARTIFACT_AUDIT_2026-12-08.md).
+
+PR #219 is now merged in main as `9cdb327cf27a8c219aa492ddd54c58c9094a0d18`. The focused implementation uses import-driven Qt collection plus HookStorm-only QtQml/QtGui hooks. The detailed artifact scan from run [48116223934](https://github.com/blvxx/HookStorm/actions/runs/48116223934) measured a reduction from 4,111 to 447 entries and from 61 Python modules / 152 Qt DLLs to 13 modules / 19 Qt DLLs; the QML tree was absent and the targeted Qt 6.12 GPL-only filename audit reported zero matches. The rebased PR build [48131800361](https://github.com/blvxx/HookStorm/actions/runs/48131800361) also passed the same targeted Qt audit, packaged executable checks, installer compilation and artifact upload. This is a merged packaging improvement, not a public desktop release or legal clearance.
 
 Qt for Python is offered under LGPLv3/GPLv3 and Qt commercial licensing. Some Qt modules are GPL-only for open-source distributions. Qt's own guidance explains that LGPL use can allow an application to remain proprietary only if the LGPL obligations are met; these include providing the corresponding source for the LGPL libraries and preserving the user's rights to replace/relink the libraries. The precise obligations depend on the exact modules and how the application is packaged.
+
+The focused candidate contains two OpenSSL version families: strings in `libcrypto-3-x64.dll` identify 3.5.9 (with a matching 3.5.9 build-path marker in `libssl-3-x64.dll`), while `libcrypto-3.dll` identifies 3.0.16. Their exact package provenance, loading relationship and license/notice mapping remain open. Only HookStorm, Click and Pluggy `.dist-info` license metadata directories were found in the ZIP; no PySide6/Shiboken6/Qt distribution license metadata was present. A filename scan did not find common FFmpeg DLL names, but it does not rule out statically linked or embedded third-party code. See the exact observations in [WINDOWS_DESKTOP_ARTIFACT_AUDIT_2026-12-08.md](WINDOWS_DESKTOP_ARTIFACT_AUDIT_2026-12-08.md).
 
 Before distributing a proprietary HookStorm desktop binary:
 
@@ -159,7 +163,7 @@ This is a useful repository-level signal, not proof that all text, diagrams, exa
 | Contribution/relicensing terms | MIT contribution statement present; no CLA/DCO policy found |
 | Direct Python dependency licenses | Preliminary review completed for declared direct dependencies and selected tools |
 | Transitive Python dependencies | Not complete — no locked resolution or SBOM |
-| Desktop Qt bundle | Artifact inspected; broad collection confirms GPL-listed components are packaged. Exact third-party license map, LGPL compliance route, and narrow bundle strategy remain open |
+| Desktop Qt bundle | Focused import-driven packaging merged in PR #219; targeted Qt 6.12 GPL-only filename audit and packaged runtime smoke checks pass. Full component/license map, LGPL compliance route, third-party notices and clean-machine lifecycle checks remain open |
 | PyInstaller | Bootloader exception reviewed; bundled dependency licenses remain applicable |
 | Inno Setup | Commercial-use policy identified; purchase/CI status not confirmed |
 | Brand/trademark | Not searched or legally cleared |
@@ -179,6 +183,7 @@ This is a useful repository-level signal, not proof that all text, diagrams, exa
 - [Dependabot configuration](../.github/dependabot.yml)
 - [CI workflow](../.github/workflows/ci.yml)
 - [Windows desktop build workflow](../.github/workflows/windows-desktop.yml)
+- [Focused Qt artifact comparison and CI evidence](WINDOWS_DESKTOP_ARTIFACT_AUDIT_2026-12-08.md#8-focused-desktop-packaging-candidate--8-december-2026)
 - [Artifact-derived Windows bundle inventory](WINDOWS_DESKTOP_ARTIFACT_AUDIT_2026-12-08.md)
 
 ### Upstream dependency and tooling licenses
