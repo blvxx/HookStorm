@@ -16,7 +16,6 @@ from hookstorm_subscriptions import (
     has_feature,
 )
 
-
 NOW = datetime(2026, 12, 8, 12, 0, tzinfo=UTC)
 
 
