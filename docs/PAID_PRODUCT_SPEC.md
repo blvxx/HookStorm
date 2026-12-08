@@ -141,12 +141,15 @@ Stars, downloads and positive comments do not establish willingness to pay.
 | Edition/feature hypothesis | Documented proposal |
 | Subscription domain models | Prototype in services/subscription-core/ |
 | Plan/feature catalog | Prototype; no prices or provider product IDs |
-| Entitlement evaluation | Prototype; no production enforcement |\n| Subscription-to-workspace feature bridge | Local facade prototype; no production authorization |
+| Entitlement evaluation | Prototype; no production enforcement |
+| Subscription-to-workspace feature bridge | Local facade prototype; no production authorization |
 | SQLite subscription snapshot store | Prototype; metadata-only |
 | Provider signature verification | Not implemented |
 | Paddle / Stripe adapter | Not implemented; no provider selected |
 | Checkout / customer portal | Not implemented |
-| Local Team workspace domain | Local-only prototype in services/team-workspace/; not production |\n| Invitations, role checks, projects and run index | Local prototype only; no identity service, email delivery or hosted sync |\n| User accounts / workspace service | Not implemented |
+| Local Team workspace domain | Local-only prototype in services/team-workspace/; not production |
+| Invitations, role checks, projects and run index | Local prototype only; no identity service, email delivery or hosted sync |
+| User accounts / workspace service | Not implemented |
 | Hosted control plane | Not implemented |
 | Production subscriptions | Not available |
 
