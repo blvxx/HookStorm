@@ -1355,6 +1355,15 @@
       "The local investigation history may be unavailable. Check that HookStorm is running, then try again.": "Локальная история расследований может быть недоступна. Убедитесь, что HookStorm запущен, и повторите попытку.",
       "Recurring findings are unavailable while local investigation history cannot be loaded.": "Повторяющиеся находки недоступны, пока не удалось загрузить локальную историю расследований.",
       "Try again": "Повторить",
+      "Local run history is unavailable. Check the history database and file permissions, then try again.": "Локальная история запусков недоступна. Проверьте базу истории и права доступа к файлам, затем повторите попытку.",
+      "Local investigation history is unavailable. Check the history database and file permissions, then try again.": "Локальная история расследований недоступна. Проверьте базу истории и права доступа к файлам, затем повторите попытку.",
+      "Recurring findings could not be loaded from local history. Check the history database and file permissions, then try again.": "Не удалось загрузить повторяющиеся находки из локальной истории. Проверьте базу истории и права доступа к файлам, затем повторите попытку.",
+      "The selected investigations could not be compared because local history is unavailable. Check the history database and file permissions, then try again.": "Не удалось сравнить выбранные расследования: локальная история недоступна. Проверьте базу истории и права доступа к файлам, затем повторите попытку.",
+      "The investigation could not be saved to local history. Check the history database and file permissions, then try again.": "Не удалось сохранить расследование в локальную историю. Проверьте базу истории и права доступа к файлам, затем повторите попытку.",
+      "The run finished, but its result could not be saved to local history. Check the history database and file permissions, then inspect receiver state before retrying.": "Запуск завершился, но результат не удалось сохранить в локальную историю. Проверьте базу истории и права доступа к файлам; перед повтором проверьте состояние приёмника.",
+      "The selected run was not found in local history.": "Выбранный запуск не найден в локальной истории.",
+      "One or both selected investigations were not found in local history.": "Одно или оба выбранных расследования не найдены в локальной истории.",
+      "Choose two different investigations to compare.": "Для сравнения выберите два разных расследования.",
       "Suggested next step": "Что проверить дальше",
       "Check the local receiver process and confirm that the configured host and port are correct.": "Проверьте, что локальный приёмник запущен, а адрес и порт указаны верно.",
       "The receiver took too long to respond. Inspect its handler and downstream dependencies before increasing the timeout.": "Приёмник слишком долго формировал ответ. Проверьте обработчик и его зависимости, прежде чем увеличивать тайм-аут.",
@@ -2286,10 +2295,10 @@
       historyBox.replaceChildren();
       const state = node("div", "history-state");
       state.setAttribute("role", "alert");
-      state.appendChild(node("strong", "", "Run history could not be loaded"));
-      state.appendChild(node("p", "", "The local history database may be unavailable. Check that HookStorm is running, then try again."));
-      if (error && error.message) state.appendChild(node("div", "history-meta", error.message));
-      const retry = node("button", "secondary", "Try again");
+      state.appendChild(node("strong", "", localizeText("Run history could not be loaded")));
+      state.appendChild(node("p", "", localizeText("The local history database may be unavailable. Check that HookStorm is running, then try again.")));
+      if (error && error.message) state.appendChild(node("div", "history-meta", localizeText(error.message)));
+      const retry = node("button", "secondary", localizeText("Try again"));
       retry.type = "button";
       retry.addEventListener("click", () => loadRuns());
       state.appendChild(retry);
