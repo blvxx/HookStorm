@@ -14,7 +14,6 @@ from pathlib import Path
 
 _QOPENSSL_PLUGIN = "qopensslbackend.dll"
 _QSCHANNEL_PLUGIN = "qschannelbackend.dll"
-_QCERTONLY_PLUGIN = "qcertonlybackend.dll"
 _QT_OPENSSL_DLLS = {"libssl-3-x64.dll", "libcrypto-3-x64.dll"}
 _PYTHON_OPENSSL_DLLS = {"libssl-3.dll", "libcrypto-3.dll"}
 
