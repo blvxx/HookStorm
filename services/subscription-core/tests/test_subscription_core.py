@@ -25,7 +25,7 @@ def subscription(
     status: SubscriptionStatus = SubscriptionStatus.ACTIVE,
     updated_at: datetime = NOW,
     period_end: datetime = NOW + timedelta(days=30),
-    period_start: datetime = NOW - timedelta(days=1),
+    period_start: datetime | None = NOW - timedelta(days=1),
     plan_id: str = "team",
     grace_end: datetime | None = None,
     provider: str = "test-provider",
@@ -141,6 +141,21 @@ class EntitlementTests(unittest.TestCase):
             frozenset(),
         )
 
+    def test_missing_period_start_fails_closed_for_billable_lifecycle_states(self) -> None:
+        for status in (
+            SubscriptionStatus.ACTIVE,
+            SubscriptionStatus.TRIALING,
+            SubscriptionStatus.PAST_DUE,
+            SubscriptionStatus.CANCELED,
+        ):
+            with self.subTest(status=status):
+                incomplete = subscription(
+                    status=status,
+                    period_start=None,
+                    grace_end=NOW + timedelta(days=2),
+                )
+                self.assertEqual(enabled_features(incomplete, now=NOW), frozenset())
+
     def test_missing_period_end_fails_closed(self) -> None:
         current = subscription()
         current = Subscription(
@@ -151,6 +166,7 @@ class EntitlementTests(unittest.TestCase):
             plan_id=current.plan_id,
             status=current.status,
             provider_updated_at=current.provider_updated_at,
+            current_period_starts_at=NOW - timedelta(days=1),
         )
         self.assertEqual(enabled_features(current, now=NOW), frozenset())
 
