@@ -212,6 +212,10 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         assert '"retry_after_limit"' in html
         assert '"Suggested next step"' in html
         assert "function renderHistoryError(error)" in html
+        assert "function renderInvestigationHistoryError()" in html
+        assert "Investigation history could not be loaded" in html
+        assert 'retry.addEventListener("click", () => {' in html
+        assert "Recurring findings are unavailable while local investigation history cannot be loaded." in html
         assert "function renderStartupError()" in html
         assert "function clearMainStatus()" in html
         assert 'renderStartupError();' in html
