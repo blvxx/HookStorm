@@ -254,6 +254,50 @@ class SubscriptionStoreTests(unittest.TestCase):
         self.assertEqual(conflict["event_type"], "subscription.updated")
         self.assertEqual(conflict["payload_sha256"], "b" * 64)
 
+    def test_duplicate_without_payload_fingerprint_is_ambiguous(self) -> None:
+        original = subscription(status=SubscriptionStatus.ACTIVE, plan_id="team")
+        first = ProviderEvent(
+            provider=original.provider,
+            event_id="evt_missing_fingerprint",
+            event_type="subscription.updated",
+            subscription=original,
+            signature_verified=True,
+            received_at=NOW,
+            payload_sha256=None,
+        )
+        self.assertEqual(self.store.apply_provider_event(first).status, ApplyStatus.APPLIED)
+
+        replay = ProviderEvent(
+            provider=original.provider,
+            event_id="evt_missing_fingerprint",
+            event_type="subscription.updated",
+            subscription=subscription(status=SubscriptionStatus.ACTIVE, plan_id="pro"),
+            signature_verified=True,
+            received_at=NOW,
+            payload_sha256=None,
+        )
+        result = self.store.apply_provider_event(replay)
+
+        self.assertEqual(result.status, ApplyStatus.AMBIGUOUS)
+        self.assertEqual(
+            self.store.get_subscription("acct_01", "hookstorm-control-plane"),
+            original,
+        )
+        outcome = self.store._connection.execute(
+            "SELECT outcome FROM processed_events WHERE provider = ? AND event_id = ?",
+            (original.provider, "evt_missing_fingerprint"),
+        ).fetchone()
+        self.assertEqual(outcome["outcome"], "ambiguous")
+        conflict = self.store._connection.execute(
+            """
+            SELECT payload_sha256
+            FROM event_conflicts
+            WHERE provider = ? AND event_id = ?
+            """,
+            (original.provider, "evt_missing_fingerprint"),
+        ).fetchone()
+        self.assertIsNone(conflict["payload_sha256"])
+
     def test_conflicting_duplicate_event_type_is_ambiguous(self) -> None:
         original = subscription()
         self.store.apply_provider_event(event("evt_type_conflict", original))
