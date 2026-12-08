@@ -106,6 +106,38 @@ class EntitledWorkspaceIntegrationTests(unittest.TestCase):
         with self.assertRaises(PermissionError):
             self.repository.get_workspace("ws_does_not_exist", "user_owner")
 
+    def test_expiry_hides_but_does_not_delete_local_workspace_data(self) -> None:
+        active = EntitledWorkspaceStore(
+            self.repository,
+            SubscriptionFeatureChecker(make_subscription("team")),
+            clock=lambda: NOW,
+        )
+        created = active.create_workspace("user_owner", "Retained workspace", now=NOW)
+
+        expired = EntitledWorkspaceStore(
+            self.repository,
+            SubscriptionFeatureChecker(
+                make_subscription("team", period_end=NOW - timedelta(seconds=1))
+            ),
+            clock=lambda: NOW,
+        )
+        with self.assertRaises(EntitlementDenied):
+            expired.get_workspace(created.workspace_id, "user_owner")
+
+        self.assertEqual(
+            self.repository._connection.execute("SELECT COUNT(*) FROM workspaces").fetchone()[0],
+            1,
+        )
+        restored = EntitledWorkspaceStore(
+            self.repository,
+            SubscriptionFeatureChecker(make_subscription("team")),
+            clock=lambda: NOW,
+        )
+        self.assertEqual(
+            restored.get_workspace(created.workspace_id, "user_owner").name,
+            "Retained workspace",
+        )
+
     def test_paused_subscription_denies_workspace_reads_and_writes(self) -> None:
         checker = SubscriptionFeatureChecker(
             make_subscription("team", status=SubscriptionStatus.PAUSED)
