@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from unittest.mock import patch
 
 from hookstorm_workspaces import (
     RunStatus,
@@ -137,6 +138,22 @@ class WorkspaceStoreTests(unittest.TestCase):
                 "another_user",
                 now=NOW + timedelta(minutes=2),
             )
+
+    def test_url_safe_tokens_may_start_with_underscore_or_hyphen(self) -> None:
+        for index, token in enumerate(("_starts_with_underscore", "-starts-with-hyphen")):
+            with patch("hookstorm_workspaces.store.secrets.token_urlsafe", return_value=token):
+                created = self.store.create_invitation(
+                    self.workspace.workspace_id,
+                    "user_owner",
+                    WorkspaceRole.MEMBER,
+                    now=NOW,
+                )
+            member = self.store.accept_invitation(
+                created.token,
+                f"user_token_{index}",
+                now=NOW + timedelta(minutes=1),
+            )
+            self.assertEqual(member.role, WorkspaceRole.MEMBER)
 
     def test_expired_invitation_is_rejected(self) -> None:
         created = self.store.create_invitation(
