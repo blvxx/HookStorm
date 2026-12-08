@@ -10,6 +10,7 @@ on:
       - "tests/test_desktop_bundle.py"
       - "tests/test_build_manifest.py"
       - "tests/test_windows_tls_bundle.py"
+      - "tests/test_ui_downloads.py"
       - "scripts/audit_windows_qt_bundle.py"
       - "scripts/create_windows_build_manifest.py"
       - "scripts/prepare_windows_tls_bundle.py"
@@ -44,7 +45,7 @@ jobs:
 
       - name: Run desktop lifecycle and package smoke tests
         run: |
-          python -m pytest tests/test_desktop.py tests/test_desktop_bundle.py tests/test_build_manifest.py tests/test_windows_tls_bundle.py tests/test_ui.py -q
+          python -m pytest tests/test_desktop.py tests/test_desktop_bundle.py tests/test_build_manifest.py tests/test_windows_tls_bundle.py tests/test_ui.py tests/test_ui_downloads.py -q
           hookstorm-desktop --version
           hookstorm-desktop --smoke-test
 
