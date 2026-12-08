@@ -72,7 +72,7 @@ class EntitledWorkspaceIntegrationTests(unittest.TestCase):
         self.assertEqual(summary.run_id, "run_001")
         self.assertEqual(
             [item.run_id for item in workspace.list_run_summaries(
-                created.workspace_id, "user_owner", now=NOW
+                created.workspace_id, "user_owner"
             )],
             ["run_001"],
         )
@@ -112,7 +112,7 @@ class EntitledWorkspaceIntegrationTests(unittest.TestCase):
             workspace.create_workspace("user_owner", "Paused team", now=NOW)
 
         with self.assertRaises(EntitlementDenied):
-            workspace.list_projects("ws_unknown", "user_owner", now=NOW)
+            workspace.list_projects("ws_unknown", "user_owner")
 
     def test_shared_run_history_is_a_separate_entitlement(self) -> None:
         class TeamWithoutHistory:
