@@ -3,7 +3,7 @@ from __future__ import annotations
 import sqlite3
 import tempfile
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from hookstorm_subscriptions import (
@@ -17,7 +17,7 @@ from hookstorm_subscriptions import (
 )
 
 
-NOW = datetime(2026, 12, 8, 12, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 8, 12, 0, tzinfo=UTC)
 
 
 def subscription(
