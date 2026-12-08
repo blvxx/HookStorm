@@ -51,7 +51,7 @@ The feature-gated facade accepts the structural `FeatureChecker` protocol; the r
 - Audit events are append-only. Retention, export, erasure, backup, restore and owner-transfer
   workflows are not implemented.
 - No scheduled tests, remote execution, production replay, cloud sync, telemetry, provider SDK,
-  checkout, billing API, identity service or paid-entitlement enforcement exists here.
+  checkout, billing API, identity service or production paid-entitlement enforcement exists here.
 - The Community CLI, local UI, runner, reports and current integrations remain independent and
   usable without this package.
 
