@@ -88,6 +88,9 @@ class ProviderEvent:
     payload_sha256: str | None = None
 
     def __post_init__(self) -> None:
+        if type(self.signature_verified) is not bool:
+            raise TypeError("signature_verified must be a bool")
+
         for name in ("provider", "event_id", "event_type"):
             _validate_identifier(name, getattr(self, name))
 

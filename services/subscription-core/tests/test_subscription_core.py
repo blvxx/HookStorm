@@ -150,6 +150,21 @@ class SubscriptionStoreTests(unittest.TestCase):
             self.store.get_subscription("acct_01", "hookstorm-control-plane")
         )
 
+    def test_provider_event_rejects_non_boolean_signature_flags(self) -> None:
+        for index, flag in enumerate(("true", 1, None)):
+            with self.subTest(flag=flag), self.assertRaisesRegex(
+                TypeError, "signature_verified must be a bool"
+            ):
+                ProviderEvent(
+                    provider="test-provider",
+                    event_id=f"evt_invalid_flag_{index}",
+                    event_type="subscription.updated",
+                    subscription=subscription(),
+                    signature_verified=flag,
+                    received_at=NOW,
+                    payload_sha256="a" * 64,
+                )
+
     def test_duplicate_provider_event_is_idempotent(self) -> None:
         first = self.store.apply_provider_event(event("evt_duplicate", subscription()))
         second = self.store.apply_provider_event(event("evt_duplicate", subscription()))
