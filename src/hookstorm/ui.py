@@ -230,20 +230,32 @@ def create_server(
             if path == "/api/runs":
                 try:
                     self._json(200, {"runs": list_runs(self.server.history_db, limit=30)})
-                except HistoryError as exc:
-                    self._json(500, {"error": str(exc)[:400]})
+                except HistoryError:
+                    logging.getLogger(__name__).exception("Could not read local run history")
+                    self._json(
+                        500,
+                        {"error": "Local run history is unavailable. Check the history database and file permissions, then try again."},
+                    )
                 return
             if path == "/api/investigations":
                 try:
                     self._json(200, {"investigations": list_investigations(self.server.history_db)})
-                except HistoryError as exc:
-                    self._json(500, {"error": str(exc)[:400]})
+                except HistoryError:
+                    logging.getLogger(__name__).exception("Could not read local investigation history")
+                    self._json(
+                        500,
+                        {"error": "Local investigation history is unavailable. Check the history database and file permissions, then try again."},
+                    )
                 return
             if path == "/api/recurring-findings":
                 try:
                     self._json(200, recurring_investigation_findings(self.server.history_db))
-                except HistoryError as exc:
-                    self._json(500, {"error": str(exc)[:400]})
+                except HistoryError:
+                    logging.getLogger(__name__).exception("Could not read recurring findings from local history")
+                    self._json(
+                        500,
+                        {"error": "Recurring findings could not be loaded from local history. Check the history database and file permissions, then try again."},
+                    )
                 return
             investigation_prefix = "/api/investigations/"
             if path.startswith(investigation_prefix):
