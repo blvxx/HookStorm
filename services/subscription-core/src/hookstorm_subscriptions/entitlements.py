@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from .catalog import PLANS
 from .models import Subscription, SubscriptionStatus
@@ -22,7 +22,7 @@ def enabled_features(
     if subscription is None:
         return frozenset()
 
-    current_time = now or datetime.now(timezone.utc)
+    current_time = now or datetime.now(UTC)
     if current_time.tzinfo is None or current_time.utcoffset() is None:
         raise ValueError("now must be timezone-aware")
 
