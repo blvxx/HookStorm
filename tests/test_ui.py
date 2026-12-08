@@ -805,6 +805,84 @@ def test_local_ui_history_api_does_not_expose_database_errors(
     assert "/private/hookstorm/" not in json.dumps(response)
 
 
+def test_local_ui_run_history_save_error_does_not_expose_database_details(
+    ui_server, tmp_path, monkeypatch
+) -> None:
+    _write_scenario(tmp_path)
+    server, base_url = ui_server
+    private_detail = "/private/hookstorm/history.sqlite3: disk I/O error"
+
+    async def fake_run_scenario(*_args, **_kwargs):
+        return {"run_id": "run_history_save_error"}
+
+    def fail_history_save(*_args, **_kwargs):
+        raise HistoryError(f"Cannot save run to HookStorm history: {private_detail}")
+
+    monkeypatch.setattr("hookstorm.ui.run_scenario", fake_run_scenario)
+    monkeypatch.setattr("hookstorm.ui.save_run", fail_history_save)
+    request = Request(
+        base_url + "/api/runs",
+        data=json.dumps(
+            {"scenario": "local.yaml", "target": "http://127.0.0.1:8000/webhook"}
+        ).encode("utf-8"),
+        headers={
+            "Origin": f"http://127.0.0.1:{server.server_port}",
+            "Content-Type": "application/json",
+            "X-HookStorm-Request": "1",
+        },
+    )
+
+    with pytest.raises(HTTPError) as error:
+        urlopen(request, timeout=5)
+
+    assert error.value.code == 500
+    response = json.loads(error.value.read().decode("utf-8"))
+    assert response == {
+        "error": (
+            "The run finished, but its result could not be saved to local history. "
+            "Check the history database and file permissions, then inspect receiver "
+            "state before retrying."
+        )
+    }
+    assert private_detail not in json.dumps(response)
+
+
+def test_local_ui_investigation_compare_error_does_not_expose_database_details(
+    ui_server, monkeypatch
+) -> None:
+    server, base_url = ui_server
+    private_detail = "/private/hookstorm/history.sqlite3: database is malformed"
+
+    def fail_compare(*_args, **_kwargs):
+        raise HistoryError(f"Cannot read HookStorm history: {private_detail}")
+
+    monkeypatch.setattr("hookstorm.ui.compare_investigations", fail_compare)
+    request = Request(
+        base_url + "/api/investigations/compare",
+        data=json.dumps(
+            {"baseline_id": "baseline_001", "current_id": "current_001"}
+        ).encode("utf-8"),
+        headers={
+            "Origin": f"http://127.0.0.1:{server.server_port}",
+            "Content-Type": "application/json",
+            "X-HookStorm-Request": "1",
+        },
+    )
+
+    with pytest.raises(HTTPError) as error:
+        urlopen(request, timeout=5)
+
+    assert error.value.code == 500
+    response = json.loads(error.value.read().decode("utf-8"))
+    assert response == {
+        "error": (
+            "The selected investigations could not be compared because local history "
+            "is unavailable. Check the history database and file permissions, then try again."
+        )
+    }
+    assert private_detail not in json.dumps(response)
+
+
 def test_local_ui_runs_scenario_through_core_and_reads_sanitized_history(
     ui_server, tmp_path, receiver
 ) -> None:
