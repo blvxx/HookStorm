@@ -1,0 +1,176 @@
+# Windows desktop artifact inventory — 8 December 2026
+
+**Purpose:** record what the current PyInstaller Windows artifact actually distributes, so the Qt/PySide licensing and packaging gate is based on observed files rather than only `pyproject.toml`.
+
+**Result:** artifact inspection completed; Gate 0 remains open. This inventory is not legal advice and does not establish which license option was selected for every Qt or third-party component.
+
+## 1. Artifact provenance
+
+| Field | Observed value |
+|---|---|
+| GitHub Actions workflow | [Windows Desktop Build](../.github/workflows/windows-desktop.yml) |
+| Workflow run | [47964408288](https://github.com/blvxx/HookStorm/actions/runs/47964408288) |
+| Source branch / commit | `investigation/confirmed-facts-provenance-20261208` / `4290ee915ee77d57cd97e19fd110f85dbc1c5fa0` |
+| Package version embedded in app | `0.1.0a5` |
+| Artifact name / ID | `HookStorm-Windows-Desktop` / `16124924622` |
+| Artifact SHA-256 | `d2d9c0d1532d43a26adeacc00be410a8ec0f61c61607c0e5014f96181e02be06` |
+| ZIP size | 461,528,784 bytes (about 440 MiB) |
+| ZIP entries | 4,111 |
+| Installer | `installer/HookStorm-Setup-0.1.0a5.exe` — 183,572,501 bytes |
+| Main executable | `HookStorm/HookStorm.exe` — 8,405,196 bytes |
+
+The artifact was a CI review build, not a public desktop release. Its contents can expire under GitHub Actions artifact retention.
+
+## 2. Build and runtime import boundary
+
+The workflow uses:
+
+```powershell
+python -m PyInstaller --noconfirm --clean --windowed --onedir --name HookStorm --collect-all PySide6 --collect-all shiboken6 --collect-all hookstorm packaging/desktop_entry.py
+```
+
+The desktop entry point imports these Qt APIs directly:
+
+- `PySide6.QtCore`
+- `PySide6.QtWebEngineCore`
+- `PySide6.QtWebEngineWidgets`
+- `PySide6.QtWidgets`
+
+That import list is not the same as the distributable inventory. The broad `--collect-all PySide6` rule copies substantially more Qt modules and plugins than the four direct import namespaces.
+
+## 3. Observed PySide / Qt inventory
+
+The archive contains these package metadata versions:
+
+| Distribution | Version | Metadata license expression |
+|---|---:|---|
+| PySide6_Addons | 6.12.1 | `LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only` |
+| PySide6_Essentials | 6.12.1 | `LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only` |
+| PySide6_Pdf | 6.12.1.140 | `LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only` |
+| PySide6_WebEngine | 6.12.1.140 | `LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only` |
+| shiboken6 | 6.12.1 | `LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only` |
+
+Observed counts in `HookStorm/_internal`:
+
+- 61 Qt Python extension modules (`.pyd` files).
+- 152 Qt runtime DLLs matching `Qt6*.dll`.
+- 76 DLLs under `PySide6/plugins/`, spread across 25 plugin categories.
+- 104 DLLs under `PySide6/qml/`.
+- Additional Qt WebEngine resources, locale packs, tools, helper processes, and platform libraries.
+
+The 61 Python extension module names are:
+
+```text
+Qt3DAnimation, Qt3DCore, Qt3DExtras, Qt3DInput, Qt3DLogic, Qt3DRender,
+QtAxContainer, QtBluetooth, QtCanvasPainter, QtCharts, QtConcurrent,
+QtCore, QtDataVisualization, QtDBus, QtDesigner, QtGraphs, QtGraphsWidgets,
+QtGui, QtHelp, QtHttpServer, QtLabsStyleKit, QtLocation, QtMultimedia,
+QtMultimediaWidgets, QtNetwork, QtNetworkAuth, QtNfc, QtOpenGL,
+QtOpenGLWidgets, QtPdf, QtPdfWidgets, QtPositioning, QtPrintSupport,
+QtQml, QtQmlFeatures, QtQuick, QtQuick3D, QtQuickControls2, QtQuickTest,
+QtQuickWidgets, QtRemoteObjects, QtScxml, QtSensors, QtSerialBus,
+QtSerialPort, QtSpatialAudio, QtSql, QtStateMachine, QtSvg, QtSvgWidgets,
+QtTest, QtTextToSpeech, QtUiTools, QtWebChannel, QtWebEngineCore,
+QtWebEngineQuick, QtWebEngineWidgets, QtWebSockets, QtWebView, QtWidgets,
+QtXml
+```
+
+### 3.1 GPL-only module overlap in the observed archive
+
+The current Qt 6.12 licensing page identifies a set of modules that are GPLv3-only in the open-source distribution. The following entries from that list are present in this artifact:
+
+| Qt module named by Qt | Observed artifact evidence |
+|---|---|
+| Qt Canvas Painter | `QtCanvasPainter.pyd`, `Qt6CanvasPainter.dll` |
+| Qt Graphs | `QtGraphs.pyd`, `QtGraphsWidgets.pyd`, `Qt6Graphs.dll`, `Qt6GraphsWidgets.dll` |
+| Qt HTTP Server | `QtHttpServer.pyd`, `Qt6HttpServer.dll` |
+| Qt Lottie Animation | `Qt6Lottie.dll`, `plugins/vectorimageformats/qlottievectorimage.dll` |
+| Qt Network Authorization | `QtNetworkAuth.pyd`, `Qt6NetworkAuth.dll` |
+| Qt QML Compiler | `Qt6QmlCompiler.dll` |
+| Qt Quick 3D | `QtQuick3D.pyd` and `Qt6Quick3D*.dll` runtime libraries |
+| Qt Quick 3D Physics | `Qt6Quick3DPhysics.dll` |
+| Qt Quick Timeline | `Qt6QuickTimeline.dll` |
+| Qt Virtual Keyboard | `Qt6VirtualKeyboard.dll`, `Qt6VirtualKeyboardQml.dll`, `plugins/platforminputcontexts/qtvirtualkeyboardplugin.dll` |
+
+This establishes that GPL-listed components are **packaged** by the current broad collection rule. It does not establish that HookStorm imports or executes each component at runtime. Packaging an unused binary still requires a distribution-license review; do not assume that unused files can be ignored.
+
+The following other modules from the Qt 6.12 GPL-only list were not observed by filename in this artifact: Qt CoAP, Qt GRPC, Qt MQTT, and Qt Wayland Compositor. This is a package-file observation, not a guarantee about future builds.
+
+## 4. Plugin inventory
+
+The 76 DLLs below the regular Qt plugin directory are distributed in these categories:
+
+| Category | DLL count |
+|---|---:|
+| assetimporters | 1 |
+| canbus | 6 |
+| designer | 4 |
+| generic | 1 |
+| geometryloaders | 2 |
+| geoservices | 2 |
+| iconengines | 1 |
+| imageformats | 10 |
+| multimedia | 2 |
+| networkinformation | 1 |
+| platforminputcontexts | 1 |
+| platforms | 4 |
+| position | 3 |
+| qmltooling | 13 |
+| renderers | 2 |
+| renderplugins | 1 |
+| sceneparsers | 3 |
+| scxmldatamodel | 1 |
+| sensors | 2 |
+| sqldrivers | 6 |
+| styles | 1 |
+| texttospeech | 3 |
+| tls | 3 |
+| vectorimageformats | 1 |
+| webview | 2 |
+| **Total** | **76** |
+
+The QML subtree contains another 104 DLLs, including Quick 3D, WebEngine, virtual keyboard, and other QML extension plugins. The next packaging review must identify the minimal runtime plugin set rather than carrying every installed QML plugin by default.
+
+## 5. Other material native components observed
+
+- `Qt6WebEngineCore.dll` — 204,218,168 bytes.
+- Qt WebEngine resource packs — about 101 MiB total under `PySide6/resources/`.
+- Qt locale and translation assets — about 59 MiB under `PySide6/translations/`.
+- `QtWebEngineProcess.exe` — helper process included.
+- FFmpeg-related files include `avcodec-63.dll`, `avformat-63.dll`, `avutil-61.dll`, `swresample-7.dll`, `swscale-10.dll`, and the Qt FFmpeg multimedia plugin.
+- The archive also contains developer-oriented Qt tools such as Assistant, Designer, Linguist and QML tools; their inclusion is not shown to be required by the HookStorm desktop runtime.
+
+Qt's own guidance notes that Qt WebEngine/Chromium and FFmpeg contain separate third-party licensing obligations, including LGPLv2.1-covered components in relevant distributions. They need a release-specific review even if a commercial Qt package is later selected.
+
+## 6. License and notices evidence in this artifact
+
+The Qt package metadata contains the dual-license expression shown above. Five Qt/Shiboken distributions include a `LicenseRef-Qt-Commercial.txt` pointer explaining that commercial licensees must follow their written agreement. The presence of that text is **not proof** that HookStorm has a valid commercial Qt license.
+
+The archive's distribution metadata includes license files for HookStorm, Click and Pluggy, plus the five Qt commercial-license reference files. No full LGPL/GPL license text was found among the packaged `dist-info/licenses` files inspected. Therefore, the artifact is not yet demonstrated to contain the license copy, source availability information, relinking/replacement instructions, and third-party notices that would be needed for an LGPL route.
+
+The workflow installs the desktop extra with ordinary `pip install -e ".[desktop]"`; it does not show the use of Qt's Commercial Edition package source or a Qt commercial license entitlement.
+
+## 7. Gate 0 decision and next actions
+
+**Gate status: OPEN.** The artifact inventory is now evidenced, but neither an LGPL-compliant distribution path nor a commercial Qt license has been approved. No paid/proprietary desktop binary should be published from this workflow in its current state.
+
+| Priority | Remaining action |
+|---|---|
+| P0 | Decide the intended license route for the desktop binary: GPL-compatible open-source distribution, LGPL-compliant distribution, or the appropriate Qt Commercial Edition. Obtain qualified legal review where needed. |
+| P0 | Build a focused PyInstaller configuration that collects only the required Qt bindings, Qt runtime DLLs, WebEngine resources, and plugins. Confirm no GPL-only Qt modules remain unless the selected license route allows them. |
+| P0 | Rebuild and compare the artifact; run packaged executable, WebEngine, report-download, clean-install, upgrade, and uninstall smoke tests on a clean Windows profile. |
+| P1 | Produce a per-component dependency/SBOM inventory for Qt, Chromium, FFmpeg, OpenSSL, image codecs, Python packages, and installer tooling. |
+| P1 | Add the full license texts, third-party notices, source/relinking instructions, and any installation information required by the chosen license route. |
+| P1 | Re-check the Inno Setup terms and the actual number of concurrent CI compiler users before production installer distribution. |
+
+This audit records packaged files and upstream documentation. It does not determine legal compatibility for the entire HookStorm work or substitute for legal advice.
+
+## 8. References
+
+- [Qt 6.12 licensing and GPL-only module list](https://doc.qt.io/qt-6/licensing.html)
+- [Qt for Python commercial-use guidance](https://doc.qt.io/qtforpython-6/commercial/index.html)
+- [Qt LGPL/GPL obligations](https://www.qt.io/development/open-source-lgpl-obligations)
+- [Qt Open Source Licensing FAQ — LGPL and third-party components](https://www.qt.io/faq/qt-open-source-licensing)
+- [Windows desktop artifact run 47964408288](https://github.com/blvxx/HookStorm/actions/runs/47964408288)
+- [Windows desktop workflow](../.github/workflows/windows-desktop.yml)
+- [Desktop entry point](../src/hookstorm/desktop.py)
