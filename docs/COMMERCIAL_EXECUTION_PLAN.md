@@ -18,6 +18,8 @@ Use these documents together; do not create a competing roadmap:
 | [LICENSING.md](LICENSING.md) | Existing MIT rights, contribution policy, and restrictions on future proprietary work |
 | [LICENSING_AUDIT.md](LICENSING_AUDIT.md) | Preliminary rights/dependency review and unresolved distribution checks |
 | [user-validation.md](user-validation.md) | Independent tester experiment, interview questions, evidence record |
+| [PAID_PRODUCT_SPEC.md](PAID_PRODUCT_SPEC.md) | Proposed Pro / Team / Enterprise value and release sequence |
+| [SUBSCRIPTIONS_ARCHITECTURE.md](SUBSCRIPTIONS_ARCHITECTURE.md) | Provider-neutral subscription design and local prototype boundaries |
 | [launch-plan.md](launch-plan.md) | Public communication and launch preparation |
 
 If documents appear to conflict, ROADMAP.md controls engineering phase order; LICENSING.md controls the repository's stated licensing boundaries; this plan controls the commercial gate sequence. Do not silently override another document—propose a reviewed change.
@@ -155,7 +157,9 @@ Only after Gate 1 passes:
 
 ### Gate 3 — product, security and operations design
 
-**Current status: BLOCKED by Gates 0–2.**
+**Current status: BLOCKED for hosted/production functionality by Gates 0–2.**
+
+**Owner-authorized narrow exception:** a local-only, provider-neutral subscription-domain prototype may be developed in `services/subscription-core/`. It is public MIT code, contains no provider connection, checkout, customer identity service or public endpoint, and stores only opaque IDs plus allowlisted subscription metadata. It does not pass Gate 0, Gate 1, Gate 2 or Gate 3, and must not be used to provision real customers.
 
 Before implementing hosted or proprietary functionality:
 
@@ -169,7 +173,7 @@ Before implementing hosted or proprietary functionality:
 - [ ] Make telemetry explicit, opt-in and separately reviewed; never add hidden telemetry to Community.
 - [ ] Keep customer payloads, response bodies, authorization headers and secrets out of hosted systems by default.
 
-No cloud sync, centralized run history, scheduled remote testing or customer-data ingestion is authorized by this plan alone.
+No cloud sync, centralized run history, scheduled remote testing or customer-data ingestion is authorized by this plan alone. Live/sandbox payment-provider connections, checkout, public billing endpoints and production entitlement enforcement remain blocked until provider eligibility and the applicable legal/security gates are approved.
 
 ### Gate 4 — limited paid pilot
 
@@ -229,7 +233,7 @@ Every AI agent working on HookStorm must:
 
 ### Immediate next action
 
-The next commercial milestone is **Gate 1 preparation and execution**, while the engineering roadmap and Gate 0 rights work continue in parallel. Gate 0 must pass before proprietary distribution, dual-licensing promises, or a paid desktop binary; it does not block testing the existing MIT Community product. Run the existing two-week validation experiment in user-validation.md with synthetic data and record evidence. Do not build Pro/SaaS features or invent pricing to make the project appear more commercial.
+The next commercial milestone remains **Gate 1 preparation and execution**, while the engineering roadmap and Gate 0 rights work continue in parallel. The local-only subscription-core prototype is an owner-authorized technical foundation, not a passed gate or a released paid feature. Gate 0 must pass before proprietary distribution, dual-licensing promises, or a paid desktop binary; it does not block testing the existing MIT Community product. Run the existing two-week validation experiment in user-validation.md with synthetic data and record evidence. Do not build hosted Pro/SaaS functionality or invent pricing before the evidence gates.
 
 Active GitHub trackers: [#201 — Windows Qt bundle and distribution audit](https://github.com/blvxx/HookStorm/issues/201) and [#202 — independent user validation](https://github.com/blvxx/HookStorm/issues/202).
 
@@ -242,10 +246,13 @@ Active GitHub trackers: [#201 — Windows Qt bundle and distribution audit](http
 - Gate 0 remains open; the licensing audit still lists unresolved provenance, Qt/Inno Setup, transitive dependency, SBOM and notices work.
 - Gate 1 remains unpassed; independent demand is not demonstrated in the validation record.
 - Gates 2–4 remain blocked. No paid tier, price, hosted service, customer adoption or revenue is claimed.
-- This change records the process and current evidence only; it does not mark a commercial gate as passed.
+- A local-only subscription domain prototype and paid-product specification are available in the feature branch; they do not represent live billing, provider integration, production enforcement or a passed commercial gate.
+- This work records technical groundwork only; it does not mark a commercial gate as passed.
 
 ## 10. References
 
+- [Paid product specification](PAID_PRODUCT_SPEC.md)
+- [Subscriptions architecture](SUBSCRIPTIONS_ARCHITECTURE.md)
 - [Product roadmap](ROADMAP.md)
 - [Commercial strategy](COMMERCIAL_STRATEGY.md)
 - [Licensing and contributor rights](LICENSING.md)
