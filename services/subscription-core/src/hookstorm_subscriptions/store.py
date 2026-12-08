@@ -150,9 +150,14 @@ class SQLiteSubscriptionStore:
                             "Event ID has a recorded conflict and remains ambiguous until upstream reconciliation.",
                         )
 
+                    same_fingerprint = (
+                        existing_event["payload_sha256"] is not None
+                        and event.payload_sha256 is not None
+                        and existing_event["payload_sha256"] == event.payload_sha256
+                    )
                     same_metadata = (
                         existing_event["event_type"] == event.event_type
-                        and existing_event["payload_sha256"] == event.payload_sha256
+                        and same_fingerprint
                     )
                     if not same_metadata:
                         self._connection.execute(
