@@ -7,7 +7,6 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 
-
 _CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
 
 
