@@ -80,7 +80,7 @@ class EntitledWorkspaceStore:
         @wraps(operation)
         def guarded(*args: Any, **kwargs: Any) -> Any:
             now = kwargs.get("now")
-            if not self._feature_checker.has_feature(feature, now=now):
+            if self._feature_checker.has_feature(feature, now=now) is not True:
                 raise EntitlementDenied(feature)
             return operation(*args, **kwargs)
 
