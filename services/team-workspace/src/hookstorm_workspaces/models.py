@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 
-_OPAQUE_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}\\Z")\n_EMAIL_RE = re.compile(r"\\b[^\\s@]+@[^\\s@]+\\.[^\\s@]+\\b")\n_URL_RE = re.compile(r"(?i)(?:https?://|www\\.)")\n_CONTROL_RE = re.compile(r"[\\x00-\\x1f\\x7f]")
+_OPAQUE_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z"),_EMAIL_RE = re.compile(r"\b[^\s@]+@[^\s@]+\.[^\s@]+\b"),_URL_RE = re.compile(r"(?i)(?:https?://|www\.)"),_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
 
 
 class WorkspaceStatus(StrEnum):
