@@ -8,7 +8,7 @@
 
 > Этот документ — источник истины для приоритетов и фаз развития HookStorm. Он описывает целевое состояние и критерии завершения, а не утверждает, что запланированные возможности уже реализованы. Фактическое состояние каждой задачи должно подтверждаться кодом, тестами, CI и/или опубликованным релизом.
 
-Операционный порядок коммерциализации: [COMMERCIAL_EXECUTION_PLAN.ru.md](COMMERCIAL_EXECUTION_PLAN.ru.md) (English: [COMMERCIAL_EXECUTION_PLAN.md](COMMERCIAL_EXECUTION_PLAN.md)). Общие правила для AI-агентов: [AGENTS.md](../AGENTS.md).
+Операционный порядок коммерциализации: [COMMERCIAL_EXECUTION_PLAN.ru.md](COMMERCIAL_EXECUTION_PLAN.ru.md) (English: [COMMERCIAL_EXECUTION_PLAN.md](COMMERCIAL_EXECUTION_PLAN.md)). Спецификация платного продукта: [PAID_PRODUCT_SPEC.md](PAID_PRODUCT_SPEC.md); архитектура подписок: [SUBSCRIPTIONS_ARCHITECTURE.md](SUBSCRIPTIONS_ARCHITECTURE.md). Общие правила для AI-агентов: [AGENTS.md](../AGENTS.md).
 
 ## 1. Видение продукта
 
