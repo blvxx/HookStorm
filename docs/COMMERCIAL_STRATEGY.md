@@ -121,6 +121,10 @@ Before any proprietary add-on or commercial distribution:
 - decide how future contributions will be accepted;
 - obtain qualified legal review where ownership or licensing is unclear.
 
+
+
+The initial repository review is recorded in [LICENSING_AUDIT.md](LICENSING_AUDIT.md). It found no external human contributor in the visible GitHub commit/PR metadata reviewed, but this is not a legal chain-of-title opinion. It also identified open desktop-distribution checks for PySide6/Qt and Inno Setup, and an incomplete transitive dependency/SBOM inventory. Gate 0 remains open until the P0 items in that audit are resolved.
+
 Do not change the existing MIT license or copyright notices as a shortcut.
 
 ### Gate 1 — independent user validation
