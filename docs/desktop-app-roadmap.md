@@ -140,3 +140,7 @@ The MVP must not silently run tests against production, expose the local service
 - No cloud sync, team workspace, remote receiver management, or production webhook relay in the first desktop release.
 - Do not build a new frontend framework before validating the existing local UI with first-time users.
 - Keep CLI and CI use fully supported; the desktop app is an additional interface, not a replacement.
+
+### Windows TLS packaging policy
+
+The Windows desktop candidate keeps Qt's native Schannel TLS backend (`qschannelbackend.dll`) and does not bundle Qt's optional OpenSSL backend. The desktop UI is local-only; remote webhook execution remains in the Python core/CLI. Python's own OpenSSL 3.0.16 runtime DLLs are retained for CPython's `_ssl` and `_hashlib` extensions. The build removes only `qopensslbackend.dll` and the extra Qt OpenSSL x64 DLL pair, then verifies the packaged Schannel backend and launches the frozen UI/report-download smoke test. This packaging change must pass a clean Windows build before it is treated as accepted release behavior.
