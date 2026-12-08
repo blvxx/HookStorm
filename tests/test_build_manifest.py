@@ -17,6 +17,7 @@ SPEC.loader.exec_module(MANIFEST_MODULE)
 create_manifest = MANIFEST_MODULE.create_manifest
 main = MANIFEST_MODULE.main
 
+
 def _assert_value_error(action, expected_message: str) -> None:
     try:
         action()
