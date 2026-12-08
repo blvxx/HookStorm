@@ -1,0 +1,220 @@
+from __future__ import annotations
+
+import sqlite3
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from hookstorm_subscriptions import (
+    ApplyStatus,
+    ProviderEvent,
+    SQLiteSubscriptionStore,
+    Subscription,
+    SubscriptionStatus,
+    enabled_features,
+    has_feature,
+)
+
+
+NOW = datetime(2026, 12, 8, 12, 0, tzinfo=timezone.utc)
+
+
+def subscription(
+    *,
+    status: SubscriptionStatus = SubscriptionStatus.ACTIVE,
+    updated_at: datetime = NOW,
+    period_end: datetime = NOW + timedelta(days=30),
+    plan_id: str = "team",
+    grace_end: datetime | None = None,
+    provider: str = "test-provider",
+) -> Subscription:
+    return Subscription(
+        account_id="acct_01",
+        product_id="hookstorm-control-plane",
+        provider=provider,
+        provider_subscription_id="sub_01",
+        plan_id=plan_id,
+        status=status,
+        provider_updated_at=updated_at,
+        current_period_starts_at=NOW - timedelta(days=1),
+        current_period_ends_at=period_end,
+        grace_period_ends_at=grace_end,
+    )
+
+
+def event(
+    event_id: str,
+    snapshot: Subscription,
+    *,
+    signature_verified: bool = True,
+    event_type: str = "subscription.updated",
+) -> ProviderEvent:
+    return ProviderEvent(
+        provider=snapshot.provider,
+        event_id=event_id,
+        event_type=event_type,
+        subscription=snapshot,
+        signature_verified=signature_verified,
+        received_at=NOW,
+        payload_sha256="a" * 64,
+    )
+
+
+class EntitlementTests(unittest.TestCase):
+    def test_active_plan_grants_only_declared_features(self) -> None:
+        current = subscription()
+        features = enabled_features(current, now=NOW)
+        self.assertIn("team_workspaces", features)
+        self.assertIn("shared_run_history", features)
+        self.assertNotIn("sso", features)
+        self.assertFalse(has_feature(current, "feature-that-does-not-exist", now=NOW))
+
+    def test_expired_active_subscription_fails_closed(self) -> None:
+        current = subscription(period_end=NOW - timedelta(seconds=1))
+        self.assertEqual(enabled_features(current, now=NOW), frozenset())
+
+    def test_past_due_obeys_configured_grace_end(self) -> None:
+        allowed = subscription(
+            status=SubscriptionStatus.PAST_DUE,
+            grace_end=NOW + timedelta(days=2),
+        )
+        denied = subscription(
+            status=SubscriptionStatus.PAST_DUE,
+            grace_end=NOW - timedelta(seconds=1),
+        )
+        self.assertTrue(has_feature(allowed, "team_workspaces", now=NOW))
+        self.assertFalse(has_feature(denied, "team_workspaces", now=NOW))
+
+    def test_canceled_subscription_remains_valid_only_until_period_end(self) -> None:
+        current = subscription(
+            status=SubscriptionStatus.CANCELED,
+            period_end=NOW + timedelta(hours=1),
+        )
+        expired = subscription(
+            status=SubscriptionStatus.CANCELED,
+            period_end=NOW - timedelta(seconds=1),
+        )
+        self.assertTrue(has_feature(current, "team_workspaces", now=NOW))
+        self.assertFalse(has_feature(expired, "team_workspaces", now=NOW))
+
+    def test_paused_unpaid_expired_and_unknown_plans_grant_nothing(self) -> None:
+        for status in (
+            SubscriptionStatus.PAUSED,
+            SubscriptionStatus.UNPAID,
+            SubscriptionStatus.EXPIRED,
+        ):
+            self.assertEqual(
+                enabled_features(subscription(status=status), now=NOW),
+                frozenset(),
+            )
+        self.assertEqual(
+            enabled_features(subscription(plan_id="unknown-plan"), now=NOW),
+            frozenset(),
+        )
+
+    def test_missing_period_end_fails_closed(self) -> None:
+        current = subscription()
+        current = Subscription(
+            account_id=current.account_id,
+            product_id=current.product_id,
+            provider=current.provider,
+            provider_subscription_id=current.provider_subscription_id,
+            plan_id=current.plan_id,
+            status=current.status,
+            provider_updated_at=current.provider_updated_at,
+        )
+        self.assertEqual(enabled_features(current, now=NOW), frozenset())
+
+
+class SubscriptionStoreTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.store = SQLiteSubscriptionStore()
+
+    def tearDown(self) -> None:
+        self.store.close()
+
+    def test_applies_verified_event_and_reads_back_snapshot(self) -> None:
+        result = self.store.apply_provider_event(event("evt_1", subscription()))
+        self.assertEqual(result.status, ApplyStatus.APPLIED)
+        self.assertEqual(
+            self.store.get_subscription("acct_01", "hookstorm-control-plane"),
+            subscription(),
+        )
+
+    def test_rejects_unverified_event(self) -> None:
+        with self.assertRaisesRegex(ValueError, "signature-verified"):
+            self.store.apply_provider_event(
+                event("evt_unverified", subscription(), signature_verified=False)
+            )
+        self.assertIsNone(
+            self.store.get_subscription("acct_01", "hookstorm-control-plane")
+        )
+
+    def test_duplicate_provider_event_is_idempotent(self) -> None:
+        first = self.store.apply_provider_event(event("evt_duplicate", subscription()))
+        second = self.store.apply_provider_event(event("evt_duplicate", subscription()))
+        self.assertEqual(first.status, ApplyStatus.APPLIED)
+        self.assertEqual(second.status, ApplyStatus.DUPLICATE)
+
+    def test_older_snapshot_cannot_overwrite_newer_state(self) -> None:
+        newer = subscription(
+            status=SubscriptionStatus.ACTIVE,
+            updated_at=NOW,
+            plan_id="team",
+        )
+        older = subscription(
+            status=SubscriptionStatus.PAST_DUE,
+            updated_at=NOW - timedelta(minutes=5),
+            plan_id="pro",
+        )
+        self.store.apply_provider_event(event("evt_newer", newer))
+        result = self.store.apply_provider_event(event("evt_older", older))
+        self.assertEqual(result.status, ApplyStatus.STALE)
+        stored = self.store.get_subscription("acct_01", "hookstorm-control-plane")
+        self.assertEqual(stored.status, SubscriptionStatus.ACTIVE)
+        self.assertEqual(stored.plan_id, "team")
+
+    def test_conflicting_equal_timestamp_is_not_guessed(self) -> None:
+        active = subscription(status=SubscriptionStatus.ACTIVE, updated_at=NOW)
+        paused = subscription(status=SubscriptionStatus.PAUSED, updated_at=NOW)
+        self.store.apply_provider_event(event("evt_equal_a", active))
+        result = self.store.apply_provider_event(event("evt_equal_b", paused))
+        self.assertEqual(result.status, ApplyStatus.AMBIGUOUS)
+        stored = self.store.get_subscription("acct_01", "hookstorm-control-plane")
+        self.assertEqual(stored.status, SubscriptionStatus.ACTIVE)
+
+    def test_matching_equal_timestamp_is_unchanged(self) -> None:
+        current = subscription()
+        self.store.apply_provider_event(event("evt_same_a", current))
+        result = self.store.apply_provider_event(event("evt_same_b", current))
+        self.assertEqual(result.status, ApplyStatus.UNCHANGED)
+
+    def test_provider_change_requires_explicit_migration(self) -> None:
+        current = subscription()
+        self.store.apply_provider_event(event("evt_provider_a", current))
+        changed_provider = subscription(provider="different-provider")
+        with self.assertRaisesRegex(ValueError, "explicit migration"):
+            self.store.apply_provider_event(event("evt_provider_b", changed_provider))
+        stored = self.store.get_subscription("acct_01", "hookstorm-control-plane")
+        self.assertEqual(stored.provider, "test-provider")
+
+    def test_event_table_never_stores_raw_payload(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "billing.sqlite3"
+            with SQLiteSubscriptionStore(database) as store:
+                store.apply_provider_event(event("evt_metadata_only", subscription()))
+            connection = sqlite3.connect(database)
+            try:
+                columns = {
+                    row[1] for row in connection.execute("PRAGMA table_info(processed_events)")
+                }
+                self.assertNotIn("payload", columns)
+                self.assertNotIn("raw_body", columns)
+                self.assertIn("payload_sha256", columns)
+            finally:
+                connection.close()
+
+
+if __name__ == "__main__":
+    unittest.main()
