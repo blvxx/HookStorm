@@ -14,7 +14,6 @@ from threading import RLock
 
 from .models import ApplyResult, ApplyStatus, ProviderEvent, Subscription, SubscriptionStatus
 
-
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS subscriptions (
     account_id TEXT NOT NULL,
