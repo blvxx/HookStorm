@@ -11,9 +11,9 @@ This file is the repository-level operating guide for every AI coding agent and 
 5. `docs/WORKSPACE_ANALYTICS_UX_SPEC.md` and `docs/ACCOUNT_IDENTITY_ARCHITECTURE.md` — design-only UX and tenant-security proposals; they do not authorize implementation or change commercial gate status.
 6. `docs/LICENSING.md` — current MIT position, contributor-rights limits, and rules for any future proprietary work.
 7. `docs/LICENSING_AUDIT.md` — dated preliminary repository audit, its evidence, desktop licensing concerns, and unresolved checks.
-6. `docs/architecture.md` — current architecture and security boundaries.
-7. The relevant module documentation and tests before changing behavior.
-8. `CONTRIBUTING.md` for repository conventions.
+8. `docs/architecture.md` — current architecture and security boundaries.
+9. The relevant module documentation and tests before changing behavior.
+10. `CONTRIBUTING.md` for repository conventions.
 
 The roadmap is the single source of truth for engineering priorities and phase order. Commercial strategy does not authorize skipping roadmap gates or starting a hosted service. The licensing document does not itself grant ownership or relicense any code.
 
