@@ -1,7 +1,6 @@
 """HookStorm local Team workspace domain prototype."""
 
 from .access import EntitledWorkspaceStore, EntitlementDenied, FeatureChecker
-from .personal import EntitledPersonalWorkspaceStore, PersonalWorkspaceDenied
 from .models import (
     AuditEvent,
     CreatedInvitation,
@@ -14,6 +13,7 @@ from .models import (
     WorkspaceRole,
     WorkspaceStatus,
 )
+from .personal import EntitledPersonalWorkspaceStore, PersonalWorkspaceDenied
 from .store import SQLiteWorkspaceStore
 
 __all__ = [
