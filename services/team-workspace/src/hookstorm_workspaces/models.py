@@ -1,4 +1,4 @@
-""""Immutable domain models for the local Team workspace prototype."""
+"""Immutable domain models for the local Team workspace prototype."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from datetime import datetime
 from enum import StrEnum
 
 
-_CONTROL_RE = re.compile(r"[\\x00-\\x1f\\x7f]")
+_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
 
 
 class WorkspaceStatus(StrEnum):
