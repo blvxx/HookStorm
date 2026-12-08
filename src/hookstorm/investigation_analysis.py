@@ -506,7 +506,7 @@ def build_root_cause_explanation(
         confirmed_facts.append(
             {
                 "id": "receiver_failure_code",
-                "source": "receiver_structured_logs",
+                "source": cause.get("source") or "receiver_structured_log",
                 "fact": f"Receiver logged allowlisted failure code {cause['code']} at stage {cause['stage']}.",
                 "evidence_refs": ["receiver_evidence.root_cause"],
             }
