@@ -11,7 +11,6 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
 
-
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 
 
