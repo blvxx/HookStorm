@@ -1,0 +1,310 @@
+#!/usr/bin/env python3
+"""Create a deterministic inventory for a Windows desktop build artifact.
+
+The manifest records every included file's relative path, byte size and SHA-256,
+plus best-effort PE version/import metadata and the installed Python distribution
+metadata available in the build environment.
+
+This is an evidence inventory, not an SPDX/CycloneDX SBOM or a license opinion.
+Missing upstream license metadata remains visible as missing data; it is never
+filled by guessing from a package name.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import importlib.metadata
+import json
+import os
+import platform
+from pathlib import Path
+from typing import Any
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _text(value: bytes | str) -> str:
+    if isinstance(value, bytes):
+        return value.decode("utf-8", errors="replace").rstrip("\x00")
+    return str(value).rstrip("\x00")
+
+
+def _version_from_fixed_info(value: Any) -> str | None:
+    try:
+        parts = (
+            value.FileVersionMS >> 16,
+            value.FileVersionMS & 0xFFFF,
+            value.FileVersionLS >> 16,
+            value.FileVersionLS & 0xFFFF,
+        )
+    except AttributeError:
+        return None
+    return ".".join(str(part) for part in parts)
+
+
+def _pe_metadata(path: Path) -> dict[str, Any] | None:
+    """Return safe, non-secret PE metadata when pefile is available."""
+    try:
+        import pefile
+    except ImportError:
+        return None
+
+    try:
+        pe = pefile.PE(str(path), fast_load=True)
+        requested_directories = [
+            pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_IMPORT"],
+            pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_RESOURCE"],
+            pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_DELAY_IMPORT"],
+        ]
+        pe.parse_data_directories(directories=requested_directories)
+
+        machine_values = {
+            0x014C: "x86",
+            0x8664: "x64",
+            0xAA64: "ARM64",
+        }
+        result: dict[str, Any] = {
+            "machine": machine_values.get(pe.FILE_HEADER.Machine, f"0x{pe.FILE_HEADER.Machine:04x}"),
+            "file_version": None,
+            "product_version": None,
+            "company_name": None,
+            "product_name": None,
+            "original_filename": None,
+            "imports": [],
+            "delay_imports": [],
+        }
+
+        fixed_info = getattr(pe, "VS_FIXEDFILEINFO", None) or []
+        if fixed_info:
+            result["file_version"] = _version_from_fixed_info(fixed_info[0])
+            try:
+                fixed = fixed_info[0]
+                result["product_version"] = ".".join(
+                    str(part)
+                    for part in (
+                        fixed.ProductVersionMS >> 16,
+                        fixed.ProductVersionMS & 0xFFFF,
+                        fixed.ProductVersionLS >> 16,
+                        fixed.ProductVersionLS & 0xFFFF,
+                    )
+                )
+            except AttributeError:
+                pass
+
+        string_values: dict[str, str] = {}
+        for file_info in getattr(pe, "FileInfo", None) or []:
+            if getattr(file_info, "Key", None) != b"StringFileInfo":
+                continue
+            for table in getattr(file_info, "StringTable", None) or []:
+                for key, value in getattr(table, "entries", {}).items():
+                    string_values[_text(key)] = _text(value)
+
+        for source_key, target_key in (
+            ("CompanyName", "company_name"),
+            ("ProductName", "product_name"),
+            ("OriginalFilename", "original_filename"),
+        ):
+            if string_values.get(source_key):
+                result[target_key] = string_values[source_key]
+
+        imports = getattr(pe, "DIRECTORY_ENTRY_IMPORT", None) or []
+        result["imports"] = sorted(
+            {
+                _text(entry.dll).lower()
+                for entry in imports
+                if getattr(entry, "dll", None)
+            }
+        )
+        delay_imports = getattr(pe, "DIRECTORY_ENTRY_DELAY_IMPORT", None) or []
+        result["delay_imports"] = sorted(
+            {
+                _text(entry.dll).lower()
+                for entry in delay_imports
+                if getattr(entry, "dll", None)
+            }
+        )
+        pe.close()
+        return result
+    except Exception as exc:
+        # A malformed or non-PE file must not abort the inventory. Preserve the
+        # parse failure category, but do not serialize local paths or tracebacks.
+        return {"parse_error": type(exc).__name__}
+
+
+def _license_file_names(distribution: importlib.metadata.Distribution) -> list[str]:
+    names: set[str] = set()
+    for entry in distribution.files or ():
+        parts = tuple(part.lower() for part in Path(str(entry)).parts)
+        filename = parts[-1] if parts else ""
+        if "licenses" in parts or filename in {
+            "license",
+            "license.txt",
+            "license.md",
+            "copying",
+            "copying.txt",
+            "notice",
+            "notice.txt",
+            "third-party-notices.txt",
+        }:
+            names.add(str(entry).replace("\\", "/"))
+    return sorted(names)
+
+
+def _distribution_inventory() -> list[dict[str, Any]]:
+    """Collect available metadata without inferring missing license information."""
+    items: list[dict[str, Any]] = []
+    for distribution in importlib.metadata.distributions():
+        metadata = distribution.metadata
+        name = metadata.get("Name") or "unknown"
+        items.append(
+            {
+                "name": name,
+                "version": distribution.version,
+                "license_expression": metadata.get("License-Expression"),
+                "license": metadata.get("License"),
+                "license_classifiers": sorted(
+                    value
+                    for value in (metadata.get_all("Classifier") or [])
+                    if value.startswith("License ::")
+                ),
+                "declared_license_files": sorted(metadata.get_all("License-File") or []),
+                "installed_license_files": _license_file_names(distribution),
+                "requires_dist": sorted(metadata.get_all("Requires-Dist") or []),
+            }
+        )
+    return sorted(
+        items,
+        key=lambda item: (
+            item["name"].casefold(),
+            item["version"],
+            json.dumps(item, sort_keys=True, separators=(",", ":")),
+        ),
+    )
+
+
+def _included_files(root: Path, include_paths: list[str]) -> list[Path]:
+    root_resolved = root.resolve()
+    found: dict[str, Path] = {}
+    for include_path in include_paths:
+        candidate = (root / include_path).resolve()
+        try:
+            candidate.relative_to(root_resolved)
+        except ValueError as exc:
+            raise ValueError(f"Included path escapes the artifact root: {include_path}") from exc
+        if not candidate.exists():
+            raise ValueError(f"Included path does not exist: {include_path}")
+        if candidate.is_file():
+            found[candidate.relative_to(root_resolved).as_posix()] = candidate
+        elif candidate.is_dir():
+            for child in candidate.rglob("*"):
+                if child.is_file():
+                    resolved = child.resolve()
+                    try:
+                        resolved.relative_to(root_resolved)
+                    except ValueError as exc:
+                        raise ValueError(
+                            f"File symlink escapes the artifact root: {child}"
+                        ) from exc
+                    found[resolved.relative_to(root_resolved).as_posix()] = resolved
+        else:
+            raise ValueError(f"Included path is not a regular file or directory: {include_path}")
+    return [found[key] for key in sorted(found)]
+
+
+def create_manifest(
+    *,
+    root: Path,
+    include_paths: list[str],
+    app_version: str,
+    source_commit: str | None = None,
+    workflow_run_id: str | None = None,
+    include_environment: bool = True,
+) -> dict[str, Any]:
+    artifact_root = root.resolve()
+    if not artifact_root.is_dir():
+        raise ValueError(f"Artifact root does not exist: {artifact_root}")
+
+    files: list[dict[str, Any]] = []
+    for path in _included_files(artifact_root, include_paths):
+        relative = path.relative_to(artifact_root).as_posix()
+        suffix = path.suffix.lower()
+        entry: dict[str, Any] = {
+            "path": relative,
+            "size_bytes": path.stat().st_size,
+            "sha256": _sha256(path),
+            "kind": "pe-image" if suffix in {".dll", ".exe", ".pyd"} else "data",
+        }
+        if entry["kind"] == "pe-image":
+            entry["pe"] = _pe_metadata(path)
+        files.append(entry)
+
+    environment: dict[str, Any] = {
+        "python_version": platform.python_version(),
+        "python_implementation": platform.python_implementation(),
+        "platform": platform.platform(),
+        "architecture": platform.machine(),
+    }
+    if include_environment:
+        environment["distributions"] = _distribution_inventory()
+
+    return {
+        "schema": "hookstorm.windows-build-manifest.v1",
+        "application": {"name": "HookStorm", "version": app_version},
+        "source": {
+            "commit": source_commit or os.getenv("GITHUB_SHA"),
+            "ref": os.getenv("GITHUB_REF"),
+            "workflow_run_id": workflow_run_id or os.getenv("GITHUB_RUN_ID"),
+        },
+        "build_environment": environment,
+        "included_paths": sorted(include_paths),
+        "files": files,
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, required=True, help="Artifact staging root")
+    parser.add_argument(
+        "--include",
+        action="append",
+        required=True,
+        help="File or directory below the artifact root to inventory; may be repeated",
+    )
+    parser.add_argument("--app-version", required=True, help="HookStorm package version")
+    parser.add_argument("--source-commit", default=None, help="Git commit SHA; defaults to GITHUB_SHA")
+    parser.add_argument("--workflow-run-id", default=None, help="GitHub Actions run ID")
+    parser.add_argument("--output", type=Path, required=True, help="Output JSON path")
+    args = parser.parse_args(argv)
+
+    try:
+        manifest = create_manifest(
+            root=args.root,
+            include_paths=args.include,
+            app_version=args.app_version,
+            source_commit=args.source_commit,
+            workflow_run_id=args.workflow_run_id,
+        )
+    except (OSError, ValueError) as exc:
+        parser.error(str(exc))
+
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(
+        json.dumps(manifest, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    print(
+        f"Wrote {len(manifest['files'])} file records to {args.output}",
+        flush=True,
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

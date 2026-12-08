@@ -145,7 +145,7 @@ This is a useful repository-level signal, not proof that all text, diagrams, exa
 | Priority | Action | Why |
 |---|---|---|
 | P0 | Confirm code and asset provenance, including employment/client/contractor obligations and AI-assisted source | Git history does not prove legal ownership |
-| P0 | Review the actual PySide6/Qt bundle and choose an LGPL-compliant or commercial Qt distribution path | Current Windows workflow broadly collects Qt modules |
+| P0 | Complete the component-level PySide6/Qt/native dependency map and choose an LGPL-compliant or commercial Qt distribution path | Focused collection is merged, but licensing and notice obligations remain unresolved |
 | P0 | Review the current Inno Setup commercial-use policy and license CI use when the product becomes commercial | The workflow runs the compiler |
 | P1 | Generate a resolved lock/export for core, MCP, and desktop environments | Makes the dependency set auditable and reproducible |
 | P1 | Generate a CycloneDX or SPDX SBOM for release artifacts | Captures direct and transitive packages with versions and license metadata |
@@ -219,30 +219,36 @@ This update checks the current Windows desktop build workflow against the curren
 
 ### Windows desktop / PySide6 bundle
 
-The current [Windows desktop workflow](../.github/workflows/windows-desktop.yml) installs the optional desktop extra and builds with:
+The current [Windows desktop workflow](../.github/workflows/windows-desktop.yml) installs the optional desktop extra and uses import-driven Qt collection with HookStorm-only QtQml and QtGui hooks:
 
 ~~~powershell
-python -m PyInstaller --noconfirm --clean --windowed --onedir --name HookStorm --collect-all PySide6 --collect-all shiboken6 --collect-all hookstorm packaging/desktop_entry.py
+python -m PyInstaller --noconfirm --clean --windowed --onedir --name HookStorm --additional-hooks-dir packaging/pyinstaller-hooks --collect-all hookstorm packaging/desktop_entry.py
 ~~~
 
-The desktop entry point explicitly imports QtCore, QtWebEngineCore, QtWebEngineWidgets, and QtWidgets. The broad --collect-all PySide6 option is wider than that visible import list. The actual Windows artifact from run [47964408288](https://github.com/blvxx/HookStorm/actions/runs/47964408288) has now been inspected. The artifact-derived module/plugin inventory, exact PySide distribution versions, and GPL-only module overlaps are recorded in [WINDOWS_DESKTOP_ARTIFACT_AUDIT_2026-12-08.md](WINDOWS_DESKTOP_ARTIFACT_AUDIT_2026-12-08.md). Do not treat this partial inventory as a complete SBOM or a license clearance.
+The focused packaging implementation was merged in [PR #219](https://github.com/blvxx/HookStorm/pull/219). It keeps the standard QtWebEngine hook, omits the unused full QML import tree and the unused virtual-keyboard plugin, and has passed the targeted Qt 6.12 GPL-only filename audit plus packaged executable smoke tests and installer compilation. The original-to-focused artifact comparison is recorded in [WINDOWS_DESKTOP_ARTIFACT_AUDIT_2026-12-08.md](WINDOWS_DESKTOP_ARTIFACT_AUDIT_2026-12-08.md).
+
+**Build evidence preview from [PR #227](https://github.com/blvxx/HookStorm/pull/227):** an earlier Windows workflow revision successfully generated the proposed manifest in run [48142376017](https://github.com/blvxx/HookStorm/actions/runs/48142376017), artifact ID `16206407107` (artifact SHA-256 `39ad2ec1265d9c8e348b1d27cd5ff77fd1bad998ec13afd7b79cfb4c3c73d1a8`). The manifest identifies schema `hookstorm.windows-build-manifest.v1`, source merge ref `refs/pull/227/merge`, and the 0.1.0a5 app version. It contains 447 records for app/installer files with relative path, size and SHA-256; 157 PE images parsed with zero parse errors; and 137 distinct direct imported DLL names. Build environment: Windows Server 2025 runner, Python 3.12.10, AMD64. This is a reproducible file/build-environment inventory, **not** an SPDX/CycloneDX SBOM, a complete transitive dependency map or a license opinion. The latest PR head is still undergoing final CI and Windows build checks, so the preview must not be mistaken for final merged-release evidence.
+
+The build-environment metadata contains 35 distribution records (including two entries for editable HookStorm 0.1.0a5; these are environment metadata records, not 35 packages asserted to ship in the runtime). It records PySide6, Addons and Essentials 6.12.1; PySide6_Pdf and PySide6_WebEngine 6.12.1.140; and Shiboken6 6.12.1. These Qt distributions report `LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only` and declare only a `LicenseRef-Qt-Commercial.txt` pointer in their package metadata. PyInstaller 6.22.3 metadata describes GPLv2-or-later with the PyInstaller exception for non-free program distribution. `pyinstaller-hooks-contrib` 2026.11 has both Apache and GPLv2 license classifiers, a declared `LICENSE` file, but no SPDX `License-Expression` or simple `License` field. These package metadata fields help locate review targets but do not establish which exact portions are compiled or shipped under which license.
+
+The PE import map confirms two OpenSSL version families and their direct native link relationships: `libcrypto-3-x64.dll` / `libssl-3-x64.dll` report file version 3.5.9.0, with `libssl-3-x64.dll` importing `libcrypto-3-x64.dll`; `libcrypto-3.dll` / `libssl-3.dll` report 3.0.16.0, with Python's `_hashlib.pyd` and `_ssl.pyd` importing `libcrypto-3.dll`, and `_ssl.pyd` importing `libssl-3.dll`. The PE import table does not by itself identify the upstream wheel/build source or settle notices/license obligations for these libraries. The common FFmpeg DLL filename scan found no matches, but that does not rule out embedded or statically linked codec/Chromium components.
 
 Current upstream Qt documentation confirms:
 
-- Qt for Python has a Community Edition under LGPLv3/GPLv3 and a separate Commercial Edition; Qt advises commercial users to use its commercial distribution rather than installing the Community wheels through pip install pyside6.
-- Qt identifies specific modules that are GPLv3-only in the open-source distribution. The full current module list is in the official Qt licensing documentation.
-- A commercial Qt license covers all Qt modules; an LGPL distribution is possible only when the actual LGPL conditions are met.
+- Qt for Python has a Community Edition under LGPLv3/GPLv3 and a separate Commercial Edition; the appropriate distribution route depends on the modules actually shipped and the obligations met.
+- Qt identifies specific modules that are GPLv3-only in the open-source distribution. The focused build's filename audit is a targeted guard, not a component-by-component legal determination.
+- An LGPL route must satisfy the applicable license conditions for the actual packaged libraries; a commercial Qt route requires an applicable commercial entitlement.
 
 **Required artifact-level work before a proprietary desktop distribution:**
 
-- [x] Download and inspect the existing Windows artifact; record its SHA-256, package versions, Qt binding inventory, plugin category counts, and known GPL-only module overlaps in [WINDOWS_DESKTOP_ARTIFACT_AUDIT_2026-12-08.md](WINDOWS_DESKTOP_ARTIFACT_AUDIT_2026-12-08.md).
-- [ ] Complete the per-component inventory and license map for every Qt plugin, native DLL, Chromium/FFmpeg/OpenSSL component, Python dependency, and installer tool; preserve the PyInstaller build warnings and a reproducible full file manifest.
-- [ ] Confirm whether the broad --collect-all PySide6 option can be replaced with a tested, narrower collection strategy that includes only the modules and runtime resources the desktop shell needs.
-- [ ] Re-run clean-machine smoke tests, download tests, startup/shutdown checks, and packaging tests after any collection change.
+- [x] Inspect the original Windows artifact and record package/module/plugin versions and the broad-collection GPL-only overlaps.
+- [x] Replace package-wide Qt collection with the focused hooks in PR #219; the targeted Qt audit, packaged EXE checks and installer compilation passed in the merged Windows workflow.
+- [ ] Complete the per-component inventory and license map for every remaining Qt plugin, native DLL, Chromium/FFmpeg/OpenSSL component, Python dependency and installer tool. Use the final-head manifest from PR #227 after its Windows workflow passes; preserve PyInstaller warnings and verify each component's origin/version/license independently.
+- [ ] Re-run clean-machine installation, upgrade/uninstall, report-download, startup/shutdown and WebEngine checks without relying on a globally installed Python.
 - [ ] Prepare the exact license texts, notices, source/relinking and installation information required by the chosen license route.
 - [ ] If the required LGPL conditions cannot be met for the shipped binary, evaluate an appropriate commercial Qt for Python license before distribution.
 
-The immediate issue is an **unverified bundle inventory and broad collection rule**, not a proven license violation. Do not change the Community license or remove the desktop feature merely to avoid this investigation.
+The broad-collection problem has been materially reduced. The remaining issues are component-level license provenance, the exact Qt/OpenSSL/Chromium distribution route, consolidated notices and clean-machine lifecycle acceptance—not a proven license violation. Do not change the Community license or remove the desktop feature merely to avoid this investigation.
 
 ### Inno Setup / Windows CI
 
