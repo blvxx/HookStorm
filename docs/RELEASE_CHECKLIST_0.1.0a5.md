@@ -12,7 +12,7 @@
 - [x] Confirm `CHANGELOG.md` contains the consolidated a5 notes.
 - [ ] Capture the exact reviewed `main` SHA immediately before release execution and bind the release tag to that SHA.
 - [ ] Confirm the release tag does not already exist and points to the reviewed `main` commit.
-- [ ] Run the full main CI matrix on the exact release SHA: Python 3.11–3.14 on Linux, Python 3.12 on Windows/macOS, and MCP tests. The last fully successful main-branch CI run before the newest merges was [48137155660](https://github.com/blvxx/HookStorm/actions/runs/48137155660) on `96d8c138`; the current main run [48138917667](https://github.com/blvxx/HookStorm/actions/runs/48138917667) is still pending on the post-#221 main commit.
+- [ ] Run the full main CI matrix on the exact release SHA: Python 3.11–3.14 on Linux, Python 3.12 on Windows/macOS, and MCP tests. The latest full main-branch CI run [48138917667](https://github.com/blvxx/HookStorm/actions/runs/48138917667) completed successfully on `cb7d3e8`. Repeat and verify the full matrix again after the exact release SHA has been frozen.
 - [ ] Run the release workflow against the draft release/tag; require lint, tests, wheel/sdist build, Twine metadata validation and installed-artifact smoke tests to pass.
 - [ ] Confirm the GitHub Release contains both the wheel and source archive and that their version matches the tag.
 - [ ] Publish as a GitHub **pre-release**, not a stable release.
