@@ -159,7 +159,7 @@ This is a useful repository-level signal, not proof that all text, diagrams, exa
 | Contribution/relicensing terms | MIT contribution statement present; no CLA/DCO policy found |
 | Direct Python dependency licenses | Preliminary review completed for declared direct dependencies and selected tools |
 | Transitive Python dependencies | Not complete — no locked resolution or SBOM |
-| Desktop Qt bundle | Open item — exact modules and LGPL/GPL obligations not verified |
+| Desktop Qt bundle | Artifact inspected; broad collection confirms GPL-listed components are packaged. Exact third-party license map, LGPL compliance route, and narrow bundle strategy remain open |
 | PyInstaller | Bootloader exception reviewed; bundled dependency licenses remain applicable |
 | Inno Setup | Commercial-use policy identified; purchase/CI status not confirmed |
 | Brand/trademark | Not searched or legally cleared |
@@ -179,6 +179,7 @@ This is a useful repository-level signal, not proof that all text, diagrams, exa
 - [Dependabot configuration](../.github/dependabot.yml)
 - [CI workflow](../.github/workflows/ci.yml)
 - [Windows desktop build workflow](../.github/workflows/windows-desktop.yml)
+- [Artifact-derived Windows bundle inventory](WINDOWS_DESKTOP_ARTIFACT_AUDIT_2026-12-08.md)
 
 ### Upstream dependency and tooling licenses
 
@@ -219,7 +220,7 @@ The current [Windows desktop workflow](../.github/workflows/windows-desktop.yml)
 python -m PyInstaller --noconfirm --clean --windowed --onedir --name HookStorm --collect-all PySide6 --collect-all shiboken6 --collect-all hookstorm packaging/desktop_entry.py
 ~~~
 
-The desktop entry point explicitly imports QtCore, QtWebEngineCore, QtWebEngineWidgets, and QtWidgets. The broad --collect-all PySide6 option is wider than that visible import list. The workflow source alone does not establish the final set of Qt modules, plugins, shared libraries, or third-party components in the resulting directory. Do not claim that a GPL-only component is definitely shipped until the actual artifact is inspected.
+The desktop entry point explicitly imports QtCore, QtWebEngineCore, QtWebEngineWidgets, and QtWidgets. The broad --collect-all PySide6 option is wider than that visible import list. The actual Windows artifact from run [47964408288](https://github.com/blvxx/HookStorm/actions/runs/47964408288) has now been inspected. The artifact-derived module/plugin inventory, exact PySide distribution versions, and GPL-only module overlaps are recorded in [WINDOWS_DESKTOP_ARTIFACT_AUDIT_2026-12-08.md](WINDOWS_DESKTOP_ARTIFACT_AUDIT_2026-12-08.md). Do not treat this partial inventory as a complete SBOM or a license clearance.
 
 Current upstream Qt documentation confirms:
 
@@ -229,8 +230,8 @@ Current upstream Qt documentation confirms:
 
 **Required artifact-level work before a proprietary desktop distribution:**
 
-- [ ] Build the actual Windows artifact from the current workflow and preserve its PyInstaller warnings, build manifest, and complete dist/HookStorm file list.
-- [ ] Map every Qt/PySide/Shiboken module, plugin, binary, and bundled third-party component to its exact version and license.
+- [x] Download and inspect the existing Windows artifact; record its SHA-256, package versions, Qt binding inventory, plugin category counts, and known GPL-only module overlaps in [WINDOWS_DESKTOP_ARTIFACT_AUDIT_2026-12-08.md](WINDOWS_DESKTOP_ARTIFACT_AUDIT_2026-12-08.md).
+- [ ] Complete the per-component inventory and license map for every Qt plugin, native DLL, Chromium/FFmpeg/OpenSSL component, Python dependency, and installer tool; preserve the PyInstaller build warnings and a reproducible full file manifest.
 - [ ] Confirm whether the broad --collect-all PySide6 option can be replaced with a tested, narrower collection strategy that includes only the modules and runtime resources the desktop shell needs.
 - [ ] Re-run clean-machine smoke tests, download tests, startup/shutdown checks, and packaging tests after any collection change.
 - [ ] Prepare the exact license texts, notices, source/relinking and installation information required by the chosen license route.
