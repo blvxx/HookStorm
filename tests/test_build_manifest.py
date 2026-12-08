@@ -1,17 +1,13 @@
 import hashlib
-import importlib.util
 import json
 import pathlib
+import runpy
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SCRIPT_PATH = ROOT / "scripts" / "create_windows_build_manifest.py"
 
-SPEC = importlib.util.spec_from_file_location("hookstorm_build_manifest", SCRIPT_PATH)
-if SPEC is None or SPEC.loader is None:
-    raise RuntimeError(f"Could not load build manifest script: {SCRIPT_PATH}")
-MANIFEST_MODULE = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(MANIFEST_MODULE)
+MANIFEST_MODULE = runpy.run_path(str(SCRIPT_PATH))
 create_manifest = MANIFEST_MODULE.create_manifest
 main = MANIFEST_MODULE.main
 
