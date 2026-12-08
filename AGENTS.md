@@ -7,7 +7,7 @@ This file is the repository-level operating guide for every AI coding agent and 
 1. `docs/ROADMAP.md` — the authoritative product vision, phase order, scope, acceptance criteria, non-goals, and execution log.
 2. `docs/COMMERCIAL_STRATEGY.md` — the proposed open-core direction, target segments, commercial boundaries, and product hypotheses.
 3. `docs/COMMERCIAL_EXECUTION_PLAN.md` — the ordered commercial gates, current gate status, evidence rules, and instructions for all AI agents. Use `docs/COMMERCIAL_EXECUTION_PLAN.ru.md` as the Russian companion.
-4. `docs/PAID_PRODUCT_SPEC.md` and `docs/SUBSCRIPTIONS_ARCHITECTURE.md` — proposed paid scope and the provider-neutral subscription prototype boundaries.
+4. `docs/PAID_PRODUCT_SPEC.md`, `docs/SUBSCRIPTIONS_ARCHITECTURE.md` and `docs/TEAM_WORKSPACE_ARCHITECTURE.md` — proposed paid scope and the local-only subscription/workspace prototype boundaries.
 5. `docs/LICENSING.md` — current MIT position, contributor-rights limits, and rules for any future proprietary work.
 5. `docs/LICENSING_AUDIT.md` — dated preliminary repository audit, its evidence, desktop licensing concerns, and unresolved checks.
 6. `docs/architecture.md` — current architecture and security boundaries.
