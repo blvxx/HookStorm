@@ -117,6 +117,7 @@ def test_native_dependency_inventory_matches_source_candidates_by_sha256(
     assert inventory["schema"] == "hookstorm.windows-native-source-inventory.v1"
     by_name = {item["filename"]: item for item in inventory["files"]}
     assert by_name["libssl-3-x64.dll"]["search_roots"] == ["pyside6_package"]
+    assert by_name["libssl-3-x64.dll"]["search_root_hints"] == ["site-packages/PySide6"]
     assert by_name["libssl-3-x64.dll"]["matches_in_artifact"] == [
         "HookStorm/_internal/libssl-3-x64.dll"
     ]
@@ -146,6 +147,27 @@ def test_native_dependency_inventory_is_empty_when_no_candidates_exist(
         "libssl-3-x64.dll",
         "libssl-3.dll",
     ]
+
+
+def test_native_dependency_root_hints_are_safe_and_useful() -> None:
+    root_hint = MANIFEST_MODULE["_safe_source_root_hint"]
+
+    assert (
+        root_hint(
+            pathlib.Path(
+                "/hostedtoolcache/windows/Python/3.12.10/x64/Lib/site-packages/PySide6"
+            )
+        )
+        == "site-packages/PySide6"
+    )
+    assert (
+        root_hint(pathlib.Path("/Program Files/OpenSSL-Win64/bin"))
+        == "Program Files/OpenSSL-Win64/bin"
+    )
+    assert (
+        root_hint(pathlib.Path("/Users/runneradmin/AppData/Local/Temp/build"))
+        == "other-path"
+    )
 
 
 def test_manifest_cli_writes_valid_json(tmp_path: pathlib.Path) -> None:
