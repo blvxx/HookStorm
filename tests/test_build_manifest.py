@@ -1,25 +1,32 @@
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
-from importlib.util import module_from_spec, spec_from_file_location
-from pathlib import Path
-
-import pytest
+import pathlib
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = pathlib.Path(__file__).resolve().parents[1]
 SCRIPT_PATH = ROOT / "scripts" / "create_windows_build_manifest.py"
-SPEC = spec_from_file_location("hookstorm_build_manifest", SCRIPT_PATH)
+
+
+def _assert_value_error(action, expected_message: str) -> None:
+    try:
+        action()
+    except ValueError as exc:
+        assert expected_message in str(exc)
+    else:
+        raise AssertionError(f"Expected ValueError containing {expected_message!r}")
+SPEC = importlib.util.spec_from_file_location("hookstorm_build_manifest", SCRIPT_PATH)
 if SPEC is None or SPEC.loader is None:
     raise RuntimeError(f"Could not load build manifest script: {SCRIPT_PATH}")
-MANIFEST_MODULE = module_from_spec(SPEC)
+MANIFEST_MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MANIFEST_MODULE)
 create_manifest = MANIFEST_MODULE.create_manifest
 main = MANIFEST_MODULE.main
 
 
-def test_manifest_records_sorted_paths_hashes_and_build_source(tmp_path: Path) -> None:
+def test_manifest_records_sorted_paths_hashes_and_build_source(tmp_path: pathlib.Path) -> None:
     bundle = tmp_path / "dist" / "HookStorm"
     bundle.mkdir(parents=True)
     (bundle / "z-data.txt").write_text("last", encoding="utf-8")
@@ -51,30 +58,34 @@ def test_manifest_records_sorted_paths_hashes_and_build_source(tmp_path: Path) -
     assert "distributions" not in manifest["build_environment"]
 
 
-def test_manifest_rejects_missing_and_outside_include_paths(tmp_path: Path) -> None:
+def test_manifest_rejects_missing_and_outside_include_paths(tmp_path: pathlib.Path) -> None:
     root = tmp_path / "dist"
     root.mkdir()
 
-    with pytest.raises(ValueError, match="does not exist"):
-        create_manifest(
+    _assert_value_error(
+        lambda: create_manifest(
             root=root,
             include_paths=["missing"],
             app_version="0.1.0a5",
             include_environment=False,
-        )
+        ),
+        "does not exist",
+    )
 
     outside = tmp_path / "outside.txt"
     outside.write_text("outside", encoding="utf-8")
-    with pytest.raises(ValueError, match="escapes the artifact root"):
-        create_manifest(
+    _assert_value_error(
+        lambda: create_manifest(
             root=root,
             include_paths=["../outside.txt"],
             app_version="0.1.0a5",
             include_environment=False,
-        )
+        ),
+        "escapes the artifact root",
+    )
 
 
-def test_manifest_cli_writes_valid_json(tmp_path: Path) -> None:
+def test_manifest_cli_writes_valid_json(tmp_path: pathlib.Path) -> None:
     root = tmp_path / "dist"
     app = root / "HookStorm"
     app.mkdir(parents=True)
