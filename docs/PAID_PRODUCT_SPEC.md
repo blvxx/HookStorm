@@ -142,7 +142,8 @@ Stars, downloads and positive comments do not establish willingness to pay.
 | Subscription domain models | Prototype in services/subscription-core/ |
 | Plan/feature catalog | Prototype; no prices or provider product IDs |
 | Entitlement evaluation | Prototype; no production enforcement |
-| Subscription-to-Team feature bridge | Local facade prototype; no production authorization |\n| Pro personal workspace facade | Local sole-owner facade prototype; no hosted identity, production tenant isolation or trend dashboard |
+| Subscription-to-Team feature bridge | Local facade prototype; no production authorization |
+| Pro personal workspace facade | Local sole-owner facade prototype; no hosted identity, production tenant isolation or trend dashboard |
 | SQLite subscription snapshot store | Prototype; metadata-only |
 | Provider signature verification | Not implemented |
 | Paddle / Stripe adapter | Not implemented; no provider selected |
