@@ -76,7 +76,8 @@ class ProviderEvent:
     """A normalized event after the provider adapter has verified its signature.
 
     The raw webhook body is intentionally not accepted or persisted. payload_sha256 is an
-    optional correlation fingerprint only; callers should compute it from the exact raw bytes.
+    optional correlation fingerprint computed from exact raw bytes. A duplicate cannot be
+    confirmed without a fingerprint; same-ID replays without one must remain ambiguous.
     """
 
     provider: str
