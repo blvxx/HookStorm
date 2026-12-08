@@ -27,7 +27,7 @@ The first domain increment is intentionally local-only and provider-neutral:
 
 - Normalized lifecycle states: trialing, active, past_due, paused, canceled, expired and unpaid.
 - Proposed Pro / Team / Enterprise plan-to-feature map, with no prices or provider IDs.
-- Server-side entitlement evaluation; unknown plans/features, incomplete billing periods and future-dated period starts fail closed.
+- Server-side entitlement evaluation; unknown plans/features, missing billing-period start/end boundaries and future-dated period starts fail closed.
 - SQLite subscription snapshots and provider event receipts.
 - Deduplication key: provider + event ID.
 - Stale provider snapshots cannot overwrite newer subscription state.
@@ -109,7 +109,7 @@ The local account ID must come from an authenticated identity mapping on the ser
 - active and trialing: grant plan features only after the known billing period has started and before it ends.
 - past_due: grant access only until a server-configured grace-period end.
 - canceled: preserve access only until the paid-through period end.
-- paused, unpaid, expired, unknown plan, unknown feature or missing period end: deny paid entitlements.
+- paused, unpaid, expired, unknown plan, unknown feature or missing billing-period start/end: deny paid entitlements.
 - Community capabilities remain available regardless of this decision.
 
 Grace period length, trial length, prices, seat minimums and refunds/dispute behavior remain product decisions. None are hard-coded as commercial commitments in the prototype.
