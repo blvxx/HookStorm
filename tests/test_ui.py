@@ -81,6 +81,11 @@ def test_investigation_copy_localizes_empty_states_and_evidence_labels(tmp_path)
             'assert.equal(localizeText("No unknowns were reported."), "Неизвестные обстоятельства не выявлены.");',
             'assert.equal(localizeText("No contradictions were reported."), "Противоречий не выявлено.");',
             'assert.equal(localizeText("Sources"), "Источники");',
+            'assert.equal(localizeText("Local run history is unavailable. Check the history database and file permissions, then try again."), "Локальная история запусков недоступна. Проверьте базу истории и права доступа к файлам, затем повторите попытку.");',
+            'assert.equal(localizeText("Local investigation history is unavailable. Check the history database and file permissions, then try again."), "Локальная история расследований недоступна. Проверьте базу истории и права доступа к файлам, затем повторите попытку.");',
+            'assert.equal(localizeText("Recurring findings could not be loaded from local history. Check the history database and file permissions, then try again."), "Не удалось загрузить повторяющиеся находки из локальной истории. Проверьте базу истории и права доступа к файлам, затем повторите попытку.");',
+            'assert.equal(localizeText("The run finished, but its result could not be saved to local history. Check the history database and file permissions, then inspect receiver state before retrying."), "Запуск завершился, но результат не удалось сохранить в локальную историю. Проверьте базу истории и права доступа к файлам; перед повтором проверьте состояние приёмника.");',
+            'assert.equal(localizeText("The selected investigations could not be compared because local history is unavailable. Check the history database and file permissions, then try again."), "Не удалось сравнить выбранные расследования: локальная история недоступна. Проверьте базу истории и права доступа к файлам, затем повторите попытку.");',
             'assert.equal(localizeText("This screen never executes replay."), "На этой странице повторный запуск не выполняется.");',
         ]
     )
@@ -224,6 +229,8 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         assert '"retry_after_limit"' in html
         assert '"Suggested next step"' in html
         assert "function renderHistoryError(error)" in html
+        assert 'localizeText(error.message)' in html
+        assert 'localizeText("Run history could not be loaded")' in html
         assert "function renderInvestigationHistoryError()" in html
         assert "const confirmedFacts = Array.isArray(rootCause.confirmed_facts)" in html
         assert 'factGrid.setAttribute("role", "list")' in html
