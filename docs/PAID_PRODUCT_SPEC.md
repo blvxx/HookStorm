@@ -92,7 +92,7 @@ Required lifecycle behavior:
 ## 4. Initial release order
 
 1. **Subscription domain prototype** — provider-neutral statuses, plan catalog, server-side entitlement evaluation, event deduplication and metadata-only SQLite store. Implemented as a local prototype in services/subscription-core/; not production billing.
-2. **Local Team workspace domain prototype and entitlement bridge** — workspace lifecycle, role policy, hashed one-time invitations, project registry, sanitized run summaries, append-only audit events and a local feature-gated facade driven by the provider-neutral subscription catalog. This does not include authentication, invitation delivery, hosting or production authorization.
+2. **Local workspace domain prototypes and entitlement facades** — Team workspace lifecycle, role policy, hashed one-time invitations, project registry, sanitized shared run summaries and append-only audit events; plus a separate Pro personal-workspace facade for sole-owner workspace/project/run-summary operations. These remain local prototypes and do not include authentication, invitation delivery, hosting or production authorization.
 3. **Provider sandbox adapter** — only after seller-country eligibility and a merchant/provider decision. It must verify exact raw webhook bytes, deduplicate provider event IDs and normalize subscription snapshots.
 4. **Account and workspace service** — identity mapping, workspace ownership, role enforcement, invitation delivery and deletion/export design. This is gated by the product/security architecture review.
 5. **Hosted Team Workspace MVP** — authenticated invitations, roles, project registry and metadata-only shared run index, only after Gate 1 and Gate 3.
@@ -142,7 +142,7 @@ Stars, downloads and positive comments do not establish willingness to pay.
 | Subscription domain models | Prototype in services/subscription-core/ |
 | Plan/feature catalog | Prototype; no prices or provider product IDs |
 | Entitlement evaluation | Prototype; no production enforcement |
-| Subscription-to-workspace feature bridge | Local facade prototype; no production authorization |
+| Subscription-to-Team feature bridge | Local facade prototype; no production authorization |\n| Pro personal workspace facade | Local sole-owner facade prototype; no hosted identity, production tenant isolation or trend dashboard |
 | SQLite subscription snapshot store | Prototype; metadata-only |
 | Provider signature verification | Not implemented |
 | Paddle / Stripe adapter | Not implemented; no provider selected |
