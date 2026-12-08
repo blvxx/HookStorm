@@ -58,6 +58,7 @@
 - Add GitHub Pages demo publishing that generates a real self-contained report against a temporary loopback receiver, plus a VHS terminal recording script.
 - Expand provider signature examples, tests, and integration documentation.
 
+- Make normal GitHub Release publication independent from PyPI; PyPI publishing now requires a separate manual workflow dispatch with an explicit opt-in.
 ## 0.1.0a4 — Guided first run (2026-12-01)
 
 - Add `hookstorm quickstart` to run a local retry/duplicate self-test, save an HTML report, and create a starter scenario in one command without contacting external endpoints.
