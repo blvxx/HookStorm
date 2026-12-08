@@ -240,6 +240,22 @@ def _native_dependency_search_roots() -> list[tuple[str, Path]]:
     ]
 
 
+def _safe_source_root_hint(path: Path) -> str:
+    """Return a short path suffix rooted at a known non-user directory marker."""
+    parts = list(path.parts)
+    normalized = [part.casefold() for part in parts]
+    for marker in ("site-packages", "program files (x86)", "program files", "system32", "python"):
+        try:
+            index = normalized.index(marker)
+        except ValueError:
+            continue
+        suffix = parts[index : index + 4]
+        if any(part.casefold() in {"users", "appdata", "temp", "_temp", "_work"} for part in suffix):
+            return "user-or-temporary-path"
+        return "/".join(suffix)[:160]
+    return "other-path"
+
+
 def _native_dependency_source_inventory(
     artifact_files: list[dict[str, Any]],
     search_roots: list[tuple[str, Path]],
@@ -273,14 +289,17 @@ def _native_dependency_source_inventory(
                     "size_bytes": size_bytes,
                     "sha256": digest,
                     "search_roots": [],
+                    "search_root_hints": [],
                     "pe": _pe_metadata(path),
                     "matches_in_artifact": [],
                 },
             )
             record["search_roots"].append(label)
+            record["search_root_hints"].append(_safe_source_root_hint(root))
 
     for record in candidates.values():
         record["search_roots"] = sorted(set(record["search_roots"]))
+        record["search_root_hints"] = sorted(set(record["search_root_hints"]))
         record["matches_in_artifact"] = sorted(
             item["path"]
             for item in artifact_files
