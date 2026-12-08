@@ -127,6 +127,13 @@ Record each execution in the work log using: date; OS/version; browser/version; 
 
 ## 8. Work log
 
+### 7 December 2026 — startup recovery guidance
+
+- Replaced the generic startup-data failure banner with a bilingual recovery message and an explicit retry action when the local health or scenario-list request fails.
+- Clear stale startup errors when the user retries or refreshes; expose error and status announcements through the appropriate live-region semantics.
+- Kept history loading recovery separate, with its existing dedicated retry state.
+- Added UI regression assertions for the startup recovery flow and Russian translation. This is a source/CI improvement, not a substitute for manual browser and assistive-technology acceptance.
+
 ### 7 December 2026 — investigation export and evidence references
 
 - Corrected the browser Markdown export so the selected investigation playbook is appended only after the output buffer is initialized; the DOM playbook renderer remains in the interactive result view.

@@ -1529,7 +1529,10 @@
       "Start the local receiver and confirm it is listening on the configured host and port. Then run preflight again.": "Запустите локальный приёмник и убедитесь, что он слушает настроенные адрес и порт. Затем повторите preflight.",
       "Some resolved receiver addresses were unreachable. Check the receiver's bind address and local network before running the scenario.": "Некоторые адреса приёмника не удалось достичь. Перед запуском сценария проверьте адрес привязки приёмника и локальную сеть.",
       "No socket connection was attempted. Use the local receiver check to confirm that the process is listening before running.": "Проверка не устанавливала socket-соединение. Перед запуском отдельно проверьте, что локальный приёмник запущен и слушает порт.",
-      "run": "запуск"
+      "run": "запуск",
+      "HookStorm could not load its local setup.": "Не удалось загрузить локальные данные HookStorm.",
+      "Check that the local HookStorm process is running, then try again.": "Убедитесь, что локальный процесс HookStorm запущен, затем повторите попытку.",
+      "Try again": "Повторить"
     };
 
     let activeLanguage = (() => {
@@ -1800,6 +1803,35 @@
       const box = $("status");
       setLocalizedText(box, message);
       box.className = "status visible " + kind;
+      box.setAttribute("role", kind === "error" ? "alert" : "status");
+      box.setAttribute("aria-live", kind === "error" ? "assertive" : "polite");
+    }
+
+    function clearMainStatus() {
+      const box = $("status");
+      box.replaceChildren();
+      box.className = "status";
+      box.setAttribute("role", "status");
+      box.setAttribute("aria-live", "polite");
+    }
+
+    function renderStartupError() {
+      const box = $("status");
+      box.replaceChildren();
+      box.appendChild(node("div", "", localizeText("HookStorm could not load its local setup.")));
+      box.appendChild(node("p", "help", localizeText(
+        "Check that the local HookStorm process is running, then try again."
+      )));
+      const retry = node("button", "secondary", localizeText("Try again"));
+      retry.type = "button";
+      retry.addEventListener("click", () => {
+        retry.disabled = true;
+        refreshAll();
+      });
+      box.appendChild(retry);
+      box.className = "status visible error";
+      box.setAttribute("role", "alert");
+      box.setAttribute("aria-live", "assertive");
     }
 
     function updateRunButton() {
@@ -3192,16 +3224,19 @@
     });
 
     async function refreshAll() {
+      clearMainStatus();
+      let results;
       try {
-        const results = await Promise.all([api("/api/health"), api("/api/scenarios")]);
-        $("version").textContent = results[0].version;
-        renderScenarios(results[1].scenarios);
-        try {
-          await loadRuns();
-        } catch (error) {
-          showStatus(error.message, "error");
-        }
-        updateSetupChecklist();
+        results = await Promise.all([api("/api/health"), api("/api/scenarios")]);
+      } catch (_error) {
+        renderStartupError();
+        return;
+      }
+      $("version").textContent = results[0].version;
+      renderScenarios(results[1].scenarios);
+      await loadRuns();
+      updateSetupChecklist();
+      try {
         await loadInvestigationHistory();
       } catch (error) {
         showStatus(error.message, "error");
