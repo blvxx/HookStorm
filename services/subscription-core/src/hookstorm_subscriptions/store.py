@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import os
 import sqlite3
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from threading import RLock
 
@@ -95,7 +95,7 @@ class SQLiteSubscriptionStore:
             raise ValueError("provider event must be signature-verified before persistence")
 
         subscription = event.subscription
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
 
         with self._lock:
             self._connection.execute("BEGIN IMMEDIATE")
@@ -219,7 +219,7 @@ class SQLiteSubscriptionStore:
             """,
             (
                 outcome,
-                datetime.now(timezone.utc).isoformat(),
+                datetime.now(UTC).isoformat(),
                 event.provider,
                 event.event_id,
             ),
@@ -244,7 +244,7 @@ def _result(event: ProviderEvent, status: ApplyStatus, detail: str) -> ApplyResu
 
 
 def _dump_datetime(value: datetime) -> str:
-    return value.astimezone(timezone.utc).isoformat(timespec="microseconds")
+    return value.astimezone(UTC).isoformat(timespec="microseconds")
 
 
 def _dump_optional_datetime(value: datetime | None) -> str | None:
