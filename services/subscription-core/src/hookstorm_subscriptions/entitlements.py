@@ -31,6 +31,10 @@ def enabled_features(
     if plan is None:
         return frozenset()
 
+    period_start = subscription.current_period_starts_at
+    if period_start is not None and current_time < period_start:
+        return frozenset()
+
     period_end = subscription.current_period_ends_at
     if period_end is None:
         return frozenset()
