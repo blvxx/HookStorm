@@ -11,6 +11,7 @@ authorization boundary.
 - Expiring, single-use invitations. Invitation tokens are returned once; only SHA-256 token
   digests are stored. No email address or invitation delivery channel is included.
 - Role checks performed inside the repository methods, scoped to a workspace.
+- An entitlement-gated application facade that checks `team_workspaces` before workspace/project/member operations and `shared_run_history` before shared run history reads/writes.
 - Owner-controlled role changes; admins can manage only lower-privilege member/viewer access.
 - Project registry with archive support.
 - Shared run index containing only status, timestamps, bounded scenario counts/duration and opaque
@@ -23,11 +24,14 @@ authorization boundary.
 
 From this directory:
 
+    python -m pip install -e ../subscription-core
     python -m pip install -e ".[dev]"
     ruff check src tests
     pytest
 
-The runtime uses only the Python standard library and requires Python 3.11 or newer.
+The workspace repository uses only the Python standard library and requires Python 3.11 or newer.
+The feature-gated facade accepts the structural `FeatureChecker` protocol; the reference
+`SubscriptionFeatureChecker` implementation is provided by the sibling subscription-core package.
 
 ## Important boundaries
 
@@ -35,6 +39,7 @@ The runtime uses only the Python standard library and requires Python 3.11 or ne
   authenticate users, create accounts, recover accounts or resolve real-world identities.
 - Invitation tokens must be delivered through a separately designed trusted channel. This package
   does not send email or expose an HTTP endpoint.
+- The raw SQLite repository is a low-level persistence primitive. Use `EntitledWorkspaceStore` at the local application boundary to apply the subscription feature checks. Python callers can still bypass that facade, so neither the facade nor the role checks are a production authorization boundary.
 - The package is not safe to expose over a network. Its role checks are prototype domain behavior,
   not a substitute for production authentication, tenant isolation, abuse protection or a security
   review.
