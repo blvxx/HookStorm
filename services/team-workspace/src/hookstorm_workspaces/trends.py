@@ -112,7 +112,7 @@ class EntitledWorkspaceTrendService:
         """
         if type(window_days) is not int or window_days not in SUPPORTED_WINDOWS:
             raise ValueError("window_days must be one of 7, 30, or 90")
-        if granularity not in {"day", "week"}:
+        if not isinstance(granularity, str) or granularity not in {"day", "week"}:
             raise ValueError("granularity must be 'day' or 'week'")
 
         generated_at = self._clock() if as_of is None else as_of
