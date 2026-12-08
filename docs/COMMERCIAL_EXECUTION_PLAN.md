@@ -159,7 +159,7 @@ Only after Gate 1 passes:
 
 **Current status: BLOCKED for hosted/production functionality by Gates 0–2.**
 
-**Owner-authorized narrow exception:** a local-only, provider-neutral subscription-domain prototype may be developed in `services/subscription-core/`. It is public MIT code, contains no provider connection, checkout, customer identity service or public endpoint, and stores only opaque IDs plus allowlisted subscription metadata. It does not pass Gate 0, Gate 1, Gate 2 or Gate 3, and must not be used to provision real customers.
+**Owner-authorized narrow exception:** local-only, provider-neutral domain prototypes may be developed in `services/subscription-core/` and `services/team-workspace/`. The workspace package may model opaque local identities, roles, hashed single-use invitations, projects, sanitized run summaries and append-only audit events in local SQLite. Both packages are public MIT code; neither contains a provider connection, checkout, public endpoint, identity service, hosted storage, telemetry or production access enforcement. This exception does not pass Gate 0, Gate 1, Gate 2 or Gate 3 and must not be used to provision real customers.
 
 Before implementing hosted or proprietary functionality:
 
