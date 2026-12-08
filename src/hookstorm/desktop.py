@@ -58,6 +58,27 @@ def _safe_download_filename(candidate: str) -> str:
     return filename
 
 
+def _run_tls_backend_smoke_test() -> int:
+    """Verify that Qt can load a TLS backend in the packaged Windows application."""
+    try:
+        from PySide6.QtCore import QCoreApplication
+        from PySide6.QtNetwork import QSslSocket
+    except ImportError:
+        print("The packaged Qt TLS backend is unavailable.", file=sys.stderr)
+        return 2
+
+    _app = QCoreApplication.instance() or QCoreApplication(sys.argv[:1])
+    if not QSslSocket.supportsSsl():
+        print(
+            "Qt could not initialize a TLS backend. Check the packaged Schannel plugin.",
+            file=sys.stderr,
+        )
+        return 3
+
+    print("HookStorm desktop TLS backend is available.")
+    return 0
+
+
 def run_desktop(*, smoke_test: bool = False) -> int:
     """Start the local engine and display it in a native Qt WebEngine window."""
     try:
@@ -244,6 +265,8 @@ def main() -> int:
         if sys.stdout is not None:
             print(f"HookStorm {__version__}")
         return 0
+    if "--tls-backend-smoke-test" in sys.argv[1:]:
+        return _run_tls_backend_smoke_test()
     return run_desktop(smoke_test="--smoke-test" in sys.argv[1:])
 
 
