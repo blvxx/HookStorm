@@ -847,6 +847,30 @@ def test_local_ui_run_history_save_error_does_not_expose_database_details(
     assert private_detail not in json.dumps(response)
 
 
+def test_local_ui_investigation_compare_rejects_same_report_before_storage(
+    ui_server
+) -> None:
+    server, base_url = ui_server
+    request = Request(
+        base_url + "/api/investigations/compare",
+        data=json.dumps(
+            {"baseline_id": "same_report", "current_id": "same_report"}
+        ).encode("utf-8"),
+        headers={
+            "Origin": f"http://127.0.0.1:{server.server_port}",
+            "Content-Type": "application/json",
+            "X-HookStorm-Request": "1",
+        },
+    )
+
+    with pytest.raises(HTTPError) as error:
+        urlopen(request, timeout=5)
+
+    assert error.value.code == 400
+    response = json.loads(error.value.read().decode("utf-8"))
+    assert response == {"error": "Choose two different investigations to compare."}
+
+
 def test_local_ui_investigation_compare_error_does_not_expose_database_details(
     ui_server, monkeypatch
 ) -> None:
