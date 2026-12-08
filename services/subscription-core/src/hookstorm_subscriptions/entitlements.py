@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from .catalog import PLANS
@@ -55,3 +56,18 @@ def has_feature(
 ) -> bool:
     """Check one server-side entitlement; unknown feature keys are denied."""
     return feature in enabled_features(subscription, now=now)
+
+
+@dataclass(frozen=True, slots=True)
+class SubscriptionFeatureChecker:
+    """Bind one subscription snapshot to the workspace FeatureChecker protocol.
+
+    The class is intentionally structural: subscription-core does not import the Team package.
+    A workspace application can pass this checker to EntitledWorkspaceStore without making
+    either package depend on the other's implementation.
+    """
+
+    subscription: Subscription | None
+
+    def has_feature(self, feature: str, *, now: datetime | None = None) -> bool:
+        return has_feature(self.subscription, feature, now=now)
