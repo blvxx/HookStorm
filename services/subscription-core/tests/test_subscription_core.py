@@ -210,6 +210,44 @@ class SubscriptionStoreTests(unittest.TestCase):
                     payload_sha256="a" * 64,
                 )
 
+    def test_existing_database_gains_conflict_table_without_losing_state(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "billing.sqlite3"
+            original = subscription(status=SubscriptionStatus.ACTIVE, plan_id="team")
+
+            with SQLiteSubscriptionStore(database) as existing:
+                first = existing.apply_provider_event(
+                    event("evt_existing_schema", original)
+                )
+                self.assertEqual(first.status, ApplyStatus.APPLIED)
+                existing._connection.execute("DROP TABLE event_conflicts")
+
+            with SQLiteSubscriptionStore(database) as upgraded:
+                table = upgraded._connection.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
+                    ("event_conflicts",),
+                ).fetchone()
+                self.assertIsNotNone(table)
+                self.assertEqual(
+                    upgraded.get_subscription("acct_01", "hookstorm-control-plane"),
+                    original,
+                )
+                replay = ProviderEvent(
+                    provider=original.provider,
+                    event_id="evt_existing_schema",
+                    event_type="subscription.updated",
+                    subscription=subscription(status=SubscriptionStatus.ACTIVE, plan_id="pro"),
+                    signature_verified=True,
+                    received_at=NOW,
+                    payload_sha256="b" * 64,
+                )
+                result = upgraded.apply_provider_event(replay)
+                self.assertEqual(result.status, ApplyStatus.AMBIGUOUS)
+                self.assertEqual(
+                    upgraded.get_subscription("acct_01", "hookstorm-control-plane"),
+                    original,
+                )
+
     def test_conflicting_duplicate_event_payload_is_ambiguous_and_does_not_apply(self) -> None:
         original = subscription(status=SubscriptionStatus.ACTIVE, plan_id="team")
         first = self.store.apply_provider_event(event("evt_conflict", original))
