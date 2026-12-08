@@ -229,7 +229,7 @@ Every AI agent working on HookStorm must:
 
 ### Immediate next action
 
-The next commercial milestone is **Gate 1 preparation and execution**, while the engineering roadmap continues independently. First close or explicitly disposition the Gate 0 P0 rights/distribution checks. Then run the existing two-week validation experiment in user-validation.md and record evidence. Do not build Pro/SaaS features or invent pricing to make the project appear more commercial.
+The next commercial milestone is **Gate 1 preparation and execution**, while the engineering roadmap and Gate 0 rights work continue in parallel. Gate 0 must pass before proprietary distribution, dual-licensing promises, or a paid desktop binary; it does not block testing the existing MIT Community product. Run the existing two-week validation experiment in user-validation.md with synthetic data and record evidence. Do not build Pro/SaaS features or invent pricing to make the project appear more commercial.
 
 ## 9. Status snapshot and change log
 
