@@ -72,6 +72,10 @@ _RUN_SAVE_UNAVAILABLE = (
     "history database and file permissions, then inspect receiver state before retrying."
 )
 
+def _history_record_not_found(error: HistoryError) -> bool:
+    """Distinguish a missing history item from a failed history database read."""
+    return "not found in local history" in str(error).lower()
+
 
 
 
@@ -286,8 +290,12 @@ def create_server(
                 investigation_id = unquote(path[len(investigation_prefix):])
                 try:
                     self._json(200, get_investigation(investigation_id, self.server.history_db))
-                except HistoryError:
-                    self._json(404, {"error": "Investigation not found in local history."})
+                except HistoryError as exc:
+                    if _history_record_not_found(exc):
+                        self._json(404, {"error": "Investigation not found in local history."})
+                    else:
+                        logging.getLogger(__name__).exception("Could not read saved investigation")
+                        self._json(500, {"error": _INVESTIGATION_HISTORY_UNAVAILABLE})
                 return
             prefix = "/api/runs/"
             if path.startswith(prefix):
@@ -307,8 +315,12 @@ def create_server(
                         return
                     try:
                         stored_run = get_run(run_id, self.server.history_db)
-                    except HistoryError:
-                        self._json(404, {"error": "Run not found in local history."})
+                    except HistoryError as exc:
+                        if _history_record_not_found(exc):
+                            self._json(404, {"error": "Run not found in local history."})
+                        else:
+                            logging.getLogger(__name__).exception("Could not read run history for report export")
+                            self._json(500, {"error": _RUN_HISTORY_UNAVAILABLE})
                         return
                     content_type, extension, renderer = formats[report_format]
                     body = renderer(stored_run).encode("utf-8")
@@ -326,8 +338,12 @@ def create_server(
                     return
                 try:
                     self._json(200, {"run": get_run(resource, self.server.history_db)})
-                except HistoryError:
-                    self._json(404, {"error": "Run not found in local history."})
+                except HistoryError as exc:
+                    if _history_record_not_found(exc):
+                        self._json(404, {"error": "Run not found in local history."})
+                    else:
+                        logging.getLogger(__name__).exception("Could not read saved run")
+                        self._json(500, {"error": _RUN_HISTORY_UNAVAILABLE})
                 return
             self._json(404, {"error": "Not found."})
 
