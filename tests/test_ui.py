@@ -126,7 +126,7 @@ def test_investigation_markdown_export_includes_selected_playbook(tmp_path) -> N
             '    root_cause: {confirmed_facts: [{',
             '      id: "receiver_failure_code",',
             '      fact: "Receiver logged signature_invalid at authentication.",',
-            '      source: "receiver_structured_log",,
+            '      source: "receiver_structured_log",',
             '      evidence_refs: ["receiver_evidence.root_cause"]',
             '    }]},',
             '    investigation_playbook: {',
