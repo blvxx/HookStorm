@@ -1355,6 +1355,9 @@
       "The local investigation history may be unavailable. Check that HookStorm is running, then try again.": "Локальная история расследований может быть недоступна. Убедитесь, что HookStorm запущен, и повторите попытку.",
       "Recurring findings are unavailable while local investigation history cannot be loaded.": "Повторяющиеся находки недоступны, пока не удалось загрузить локальную историю расследований.",
       "Try again": "Повторить",
+      "Report download started.": "Загрузка отчёта началась.",
+      "The report could not be downloaded. Check local history and try again.": "Не удалось скачать отчёт. Проверьте локальную историю и повторите попытку.",
+      "The report response was empty.": "Сервер вернул пустой отчёт.",
       "Local run history is unavailable. Check the history database and file permissions, then try again.": "Локальная история запусков недоступна. Проверьте базу истории и права доступа к файлам, затем повторите попытку.",
       "Local investigation history is unavailable. Check the history database and file permissions, then try again.": "Локальная история расследований недоступна. Проверьте базу истории и права доступа к файлам, затем повторите попытку.",
       "Recurring findings could not be loaded from local history. Check the history database and file permissions, then try again.": "Не удалось загрузить повторяющиеся находки из локальной истории. Проверьте базу истории и права доступа к файлам, затем повторите попытку.",
@@ -2115,6 +2118,53 @@
       return "Review the local verification endpoint and its expected response. This check is read-only and does not change receiver state.";
     }
 
+    function setDownloadStatus(statusNode, message, kind) {
+      statusNode.textContent = localizeText(message);
+      statusNode.className = "status visible " + kind;
+      statusNode.setAttribute("role", kind === "error" ? "alert" : "status");
+      statusNode.setAttribute("aria-live", kind === "error" ? "assertive" : "polite");
+      statusNode.hidden = false;
+    }
+
+    async function downloadReport(runId, format, extension, statusNode) {
+      const fallbackMessage = "The report could not be downloaded. Check local history and try again.";
+      try {
+        const response = await fetch(
+          "/api/runs/" + encodeURIComponent(runId) + "/report." + format,
+          {cache: "no-store"}
+        );
+        if (!response.ok) {
+          let message = fallbackMessage;
+          try {
+            const data = await response.json();
+            if (data && typeof data.error === "string") message = data.error;
+          } catch (_error) {}
+          setDownloadStatus(statusNode, message, "error");
+          return;
+        }
+
+        const blob = await response.blob();
+        if (!blob || blob.size === 0) {
+          setDownloadStatus(statusNode, "The report response was empty.", "error");
+          return;
+        }
+
+        const objectUrl = URL.createObjectURL(blob);
+        const downloadLink = document.createElement("a");
+        downloadLink.href = objectUrl;
+        downloadLink.download = "hookstorm-" + runId + "." + extension;
+        downloadLink.hidden = true;
+        document.body.appendChild(downloadLink);
+        downloadLink.click();
+        downloadLink.remove();
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 10000);
+        setDownloadStatus(statusNode, "Report download started.", "success");
+      } catch (_error) {
+        // Do not surface raw browser/network exception details in the local UI.
+        setDownloadStatus(statusNode, fallbackMessage, "error");
+      }
+    }
+
     function renderRun(run) {
       detailBox.hidden = false;
       detailBox.replaceChildren();
@@ -2126,10 +2176,19 @@
       detailBox.appendChild(node("div", "detail-meta", "Run ID: " + run.run_id + " · " + run.started_at));
       detailBox.appendChild(node("div", "detail-meta", "Deliveries: " + summary.passed + "/" + summary.total_deliveries + " · HTTP attempts: " + summary.attempts + " · Duration: " + Number(run.duration_ms || 0).toFixed(0) + " ms"));
       const downloads = node("div", "download-links");
+      const downloadStatus = node("div", "status");
+      downloadStatus.setAttribute("role", "status");
+      downloadStatus.setAttribute("aria-live", "polite");
+      downloadStatus.hidden = true;
+      downloads.appendChild(downloadStatus);
       for (const [format, label, extension] of [["html", "Download HTML report", "html"], ["json", "Download JSON", "json"], ["junit", "Download JUnit XML", "xml"]]) {
-        const link = node("a", "download-link", label);
+        const link = node("a", "download-link", localizeText(label));
         link.href = "/api/runs/" + encodeURIComponent(run.run_id) + "/report." + format;
         link.download = "hookstorm-" + run.run_id + "." + extension;
+        link.addEventListener("click", (event) => {
+          event.preventDefault();
+          downloadReport(run.run_id, format, extension, downloadStatus);
+        });
         downloads.appendChild(link);
       }
       detailBox.appendChild(downloads);
