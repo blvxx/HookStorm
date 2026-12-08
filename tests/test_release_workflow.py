@@ -5,21 +5,27 @@ from pathlib import Path
 import yaml
 
 
-def test_release_workflow_only_publishes_after_a_published_release() -> None:
+def test_published_github_release_does_not_automatically_publish_to_pypi() -> None:
     workflow_path = Path(__file__).resolve().parents[1] / ".github" / "workflows" / "release.yml"
     workflow = yaml.load(workflow_path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
 
+    dispatch_inputs = workflow["on"]["workflow_dispatch"]["inputs"]
     assert workflow["on"]["release"]["types"] == ["published"]
-    assert workflow["on"]["workflow_dispatch"]["inputs"]["release_tag"]["required"] == "true"
-    assert workflow["on"]["workflow_dispatch"]["inputs"]["prerelease"]["type"] == "boolean"
+    assert dispatch_inputs["release_tag"]["required"] == "true"
+    assert dispatch_inputs["prerelease"]["type"] == "boolean"
+    assert dispatch_inputs["publish_to_pypi"]["type"] == "boolean"
+    assert dispatch_inputs["publish_to_pypi"]["required"] == "true"
+    assert dispatch_inputs["publish_to_pypi"]["default"] == "false"
     assert "if" not in workflow["jobs"]["build"]["steps"][4]
-    assert workflow["jobs"]["publish"]["needs"] == "build"
-    assert workflow["jobs"]["publish"]["if"] == (
-        "github.event_name == 'release' && github.event.action == 'published' "
-        "&& vars.PUBLISH_TO_PYPI == 'true'"
+
+    publish = workflow["jobs"]["publish"]
+    assert publish["needs"] == "build"
+    assert publish["if"] == (
+        "github.event_name == 'workflow_dispatch' && inputs.publish_to_pypi == true"
     )
-    # Publishing to GitHub Releases must not automatically publish to PyPI.
-    assert "vars.PUBLISH_TO_PYPI" in workflow["jobs"]["publish"]["if"]
+    # A normal GitHub Release publication must never trigger PyPI publication.
+    assert "github.event_name == 'release'" not in publish["if"]
+    assert "vars.PUBLISH_TO_PYPI" not in publish["if"]
     assert workflow["jobs"]["attach"]["if"] == (
         "(github.event_name == 'release' && github.event.action == 'published') "
         "|| github.event_name == 'workflow_dispatch'"
@@ -199,8 +205,10 @@ def test_published_release_attaches_validated_distributions_with_limited_permiss
     upload = next(step for step in attach["steps"] if step.get("name") == "Attach wheel and source archive")
     assert upload["env"]["GH_TOKEN"] == "${{ github.token }}"
     assert upload["env"]["RELEASE_TAG"] == "${{ github.event_name == 'release' && github.event.release.tag_name || inputs.release_tag }}"
-    assert upload["run"] == 'gh release upload "$RELEASE_TAG" dist/* --repo "$GITHUB_REPOSITORY"'
-    assert "--clobber" not in upload["run"]
+    assert upload["run"] == (
+        'gh release upload "$RELEASE_TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber'
+    )
+    assert "--clobber" in upload["run"]
 
     assert workflow["jobs"]["publish"]["permissions"] == {"id-token": "write"}
 
@@ -232,7 +240,7 @@ def test_ci_validates_distribution_metadata_before_clean_install_smoke() -> None
     assert steps.index(build) < steps.index(metadata) < steps.index(smoke)
 
 
-def test_changelog_has_one_unreleased_placeholder_and_versioned_alpha_notes() -> None:
+def test_changelog_has_single_current_alpha_section_and_versioned_history() -> None:
     import tomllib
 
     project_path = Path(__file__).resolve().parents[1] / "pyproject.toml"
@@ -242,20 +250,21 @@ def test_changelog_has_one_unreleased_placeholder_and_versioned_alpha_notes() ->
 
     version = project["project"]["version"]
     sections = [line for line in changelog.splitlines() if line.startswith("## ")]
-    assert sections.count("## Unreleased") == 1
+    assert "## Unreleased" not in sections
     versioned_sections = [section for section in sections if section.startswith(f"## {version} — ")]
     assert len(versioned_sections) == 1
     release_heading = versioned_sections[0]
-    assert changelog.index("## Unreleased") < changelog.index(release_heading)
-    release_section = changelog.split(release_heading, 1)[1].split("\n## ", 1)[0]
+    assert changelog.index(release_heading) < changelog.index("## 0.1.0a4 — ")
+    release_section = changelog.split(release_heading, 1)[1].split("\\n## ", 1)[0]
     assert "`hookstorm quickstart`" in release_section
     assert "bilingual onboarding updates" in release_section
     assert "wheel/source-distribution smoke tests" in release_section
+    assert "Require a fresh successful YAML preview" in release_section
+    assert "Add live local run progress" in release_section
 
-    a3_section = changelog.split("## 0.1.0a3 — ", 1)[1].split("\n## ", 1)[0]
+    a3_section = changelog.split("## 0.1.0a3 — ", 1)[1].split("\\n## ", 1)[0]
     assert "receiver readiness check" in a3_section
     assert "three-step Quickstart panel" in a3_section
-
 
 def test_dependency_floors_include_patched_build_and_yaml_versions() -> None:
     import tomllib
