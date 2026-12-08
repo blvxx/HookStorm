@@ -92,7 +92,7 @@ Required lifecycle behavior:
 ## 4. Initial release order
 
 1. **Subscription domain prototype** — provider-neutral statuses, plan catalog, server-side entitlement evaluation, event deduplication and metadata-only SQLite store. Implemented as a local prototype in services/subscription-core/; not production billing.
-2. **Local Team workspace domain prototype** — workspace lifecycle, role policy, hashed one-time invitations, project registry, sanitized run summaries and append-only audit events in services/team-workspace/. This does not include authentication, invitation delivery, hosting or production authorization.
+2. **Local Team workspace domain prototype and entitlement bridge** — workspace lifecycle, role policy, hashed one-time invitations, project registry, sanitized run summaries, append-only audit events and a local feature-gated facade driven by the provider-neutral subscription catalog. This does not include authentication, invitation delivery, hosting or production authorization.
 3. **Provider sandbox adapter** — only after seller-country eligibility and a merchant/provider decision. It must verify exact raw webhook bytes, deduplicate provider event IDs and normalize subscription snapshots.
 4. **Account and workspace service** — identity mapping, workspace ownership, role enforcement, invitation delivery and deletion/export design. This is gated by the product/security architecture review.
 5. **Hosted Team Workspace MVP** — authenticated invitations, roles, project registry and metadata-only shared run index, only after Gate 1 and Gate 3.
@@ -141,7 +141,7 @@ Stars, downloads and positive comments do not establish willingness to pay.
 | Edition/feature hypothesis | Documented proposal |
 | Subscription domain models | Prototype in services/subscription-core/ |
 | Plan/feature catalog | Prototype; no prices or provider product IDs |
-| Entitlement evaluation | Prototype; no production enforcement |
+| Entitlement evaluation | Prototype; no production enforcement |\n| Subscription-to-workspace feature bridge | Local facade prototype; no production authorization |
 | SQLite subscription snapshot store | Prototype; metadata-only |
 | Provider signature verification | Not implemented |
 | Paddle / Stripe adapter | Not implemented; no provider selected |
