@@ -187,7 +187,7 @@ class EntitledWorkspaceTrendService:
             buckets=buckets,
             projects=project_trends,
             sampled_run_count=len(recent),
-            truncated=len(recent) == MAX_TREND_RUNS and bool(in_window),
+            truncated=(\n                len(recent) == MAX_TREND_RUNS\n                and bool(recent)\n                and window_start\n                <= recent[-1].occurred_at.astimezone(UTC)\n                <= generated_at\n            ),
         )
 
 
