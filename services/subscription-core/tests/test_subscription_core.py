@@ -25,6 +25,7 @@ def subscription(
     status: SubscriptionStatus = SubscriptionStatus.ACTIVE,
     updated_at: datetime = NOW,
     period_end: datetime = NOW + timedelta(days=30),
+    period_start: datetime = NOW - timedelta(days=1),
     plan_id: str = "team",
     grace_end: datetime | None = None,
     provider: str = "test-provider",
@@ -37,7 +38,7 @@ def subscription(
         plan_id=plan_id,
         status=status,
         provider_updated_at=updated_at,
-        current_period_starts_at=NOW - timedelta(days=1),
+        current_period_starts_at=period_start,
         current_period_ends_at=period_end,
         grace_period_ends_at=grace_end,
     )
@@ -80,6 +81,22 @@ class EntitlementTests(unittest.TestCase):
         self.assertFalse(
             SubscriptionFeatureChecker(None).has_feature("team_workspaces", now=NOW)
         )
+
+    def test_future_period_start_does_not_grant_active_or_trialing_features(self) -> None:
+        for status in (SubscriptionStatus.ACTIVE, SubscriptionStatus.TRIALING):
+            with self.subTest(status=status):
+                future = subscription(
+                    status=status,
+                    period_start=NOW + timedelta(seconds=1),
+                )
+                self.assertEqual(enabled_features(future, now=NOW), frozenset())
+
+    def test_period_start_boundary_grants_features_at_exact_start(self) -> None:
+        current = subscription(
+            status=SubscriptionStatus.TRIALING,
+            period_start=NOW,
+        )
+        self.assertIn("team_workspaces", enabled_features(current, now=NOW))
 
     def test_expired_active_subscription_fails_closed(self) -> None:
         current = subscription(period_end=NOW - timedelta(seconds=1))
