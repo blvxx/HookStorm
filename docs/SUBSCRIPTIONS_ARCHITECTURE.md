@@ -2,7 +2,8 @@
 
 **Status:** Design plus isolated subscription and Team workspace domain prototypes; no payment provider connected.  
 **Last checked:** 8 December 2026  
-**Subscription prototype:** [services/subscription-core/](../services/subscription-core/README.md)  \n**Team workspace prototype:** [services/team-workspace/](../services/team-workspace/README.md) and [domain architecture](TEAM_WORKSPACE_ARCHITECTURE.md)  
+**Subscription prototype:** [services/subscription-core/](../services/subscription-core/README.md)  
+**Team workspace prototype:** [services/team-workspace/](../services/team-workspace/README.md) and [domain architecture](TEAM_WORKSPACE_ARCHITECTURE.md)  
 **Product scope:** [PAID_PRODUCT_SPEC.md](PAID_PRODUCT_SPEC.md)
 
 ## 1. Boundaries
