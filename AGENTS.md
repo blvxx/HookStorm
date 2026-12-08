@@ -5,12 +5,13 @@ This file is the repository-level operating guide for every AI coding agent and 
 ## Required first reads
 
 1. `docs/ROADMAP.md` — the authoritative product vision, phase order, scope, acceptance criteria, non-goals, and execution log.
-2. `docs/COMMERCIAL_STRATEGY.md` — the proposed open-core direction, commercial gates, and explicit limits on starting paid infrastructure.
-3. `docs/LICENSING.md` — current MIT position, contributor-rights limits, and rules for any future proprietary work.
-4. `docs/LICENSING_AUDIT.md` — dated preliminary repository audit, its evidence, desktop licensing concerns, and unresolved checks.
-5. `docs/architecture.md` — current architecture and security boundaries.
-6. The relevant module documentation and tests before changing behavior.
-7. `CONTRIBUTING.md` for repository conventions.
+2. `docs/COMMERCIAL_STRATEGY.md` — the proposed open-core direction, target segments, commercial boundaries, and product hypotheses.
+3. `docs/COMMERCIAL_EXECUTION_PLAN.md` — the ordered commercial gates, current gate status, evidence rules, and instructions for all AI agents. Use `docs/COMMERCIAL_EXECUTION_PLAN.ru.md` as the Russian companion.
+4. `docs/LICENSING.md` — current MIT position, contributor-rights limits, and rules for any future proprietary work.
+5. `docs/LICENSING_AUDIT.md` — dated preliminary repository audit, its evidence, desktop licensing concerns, and unresolved checks.
+6. `docs/architecture.md` — current architecture and security boundaries.
+7. The relevant module documentation and tests before changing behavior.
+8. `CONTRIBUTING.md` for repository conventions.
 
 The roadmap is the single source of truth for engineering priorities and phase order. Commercial strategy does not authorize skipping roadmap gates or starting a hosted service. The licensing document does not itself grant ownership or relicense any code.
 
@@ -39,6 +40,16 @@ The roadmap is the single source of truth for engineering priorities and phase o
 - Do not change licenses, copyright notices, author metadata, or contribution terms without an explicit, reviewed task and the checks in `docs/LICENSING.md`.
 - Do not copy Community or third-party code into a proprietary module without verified rights and a dependency/license review.
 - Before a proprietary desktop build, resolve the Qt/PySide6 module/license checks and the Inno Setup commercial-use check recorded in `docs/LICENSING_AUDIT.md`.
+
+## Commercial execution rules
+
+- Follow `docs/COMMERCIAL_EXECUTION_PLAN.md` in gate order. The engineering phase order in `docs/ROADMAP.md` remains authoritative and cannot be bypassed by commercial ideas.
+- Keep existing Community functionality and notices under the published MIT terms. Do not retroactively move features behind a paywall or imply that MIT prevents commercial forks.
+- Gate 0 rights/distribution checks and Gate 1 independent user validation must be evidenced before paid-value validation or paid infrastructure work.
+- Do not invent prices, customers, testimonials, adoption, revenue, legal clearance, or completion of a gate.
+- Do not create hosted storage, telemetry, billing, a proprietary code copy, or dual-licensing workflow before the required gates pass.
+- Do not perform external outreach, send marketing messages, buy licenses, or publish releases without explicit authorization for that specific side effect.
+- Update the commercial plan only from verifiable repository, CI, release, rights-review, or recorded user-validation evidence.
 
 ## Required implementation workflow
 
