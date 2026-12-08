@@ -14,6 +14,11 @@ on:
         required: true
         type: boolean
         default: false
+      publish_to_pypi:
+        description: Publish the validated distributions to PyPI (requires a separate release decision)
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -28,7 +33,7 @@ jobs:
       - name: Check out the released tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ github.event_name == 'release' && github.event.release.tag_name || github.ref }}
+          ref: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.release_tag || github.ref }}
           persist-credentials: false
           fetch-depth: 0
 
@@ -124,11 +129,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.release_tag }}
-        run: gh release upload "$RELEASE_TAG" dist/* --repo "$GITHUB_REPOSITORY"
+        run: gh release upload "$RELEASE_TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
 
   publish:
     name: Publish to PyPI
-    if: github.event_name == 'release' && github.event.action == 'published' && vars.PUBLISH_TO_PYPI == 'true'
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_to_pypi == true
     needs: build
     runs-on: ubuntu-latest
     environment:
