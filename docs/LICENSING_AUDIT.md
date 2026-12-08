@@ -277,3 +277,33 @@ The current information does not require buying a license immediately just to co
 - [HookStorm Windows desktop workflow](../.github/workflows/windows-desktop.yml)
 - [HookStorm desktop entry point](../src/hookstorm/desktop.py)
 
+### 9 December 2026 — native OpenSSL source candidates matched by SHA-256
+
+The manifest extension in PR #234 produced a Windows artifact with a source-candidate inventory. The archive was downloaded independently and its SHA-256 matched the GitHub artifact digest.
+
+- Workflow run [48164643839](https://github.com/blvxx/HookStorm/actions/runs/48164643839), artifact ID \`16219562544\`.
+- Artifact ZIP size: 336,754,003 bytes.
+- Artifact SHA-256: \`ee158fd5ba2b24366d9c1ba0086982270d3e3596ded17885bac04e89bb0c9f7a\`.
+- Manifest source merge commit: \`e334bcbdb563130a37ddd3c01e0c99b43092c86f\`, app version \`0.1.0a5\`, CPython 3.12.10, Windows AMD64.
+
+**Exact source-to-artifact byte matches recorded by the manifest**
+
+| Packaged DLL | PE version | Candidate root hint | SHA-256 |
+| --- | --- | --- | --- |
+| \`libcrypto-3-x64.dll\` | 3.5.9.0 | \`Program Files/MySQL/MySQL Server 8.4/bin\` | \`d51f2b081e5ac0f94c2bf15650a6b55cf48da1de8c313c9f90003d9ed08ccc9e\` |
+| \`libssl-3-x64.dll\` | 3.5.9.0 | \`Program Files/MySQL/MySQL Server 8.4/bin\` | \`a2cb46897a5365a740c8f898bf1b9119ba23f01807ad0ba1efb69a9997b43ba0\` |
+| \`libcrypto-3.dll\` | 3.0.16.0 | \`Python/3.12.10/x64/DLLs\` | \`ccfffddcd3defb8d899026298af9af43bc186130f8483d77e97c93233d5f27d7\` |
+| \`libssl-3.dll\` | 3.0.16.0 | \`Python/3.12.10/x64/DLLs\` | \`007142039f04d04e0ed607bda53de095e5bc6a8a10d26ecedde94ea7d2d7eefe\` |
+
+The file hashes match the packaged files exactly. This establishes that the 3.0.16 pair came from the CPython DLL directory and the 3.5.9 pair came from the MySQL Server 8.4 \`bin\` directory on the hosted Windows runner. The 3.5.9 pair is therefore **not** from the PySide6 wheel directory. The inventory also found other OpenSSL candidates from Git, Microsoft Service Fabric, OpenSSL-Win64 and AWS CLI directories, with different versions or hashes; those candidates did not match packaged files.
+
+**Engineering consequence**
+
+The current Windows candidate has an implicit dependency on a third-party MySQL Server installation in the CI runner. This is an environment-provenance and reproducibility issue. It does not by itself establish a license violation or settle the exact upstream build terms of the copied DLLs.
+
+Before any desktop distribution:
+- Make OpenSSL selection explicit and reproducible; do not allow an unrelated MySQL installation or ambient PATH order to choose native runtime files.
+- Rebuild after the selection policy is fixed. Confirm the packaged Python OpenSSL pair remains intentional and verify Qt TLS/WebEngine behavior on a clean Windows profile.
+- Identify the approved source/build and exact license text/notices for every OpenSSL file that remains in the artifact.
+
+The manifest is still an evidence inventory, not a complete SPDX/CycloneDX SBOM or a legal opinion. Gate 0 remains OPEN. This finding does not authorize removal of TLS plugins or loss of supported desktop behavior without an explicit runtime test.
