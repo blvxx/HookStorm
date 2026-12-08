@@ -2149,7 +2149,7 @@ def test_unified_investigation_exposes_evidence_consistency_and_root_cause_expla
         item for item in unified["root_cause"]["confirmed_facts"]
         if item["id"] == "receiver_failure_code"
     )
-    assert unified_receiver_fact["source"] == "receiver_structured_logs"
+    assert unified_receiver_fact["source"] == "receiver_structured_log"
     assert unified_receiver_fact["evidence_refs"] == ["receiver_evidence.root_cause"]
     assert unified["replay"]["execution_started"] is False
     serialized = json.dumps(result)
