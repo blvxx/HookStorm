@@ -14,7 +14,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Literal
 
 from .access import EntitlementDenied, FeatureChecker
-from .models import Project, RunStatus, RunSummary
+from .models import RunStatus, RunSummary
 from .personal import EntitledPersonalWorkspaceStore
 
 TrendGranularity = Literal["day", "week"]
