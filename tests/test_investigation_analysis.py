@@ -105,6 +105,13 @@ def test_consistency_and_explanation_confirm_only_receiver_recorded_cause() -> N
     assert consistency["contradictions"] == []
     assert explanation["status"] == "confirmed"
     assert explanation["cause"]["code"] == "signature_invalid"
+    receiver_fact = next(
+        item for item in explanation["confirmed_facts"]
+        if item["id"] == "receiver_failure_code"
+    )
+    assert receiver_fact["source"] == "receiver_structured_logs"
+    assert receiver_fact["evidence_refs"] == ["receiver_evidence.root_cause"]
+    assert all(item["evidence_refs"] for item in explanation["confirmed_facts"])
     assert "Receiver-side failure confirmed" in explanation["headline"]
     assert explanation["read_only"] is True
 
