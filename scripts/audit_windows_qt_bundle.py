@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Reject known Qt 6.12 GPL-only modules in the Windows desktop bundle.
+"""Reject known Qt 6.12 GPL-only modules and unused Qt PDF files in the Windows bundle.
 
 PyInstaller's Qt hooks collect imports and their runtime dependencies. The desktop
-workflow intentionally avoids --collect-all PySide6, which would copy unrelated Qt
-modules into the distributable. This audit guards the resulting bundle against
-reintroducing components that Qt lists as GPLv3-only in its 6.12 licensing table.
+workflow installs only PySide6 Essentials and WebEngine, avoiding the broad PySide6
+meta-package and the unused PySide6_Pdf add-on. This audit prevents known GPLv3-only
+Qt 6.12 components and the unused Qt PDF runtime from re-entering the bundle.
 
 This is a packaging guard, not a complete SBOM or a license opinion. Refresh the
-patterns when the Qt major/minor line changes.
+patterns when the Qt major/minor line or the desktop module set changes.
 """
 
 from __future__ import annotations
@@ -21,6 +21,12 @@ from pathlib import Path
 # They cover the Python extension module, Qt runtime DLL, and QML/plugin locations
 # that correspond to Qt 6.12 modules listed as GPLv3-only by Qt.
 _FORBIDDEN_PATTERNS = (
+    # The desktop app uses WebEngine to display local reports, but no QtPdf binding.
+    # This package is not required by PySide6_Essentials or PySide6_WebEngine.
+    re.compile(
+        r"(?:^|/)PySide6/(?:QtPdf\.(?:pyd|pyi)|Qt6Pdf\.dll|plugins/imageformats/qpdf\.dll)$",
+        re.IGNORECASE,
+    ),
     re.compile(
         r"(?:^|/)PySide6/Qt(?:CanvasPainter|Coap|Graphs(?:Widgets)?|Grpc|HttpServer|"
         r"Lottie|Mqtt|NetworkAuth|QmlCompiler|Quick3D(?:Physics)?|QuickTimeline|"
@@ -74,7 +80,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if matches:
         print(
-            "ERROR: known Qt 6.12 GPL-only components are present in the desktop bundle:",
+            "ERROR: known Qt 6.12 GPL-only components or excluded Qt PDF runtime files are present in the desktop bundle:",
             file=sys.stderr,
         )
         for path in matches:
@@ -85,7 +91,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 1
 
-    print("Qt bundle audit passed: no known Qt 6.12 GPL-only components were found.")
+    print("Qt bundle audit passed: no known Qt 6.12 GPL-only components or excluded Qt PDF runtime files were found.")
     return 0
 
 
