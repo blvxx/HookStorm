@@ -152,3 +152,6 @@ def test_windows_desktop_workflow_runs_isolated_installer_lifecycle_smoke() -> N
     assert "if (!(Test-Path $markerPath))" in lifecycle_script
     assert "unins000.exe" in lifecycle_script
     assert "Remove-Item -LiteralPath $testRoot" in lifecycle_script
+    assert "Inno Setup uninstaller log tail:" in lifecycle_script
+    assert "Remaining install directory contents:" in lifecycle_script
+    assert 'Get-Process -Name "HookStorm", "QtWebEngineProcess", "unins000"' in lifecycle_script
