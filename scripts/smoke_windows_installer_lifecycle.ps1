@@ -162,13 +162,46 @@ try {
     if (!(Test-Path $uninstaller)) {
         throw "Inno Setup uninstaller was not created: $uninstaller"
     }
-    $uninstallLog = Join-Path $testRoot "uninstall.log"
-    & $uninstaller "/VERYSILENT" "/SUPPRESSMSGBOXES" "/NORESTART" "/LOG=$uninstallLog"
-    $uninstallExitCode = $LASTEXITCODE
-    if ($uninstallExitCode -ne 0) {
-        if (Test-Path $uninstallLog) {
-            Get-Content $uninstallLog -Tail 40 | Write-Host
+
+    $originalTemp = $env:TEMP
+    $originalTmp = $env:TMP
+    try {
+        # Capture the uninstaller's own Inno Setup log in this isolated test directory.
+        $env:TEMP = $testRoot
+        $env:TMP = $testRoot
+        $uninstallArguments = @(
+            "/SP-",
+            "/VERYSILENT",
+            "/SUPPRESSMSGBOXES",
+            "/NORESTART",
+            "/LOG"
+        )
+        $uninstallProcess = Start-Process -FilePath $uninstaller -ArgumentList $uninstallArguments -Wait -PassThru
+        $uninstallExitCode = $uninstallProcess.ExitCode
+        Write-Host "Inno Setup uninstaller exited with code $uninstallExitCode (PID $($uninstallProcess.Id))."
+    }
+    finally {
+        if ($null -eq $originalTemp) {
+            Remove-Item Env:TEMP -ErrorAction SilentlyContinue
         }
+        else {
+            $env:TEMP = $originalTemp
+        }
+        if ($null -eq $originalTmp) {
+            Remove-Item Env:TMP -ErrorAction SilentlyContinue
+        }
+        else {
+            $env:TMP = $originalTmp
+        }
+    }
+
+    $uninstallerLogs = @(Get-ChildItem -LiteralPath $testRoot -Filter "Setup Log*.txt" -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime)
+    if ($uninstallerLogs.Count -gt 0) {
+        $uninstallerLog = $uninstallerLogs[-1]
+        Write-Host "Inno Setup uninstaller log: $($uninstallerLog.FullName)"
+        Get-Content -LiteralPath $uninstallerLog.FullName -Tail 160 | Write-Host
+    }
+    if ($uninstallExitCode -ne 0) {
         throw "HookStorm uninstall failed with exit code $uninstallExitCode."
     }
     if (Test-Path $appExecutable) {
