@@ -75,6 +75,18 @@ function Invoke-Installer {
         throw "The $Label installer pass failed with exit code $exitCode."
     }
     if (!(Test-Path $appExecutable)) {
+        Write-Host "Expected executable not found: $appExecutable"
+        Write-Host "Expected install directory exists: $(Test-Path $installDirectory)"
+        if (Test-Path $installDirectory) {
+            Write-Host "Install directory contents:"
+            Get-ChildItem -LiteralPath $installDirectory -Force -Recurse -Depth 3 |
+                Select-Object -First 100 FullName, Length |
+                Format-Table -AutoSize | Out-String | Write-Host
+        }
+        if (Test-Path $logPath) {
+            Write-Host "Inno Setup log tail:"
+            Get-Content -LiteralPath $logPath -Tail 120 | Write-Host
+        }
         throw "The $Label installer pass did not create $appExecutable."
     }
 }
