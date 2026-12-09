@@ -281,6 +281,21 @@ The WebEngine paths include `Qt6WebEngineCore.dll`, `Qt6WebEngineWidgets.dll`, `
 
 Two PDF-related runtime files are also present: `Qt6Pdf.dll` and `plugins/imageformats/qpdf.dll`. The PE file version observed for `Qt6Pdf.dll` is `6.140.0.0`. No `QtPdf.pyd` file appeared in the 13-module extension list; therefore this evidence supports the presence of the Qt PDF runtime/plugin files, not a claim that HookStorm exposes or uses the Python PDF binding.
 
+### Static PE import relationships observed in the build manifest
+
+The manifest's PE import lists also clarify the intended split between CPython's OpenSSL runtime and Qt's Schannel backend:
+
+| Packaged PE file | Relevant static imports recorded |
+|---|---|
+| `HookStorm/_internal/_ssl.pyd` | `libssl-3.dll`, `libcrypto-3.dll`, `python312.dll` |
+| `HookStorm/_internal/_hashlib.pyd` | `libcrypto-3.dll`, `python312.dll` |
+| `HookStorm/_internal/libssl-3.dll` | `libcrypto-3.dll` |
+| `HookStorm/_internal/PySide6/plugins/tls/qschannelbackend.dll` | `Qt6Core.dll`, `Qt6Network.dll`, Windows security libraries including `crypt32.dll`, `ncrypt.dll`, `secur32.dll`; no static `libssl` or `libcrypto` import |
+| `HookStorm/_internal/PySide6/Qt6WebEngineCore.dll` | Qt runtime modules and Windows system libraries; no static `libssl` or `libcrypto` import in the recorded PE table |
+| `HookStorm/_internal/PySide6/Qt6Pdf.dll` | Qt runtime modules and Windows system libraries; no static `libssl` or `libcrypto` import in the recorded PE table |
+
+This supports the conclusion that the retained OpenSSL DLL pair is directly used by CPython's `_ssl` / `_hashlib` extension modules, while Qt's selected TLS plugin is the Schannel backend. It is an import-table observation, not a complete runtime dependency graph: explicit `LoadLibrary` calls, plugins, embedded code and other dynamic-loading paths may not appear in PE import tables.
+
 ### Build-environment Qt package metadata
 
 The manifest's build-environment inventory records these installed distributions:
