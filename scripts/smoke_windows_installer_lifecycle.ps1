@@ -172,6 +172,19 @@ try {
         throw "HookStorm uninstall failed with exit code $uninstallExitCode."
     }
     if (Test-Path $appExecutable) {
+        Write-Host "The application executable remains after uninstall: $appExecutable"
+        Write-Host "Remaining install directory contents:"
+        Get-ChildItem -LiteralPath $installDirectory -Force -Recurse -Depth 4 |
+            Select-Object -First 160 FullName, Length, Attributes |
+            Format-Table -AutoSize | Out-String | Write-Host
+        if (Test-Path $uninstallLog) {
+            Write-Host "Inno Setup uninstaller log tail:"
+            Get-Content -LiteralPath $uninstallLog -Tail 180 | Write-Host
+        }
+        Write-Host "Processes whose names may hold desktop files:"
+        Get-Process -Name "HookStorm", "QtWebEngineProcess", "unins000" -ErrorAction SilentlyContinue |
+            Select-Object Id, ProcessName, Path |
+            Format-Table -AutoSize | Out-String | Write-Host
         throw "The application executable remains after uninstall."
     }
     if (!(Test-Path $markerPath)) {
