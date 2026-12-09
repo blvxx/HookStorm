@@ -6,16 +6,16 @@
 **Target:** the exact reviewed commit reachable from `main`, tagged `v0.1.0a5`.
 
 
-**Current release snapshot — 9 December 2026:** `v0.1.0a5` is not tagged or published. The latest published GitHub pre-release remains `v0.1.0a4`. Main is now at `2d7ee15680ea47a4f7e5ee3d4a619a483ba9f0ed` after PR #231, #237 and #239. The main-branch CI and webhook integration runs for this exact commit were queued/running when checked. No release tag, GitHub Release, PyPI publication or public desktop installer was created by this checklist update.
+**Current release snapshot — 9 December 2026:** `v0.1.0a5` is not tagged or published. The latest published GitHub pre-release remains `v0.1.0a4`. Main is now at `2d7ee15680ea47a4f7e5ee3d4a619a483ba9f0ed` after PR #231, #237 and #239. The full main-branch CI matrix passed on [run 48194259360](https://github.com/blvxx/HookStorm/actions/runs/48194259360), and webhook integration passed on [run 48194259310](https://github.com/blvxx/HookStorm/actions/runs/48194259310). No release tag, GitHub Release, PyPI publication or public desktop installer was created by this checklist update.
 
 ## Release prerequisites
 
 - [x] Merge candidate preparation PR #214; the a5 release assets/workflow preparation is in `main`.
 - [x] Merge the canonical commit-then-drop E2E test in PR #225 (`c186d073`); the seven-job PR matrix passed and the resulting main push CI passed.
 - [x] Merge reproducible Windows build manifest support in PR #227 (`6ec8726a`); the PR Windows Desktop Build and main-branch CI passed.
-- [x] Merge provider-event conflict handling in PR #231 (`f42e5b9`); Subscription Core and Team Workspace prototype workflows passed, and the main-branch CI rerun was started.
-- [x] Merge safe local-history error handling in PR #237 (`68121da`); PR-head CI, webhook integration and Windows Desktop Build passed; the main-branch CI rerun was started.
-- [x] Merge Windows Schannel packaging in PR #239 (`2d7ee15`); the PR-head CI matrix and Windows Desktop Build passed; post-merge main CI and webhook integration runs were started.
+- [x] Merge provider-event conflict handling in PR #231 (`f42e5b9`); Subscription Core and Team Workspace prototype workflows passed, and the post-merge main-branch CI matrix passed on [run 48194135384](https://github.com/blvxx/HookStorm/actions/runs/48194135384).
+- [x] Merge safe local-history error handling in PR #237 (`68121da`); PR-head CI, webhook integration and Windows Desktop Build passed; the post-merge main-branch CI matrix passed on [run 48194248359](https://github.com/blvxx/HookStorm/actions/runs/48194248359), and webhook integration passed on [run 48194248334](https://github.com/blvxx/HookStorm/actions/runs/48194248334).
+- [x] Merge Windows Schannel packaging in PR #239 (`2d7ee15`); the PR-head CI matrix and Windows Desktop Build passed; the post-merge main CI matrix passed on [run 48194259360](https://github.com/blvxx/HookStorm/actions/runs/48194259360) and webhook integration passed on [run 48194259310](https://github.com/blvxx/HookStorm/actions/runs/48194259310).
 - [x] Confirm `pyproject.toml` is exactly `0.1.0a5`.
 - [x] Confirm `CHANGELOG.md` contains the consolidated a5 notes.
 - [ ] Capture the exact reviewed `main` SHA immediately before release execution and bind the release tag to that SHA.
