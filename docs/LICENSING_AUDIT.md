@@ -610,3 +610,43 @@ Required follow-up:
 5. Confirm the Inno Setup production-use/CI licensing decision and complete clean-profile install, upgrade, uninstall, startup/shutdown and report-download acceptance.
 
 **Gate 0 remains OPEN.** PR #254 completes the component-map implementation and its final-main CI artifact verification, not legal clearance or approval for paid/proprietary distribution.
+
+
+## 19. Exact PyPI wheel metadata and Qt WebEngine upstream inventory — 9 December 2026
+
+This follow-up checks the PyPI release metadata for the exact Qt for Python distributions observed in the final-main Windows build and records the relevant Qt 6.12 upstream documentation. It adds traceable package-level evidence, not a component-level license determination.
+
+### Exact distributions present in the inspected build environment
+
+The final-main Windows build inventory records these four Qt for Python distributions:
+
+| Distribution | Version in build inventory | PyPI project release page | PyPI license expression |
+|---|---:|---|---|
+| `PySide6_Essentials` | `6.12.1` | [PySide6-Essentials 6.12.1](https://pypi.org/project/PySide6-Essentials/6.12.1/) | `LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only` |
+| `PySide6_Addons` | `6.12.1` | [PySide6-Addons 6.12.1](https://pypi.org/project/PySide6-Addons/6.12.1/) | `LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only` |
+| `PySide6_WebEngine` | `6.12.1.140` | [PySide6-WebEngine 6.12.1.140](https://pypi.org/project/PySide6-WebEngine/6.12.1.140/) | `LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only` |
+| `shiboken6` | `6.12.1` | [shiboken6 6.12.1](https://pypi.org/project/shiboken6/6.12.1/) | `LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only` |
+
+The project metadata identifies Qt Project as the package owner and the Qt for Python team as maintainer/author. The release files for PySide6-Essentials, PySide6-WebEngine and shiboken6 currently show no PyPI provenance attestations; the Addons page's project metadata and license expression were checked separately. Absence of a PyPI provenance attestation means no attestation is displayed by PyPI for the checked release files; it is not evidence that the packages are malicious, nor does it determine their license compliance.
+
+### WebEngine module and third-party scope
+
+The [PySide6-WebEngine 6.12.1.140 project page](https://pypi.org/project/PySide6-WebEngine/6.12.1.140/) identifies the wheel as complementary to PySide6 and lists `QtWebEngineCore`, `QtWebEngineQuick`, `QtWebEngineWidgets` and `QtWebView` modules. The inspected HookStorm final-main archive contains WebEngine core/widget bindings and WebEngine runtime resources/process files. This is a package-level module list, not proof that each listed binding was included in the HookStorm archive.
+
+Qt's [Qt 6.12.1 third-party-code inventory](https://doc.qt.io/qt-6/licenses-used-in-qt.html) has a distinct Qt WebEngine section and states that applications need acknowledge and comply with third-party licenses for components they actually ship. This confirms why the bundled WebEngine/Chromium subtree must be reconciled with module/build-specific supplier evidence and notices. Do not copy the full Qt third-party list indiscriminately and present it as an exact inventory of HookStorm's package.
+
+### What the PyPI expression does and does not settle
+
+The same package-level SPDX expression is displayed for each of the four distributions. It identifies licensing alternatives published in PyPI metadata; it does not select which alternative applies to this HookStorm distribution, enumerate every embedded third-party component, or prove that every collected Qt module is available under LGPL rather than GPL-only terms. Qt's own [Qt 6.12 licensing guide](https://doc.qt.io/qt-6.12/licensing.html) distinguishes the commercial route from LGPLv3/GPLv3 and lists modules that are GPLv3-only in open-source licensing.
+
+Qt's [Qt 6.12 SBOM instructions](https://doc.qt.io/qt-6.12/sbom.html) state that its SBOMs are tailored to platform/build configuration and installed modules; the Qt Online Installer places them in the version-specific `sbom/` directory, while Qt source builds can generate SBOMs using `-sbom`. The current PyPI wheel metadata pages are not themselves a substitute for these build-specific module/plugin/system-library SBOM records.
+
+### Required follow-up remains unchanged
+
+1. Obtain or generate version-, platform-, module- and build-matched Qt SBOM evidence for the actual PySide6 6.12.1 / WebEngine 6.12.1.140 / Shiboken6 6.12.1 files, and reconcile it to the 308-path component map.
+2. Resolve the six ambiguous file-to-distribution matches and preserve the generated `qt.conf` as a generated configuration file with its own review, not an invented upstream package attribution.
+3. Identify and include the actual license and copyright notices for the Qt and WebEngine/Chromium components that the final bundle ships.
+4. Substantiate the distribution route: comply with the applicable LGPL obligations for the exact modules or confirm a valid commercial entitlement. Do not infer this from the wheel's OR expression.
+5. Keep OpenSSL/CPython notices, Inno Setup production-use terms and clean-machine lifecycle acceptance as separate Gate 0 items.
+
+**Gate 0 remains OPEN.** This section records package metadata and narrows the upstream request. It is not a legal opinion, proof of exclusive rights, LGPL compliance finding, Qt Commercial entitlement, or authorization to distribute a proprietary/paid desktop binary.
