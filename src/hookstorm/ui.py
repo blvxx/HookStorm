@@ -24,6 +24,7 @@ from hookstorm.config import (
     scenario_fingerprint,
     validate_scenario,
 )
+from hookstorm.demo import run_demo_scenario
 from hookstorm.doctor import build_preflight_document, run_preflight
 from hookstorm.history import (
     HistoryError,
@@ -553,7 +554,7 @@ def create_server(
                 self._json(403, {"error": "Request origin was not accepted."})
                 return
             request_path = urlsplit(self.path).path
-            if request_path not in {"/api/runs", "/api/scenarios", "/api/scenarios/preview", "/api/scenarios/import/preview", "/api/scenarios/import", "/api/investigations", "/api/investigations/compare", "/api/preflight"}:
+            if request_path not in {"/api/runs", "/api/demo", "/api/scenarios", "/api/scenarios/preview", "/api/scenarios/import/preview", "/api/scenarios/import", "/api/investigations", "/api/investigations/compare", "/api/preflight"}:
                 self._json(404, {"error": "Not found."})
                 return
             media_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
@@ -576,6 +577,67 @@ def create_server(
                 return
             if not isinstance(payload, dict):
                 self._json(400, {"error": "Request body must be a JSON object."})
+                return
+
+            if request_path == "/api/demo":
+                if not self.server.run_lock.acquire(blocking=False):
+                    self._json(409, {"error": "Another HookStorm UI run is already in progress."})
+                    return
+
+                with self.server.run_progress_lock:
+                    self.server.run_progress = {
+                        "state": "running",
+                        "events_total": 1,
+                        "total_deliveries": 2,
+                        "completed_deliveries": 0,
+                        "attempt_count": 0,
+                        "attempts": [],
+                        "latest": None,
+                    }
+
+                def record_demo_attempt(item: dict[str, Any]) -> None:
+                    with self.server.run_progress_lock:
+                        progress = self.server.run_progress
+                        if progress is None or progress["state"] != "running":
+                            return
+                        progress["attempt_count"] += 1
+                        progress["attempts"].append(dict(item))
+                        if len(progress["attempts"]) > 100:
+                            del progress["attempts"][:-100]
+                        progress["latest"] = dict(item)
+
+                def record_demo_delivery(_item: dict[str, Any]) -> None:
+                    with self.server.run_progress_lock:
+                        progress = self.server.run_progress
+                        if progress is not None and progress["state"] == "running":
+                            progress["completed_deliveries"] += 1
+
+                try:
+                    result = run_demo_scenario(
+                        on_delivery=record_demo_delivery,
+                        on_attempt=record_demo_attempt,
+                    )
+                    run_id = save_run(result, self.server.history_db)
+                    stored = get_run(run_id, self.server.history_db)
+                    with self.server.run_progress_lock:
+                        self.server.run_progress["state"] = "completed"
+                        self.server.run_progress["run_id"] = run_id
+                        self.server.run_progress["success"] = bool(
+                            result.get("summary", {}).get("success")
+                        )
+                    self._json(201, {"run": stored, "demo": True})
+                except HistoryError:
+                    with self.server.run_progress_lock:
+                        self.server.run_progress["state"] = "failed"
+                    logging.getLogger(__name__).exception("Could not persist local demo history")
+                    self._json(500, {"error": _RUN_SAVE_UNAVAILABLE})
+                except Exception:
+                    with self.server.run_progress_lock:
+                        self.server.run_progress["state"] = "failed"
+                    logging.getLogger(__name__).exception("Unexpected local safe demo failure")
+                    self._json(500, {"error": "HookStorm could not complete the local demo. Check the terminal output."})
+                finally:
+                    self.server.run_lock.release()
                 return
 
             if request_path in {"/api/scenarios/import/preview", "/api/scenarios/import"}:
