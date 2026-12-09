@@ -65,20 +65,46 @@ function Invoke-InstalledAppSmoke {
 function Invoke-Installer {
     param([Parameter(Mandatory = $true)][string]$Label)
 
-    $logPath = Join-Path $testRoot "installer-$Label.log"
-    $arguments = @(
-        "/SP-",
-        "/VERYSILENT",
-        "/SUPPRESSMSGBOXES",
-        "/NORESTART",
-        "/DIR=`"$installDirectory`"",
-        "/LOG=`"$logPath`""
-    )
-    & $installerPath @arguments
-    $exitCode = $LASTEXITCODE
+    $originalTemp = $env:TEMP
+    $originalTmp = $env:TMP
+    try {
+        # Inno Setup writes its standard /LOG output to TEMP. Redirect that
+        # output into this test's unique directory so failures remain inspectable.
+        $env:TEMP = $testRoot
+        $env:TMP = $testRoot
+        $arguments = @(
+            "/SP-",
+            "/VERYSILENT",
+            "/SUPPRESSMSGBOXES",
+            "/NORESTART",
+            "/LOG"
+        )
+        $process = Start-Process -FilePath $installerPath -ArgumentList $arguments -Wait -PassThru
+        $exitCode = $process.ExitCode
+        Write-Host "Inno Setup $Label process exited with code $exitCode (PID $($process.Id))."
+    }
+    finally {
+        if ($null -eq $originalTemp) {
+            Remove-Item Env:TEMP -ErrorAction SilentlyContinue
+        }
+        else {
+            $env:TEMP = $originalTemp
+        }
+        if ($null -eq $originalTmp) {
+            Remove-Item Env:TMP -ErrorAction SilentlyContinue
+        }
+        else {
+            $env:TMP = $originalTmp
+        }
+    }
+
+    $installerLogs = @(Get-ChildItem -LiteralPath $testRoot -Filter "Setup Log*.txt" -File -ErrorAction SilentlyContinue)
+    foreach ($installerLog in $installerLogs) {
+        Write-Host "Inno Setup log: $($installerLog.FullName)"
+    }
     if ($exitCode -ne 0) {
-        if (Test-Path $logPath) {
-            Get-Content $logPath -Tail 40 | Write-Host
+        foreach ($installerLog in $installerLogs) {
+            Get-Content -LiteralPath $installerLog.FullName -Tail 80 | Write-Host
         }
         throw "The $Label installer pass failed with exit code $exitCode."
     }
@@ -91,9 +117,12 @@ function Invoke-Installer {
                 Select-Object -First 100 FullName, Length |
                 Format-Table -AutoSize | Out-String | Write-Host
         }
-        if (Test-Path $logPath) {
-            Write-Host "Inno Setup log tail:"
-            Get-Content -LiteralPath $logPath -Tail 120 | Write-Host
+        foreach ($installerLog in $installerLogs) {
+            Write-Host "Inno Setup log tail: $($installerLog.FullName)"
+            Get-Content -LiteralPath $installerLog.FullName -Tail 120 | Write-Host
+        }
+        if ($installerLogs.Count -eq 0) {
+            Write-Host "Inno Setup did not create its requested TEMP log. TEMP was: $testRoot"
         }
         throw "The $Label installer pass did not create $appExecutable."
     }
