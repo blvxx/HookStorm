@@ -362,6 +362,8 @@ This improves the per-artifact inventory but does not close the license map: the
 
 The Windows desktop workflow uses `windows-latest` and `actions/setup-python@v7` with `python-version: "3.12"`. The PR #242 build manifest records Python `3.12.10`. In the inspected application ZIP, `libcrypto-3.dll` and `libssl-3.dll` match by exact SHA-256 to candidate files in the runner's `Python/3.12.10/x64/DLLs` directory.
 
+The build manifest's static PE import metadata provides a separate role check: CPython `_ssl.pyd` imports both `libssl-3.dll` and `libcrypto-3.dll`; `_hashlib.pyd` imports `libcrypto-3.dll`; and `libssl-3.dll` imports `libcrypto-3.dll`. The Qt `qschannelbackend.dll` imports `Qt6Core.dll`, `Qt6Network.dll` and Windows security libraries (`crypt32.dll`, `ncrypt.dll`, `secur32.dll`) but does not list a static OpenSSL import. The Qt WebEngine and PDF PE import lists likewise do not list `libssl` or `libcrypto`. These are static import-table observations only; they do not prove the absence of all dynamic loading.
+
 The upstream candidate trail is now documented:
 
 | Evidence | What it establishes | Limit |
