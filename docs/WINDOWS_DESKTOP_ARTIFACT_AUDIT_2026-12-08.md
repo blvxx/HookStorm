@@ -257,3 +257,50 @@ The focused candidate materially reduces unnecessary Qt modules and removes the 
 - [Windows desktop artifact run 47964408288](https://github.com/blvxx/HookStorm/actions/runs/47964408288)
 - [Windows desktop workflow](../.github/workflows/windows-desktop.yml)
 - [Desktop entry point](../src/hookstorm/desktop.py)
+
+
+## 10. Schannel candidate: exact Qt WebEngine and PDF bundle evidence — 9 December 2026
+
+A second pass over the inspected PR #242 artifact `16232447779` used the manifest's actual packaged-file paths, not only the installed build-environment distribution list. The ZIP is the same 332,547,783-byte artifact with SHA-256 `9fbc9622e75e6a41fa50e11cdfc39a64d2819505494aacb6e4d758fe0fb250f1`, built from `refs/pull/242/merge` at `e66a6bf2c63797171d2a8907e2b773481b047369`.
+
+### Observed packaged files
+
+| Scope | Measured result |
+|---|---:|
+| Files below `HookStorm/_internal/PySide6/` | 304 |
+| PySide Qt Python extension modules (`.pyd`) | 13 |
+| Qt runtime DLLs named `Qt6*.dll` | 19 |
+| Files under the Qt plugin tree | 35 |
+| Translation files under the PySide6 tree | 216 |
+| Files under the Qt resources directory | 11 |
+| Packaged paths containing `webengine` | 81 |
+
+The 19 Qt runtime DLL names in the candidate are: `Qt6Core.dll`, `Qt6Gui.dll`, `Qt6Network.dll`, `Qt6OpenGL.dll`, `Qt6Pdf.dll`, `Qt6Positioning.dll`, `Qt6PrintSupport.dll`, `Qt6Qml.dll`, `Qt6QmlMeta.dll`, `Qt6QmlModels.dll`, `Qt6QmlWorkerScript.dll`, `Qt6Quick.dll`, `Qt6QuickWidgets.dll`, `Qt6SerialPort.dll`, `Qt6Svg.dll`, `Qt6WebChannel.dll`, `Qt6WebEngineCore.dll`, `Qt6WebEngineWidgets.dll`, and `Qt6Widgets.dll`.
+
+The WebEngine paths include `Qt6WebEngineCore.dll`, `Qt6WebEngineWidgets.dll`, `QtWebEngineCore.pyd`, `QtWebEngineWidgets.pyd`, `QtWebEngineProcess.exe`, WebEngine resource `.pak` files, DevTools resources, QtWebEngine translations and locale packs. The inventory counts 81 matching paths; this count is a path classification, not a component count or an independent Chromium SBOM. The inspected PE file version for `Qt6WebEngineCore.dll` and `Qt6WebEngineWidgets.dll` is `6.140.0.0`; the artifact does not, by itself, establish the exact Chromium revision or the complete embedded third-party dependency set.
+
+Two PDF-related runtime files are also present: `Qt6Pdf.dll` and `plugins/imageformats/qpdf.dll`. The PE file version observed for `Qt6Pdf.dll` is `6.140.0.0`. No `QtPdf.pyd` file appeared in the 13-module extension list; therefore this evidence supports the presence of the Qt PDF runtime/plugin files, not a claim that HookStorm exposes or uses the Python PDF binding.
+
+### Build-environment Qt package metadata
+
+The manifest's build-environment inventory records these installed distributions:
+
+| Distribution | Version | Metadata `License-Expression` |
+|---|---|---|
+| `PySide6` | `6.12.1` | `LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only` |
+| `PySide6_Addons` | `6.12.1` | same |
+| `PySide6_Essentials` | `6.12.1` | same |
+| `PySide6_Pdf` | `6.12.1.140` | same |
+| `PySide6_WebEngine` | `6.12.1.140` | same |
+| `shiboken6` | `6.12.1` | same |
+
+For these distributions, the manifest records an installed build-environment license-file path named `LicenseRef-Qt-Commercial.txt`. This is a package metadata pointer/reference file, **not evidence that HookStorm owns a Qt Commercial entitlement**. The build-environment license-file paths must not be confused with license texts shipped in the application folder. The previously recorded archive scan found only HookStorm, Click and Pluggy license text files in the application bundle and no PySide6/Shiboken6/Qt/QtWebEngine/OpenSSL consolidated license-notice package.
+
+### Consequence for Gate 0
+
+This pass narrows the actual component inventory and makes two points explicit:
+
+- Qt WebEngine and Qt PDF runtime files are present in this exact Schannel artifact and must be included in the eventual per-component license/notice review. Removing the optional Qt OpenSSL TLS plugin did not remove WebEngine or PDF runtime files.
+- The focused list of 13 bindings and 19 Qt DLLs does not establish that the overall proprietary redistribution path is approved. Qt package metadata carries LGPL/GPL alternatives; WebEngine/Chromium and PDF-related third-party notices still need exact upstream-version mapping, applicable source/notice and relinking analysis, plus the chosen Qt LGPL or Commercial distribution route.
+
+**Not established by this pass:** a complete Qt/PySide/Shiboken/Chromium/PDF dependency graph; exact Chromium revision; full upstream source provenance for every native file; inclusion of all required notices/source/relinking information in the installer; or a valid Qt Commercial license. Gate 0 remains OPEN. This remains a PR merge-ref CI review artifact, not a public release or a complete SBOM.
