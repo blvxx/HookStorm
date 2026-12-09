@@ -6,9 +6,9 @@ import asyncio
 import json
 import tempfile
 import threading
+from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from collections.abc import Callable
 from typing import Any
 
 from hookstorm.config import load_scenario
