@@ -338,3 +338,11 @@ The next commercial action remains the independent Gate 1 user-validation experi
 - This is the first recorded Windows build directly from final main. It remains a CI artifact, not a public release or legal clearance. Only two explicit license texts (HookStorm and Pluggy) are present; Gate 0 stays OPEN.
 - `v0.1.0a5` remains untagged and unpublished.
 
+## 16. CycloneDX export added to Windows artifacts — PR #252
+
+- [PR #252](https://github.com/blvxx/HookStorm/pull/252) merged into `main` as `995142b`. The Windows Desktop Build now generates `HookStorm-build-sbom.cdx.json` (CycloneDX 1.6) after the manifest and uploads it with the app/installer/manifest.
+- Windows PR build [run 48225958413](https://github.com/blvxx/HookStorm/actions/runs/48225958413) passed, including 12 exporter tests. Artifact ID `16248450131`, ZIP SHA-256 `e794bcc19242471b00caf0ea2ca3656fa36e464bda7e68bf02d778efbef9702b`; all 438 payload files matched their manifest size/hash records.
+- The SBOM has 464 components (438 file components + 26 build-environment Python distributions) and 107 static-import relationships. All file hashes match the manifest; dependency references resolve; the embedded manifest digest is correct.
+- The export is explicitly partial/incomplete. It is not a complete SBOM or legal opinion; unknown native dependencies/licenses remain unresolved. Gate 0 remains OPEN.
+- The inspected artifact is from the PR merge ref `refs/pull/252/merge`. The post-merge Windows Desktop Build on exact main SHA `995142b` in [run 48319244088](https://github.com/blvxx/HookStorm/actions/runs/48319244088) is still running at Inno Setup; the final-main SBOM has not yet been downloaded or verified. Main CI [run 48319244000](https://github.com/blvxx/HookStorm/actions/runs/48319244000) is 6/7 successful, with macOS queued.
+
