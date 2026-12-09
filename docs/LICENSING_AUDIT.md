@@ -532,11 +532,11 @@ The archive still contains only two explicit license text files in the applicati
 
 This artifact resolves the final-main build-provenance gap and confirms the current packaged-file composition. It does **not** close Gate 0: a complete SPDX/CycloneDX SBOM and third-party notices, OpenSSL Apache-2.0 texts/notices, Qt/PySide/Shiboken license route, WebEngine/Chromium/PDF third-party obligations, Inno Setup production-use decision and clean-profile acceptance remain open. No public release or paid/proprietary distribution is authorized by this artifact.
 
-## 18. Coverage-limited CycloneDX export for Windows artifacts — PR #252
+## 18. Coverage-limited CycloneDX export for Windows artifacts — PR #252 (merged 9 December 2026)
 
-The Windows Desktop Build now has a candidate exporter, `scripts/create_windows_artifact_sbom.py`, which converts the reproducible `hookstorm.windows-build-manifest.v1` file inventory into CycloneDX JSON 1.6. The workflow writes `dist/HookStorm-build-sbom.cdx.json` next to the executable, installer and build manifest.
+PR [#252](https://github.com/blvxx/HookStorm/pull/252) is merged into `main` as `995142b6434599f9c69982fac55d5f94ca3c1e3f`. The Windows Desktop Build now runs `scripts/create_windows_artifact_sbom.py` after the reproducible build manifest is generated and uploads `HookStorm-build-sbom.cdx.json` alongside the application, installer and manifest.
 
-This export is deliberately **partial**:
+The exporter converts `hookstorm.windows-build-manifest.v1` into CycloneDX JSON 1.6. It is intentionally **partial**:
 
 - every file recorded in the build manifest is represented as a CycloneDX `file` component with size, path, SHA-256, file kind and available PE metadata;
 - Python distributions observed in the build environment are represented as `library` components with PyPI PURLs and the license metadata actually recorded by importlib metadata; these components are explicitly marked `build-environment` scope and are not proof that every distribution is shipped in the application;
@@ -544,24 +544,31 @@ This export is deliberately **partial**:
 - file-level license mapping is marked unresolved unless a supported source is actually available; missing license metadata is never inferred from filenames or package names;
 - CycloneDX composition aggregate is `incomplete`, metadata coverage is `partial`, and license coverage is `incomplete`.
 
-### Sample generation against the final-main artifact manifest
+### PR artifact generation and independent verification
 
-The exporter was run locally against the manifest extracted from final-main Windows artifact ID `16247096407` (source `1eb7540885b32ee58f905d3233238958f807f30a`, ZIP SHA-256 `f5bc331048c6b14ae22be65450fa21da8c722af16f23d94b192da7700fc43956`). The sample output contained:
+Windows Desktop Build [run 48225958413](https://github.com/blvxx/HookStorm/actions/runs/48225958413) passed all stages on the final PR head, including the 12 new exporter regression tests, manifest creation, CycloneDX export and artifact upload.
 
-| Inventory | Count |
-|---|---:|
-| Total CycloneDX components | 464 |
-| Packaged file components | 438 |
-| Build-environment Python distribution components | 26 |
-| Unique static-import source components with an included target | 107 |
+- Artifact ID: `16248450131`, ZIP size: **331,549,339 bytes**, ZIP SHA-256: `e794bcc19242471b00caf0ea2ca3656fa36e464bda7e68bf02d778efbef9702b`.
+- The archive contains 440 entries: 438 payload files plus the manifest and CycloneDX file.
+- Every one of the 438 payload files was read from the archive and matched its manifest byte size and SHA-256 exactly; no missing or mismatched payloads were found.
+- The manifest source is `refs/pull/252/merge`, merge-ref commit `234133fe86cbc92864cedbe125c1c6993de5f991`, workflow run `48225958413`.
+- The CycloneDX JSON contains **464 components** (438 file components + 26 unique build-environment distribution components) and **107 static-import relationships**.
+- Every file component path and SHA-256 maps to a manifest file; all dependency references resolve; component BOM references are unique; and the embedded manifest SHA-256 matches the actual manifest bytes.
 
-The output also includes the manifest digest and the source commit/ref in root component properties. Twelve exporter unit tests pass locally, covering schema rejection, file hashes, distribution license metadata, import mapping, ambiguous basename matches, path traversal, duplicate package observations and reference integrity.
+### Final-main artifact independently verified
 
-**Important:** this sample was generated locally from the final-main manifest while the exporter itself was still under review in PR #252. It is not evidence that the final-main GitHub artifact already contains the `.cdx.json` file; that will be verified after PR #252 is merged and its new push-triggered Windows build completes.
+PR #252's merge at `995142b` triggered the Windows Desktop Build directly from the final main branch. The push run [48319244088](https://github.com/blvxx/HookStorm/actions/runs/48319244088) completed successfully with event `push` and head SHA `995142b6434599f9c69982fac55d5f94ca3c1e3f`.
+
+- Artifact ID: `16293402977`; ZIP size: **331,626,096 bytes**; ZIP SHA-256: `14c1dde336e2ef5397e744fcde54977aada6edd75a955d39446d3588e7ffd515`.
+- Manifest records `source.ref = refs/heads/main`, exact commit `995142b6434599f9c69982fac55d5f94ca3c1e3f`, and workflow run `48319244088`.
+- The archive contains 438 payload files plus manifest and CycloneDX JSON. All 438 payload files were read and matched manifest byte size and SHA-256 exactly.
+- CycloneDX 1.6 contains 464 components (438 file components + 26 build-environment distribution components) and 107 static-import relationships. Every file path/hash maps to the manifest; all dependency references resolve; component BOM references are unique; embedded manifest digest matches the actual manifest bytes.
+- CycloneDX composition is `incomplete`; metadata coverage is `partial`; license coverage is `incomplete`. It remains a coverage-limited inventory, not a complete native dependency SBOM or a license opinion.
+- Installer is present. CPython 3.14.11/OpenSSL 3.5.10, Qt WebEngine and Schannel remain; the broad PySide6 metapackage/PDF add-on, Qt PDF runtime and Qt OpenSSL backend remain absent.
+- The standard post-merge CI run [48319244000](https://github.com/blvxx/HookStorm/actions/runs/48319244000) has six of seven jobs successful, with macOS/Python 3.12 still queued at this documentation snapshot.
 
 ### Why this does not pass Gate 0
 
 The exporter does not resolve every native dependency, libraries embedded in WebEngine/Chromium, dynamically loaded plugins, OS-provided libraries, or installer compiler/runtime components. It does not determine the selected Qt LGPL/Commercial distribution route, supply required license texts, generate a consolidated `THIRD_PARTY_NOTICES` package, or establish that a component license permits this specific distribution.
 
 Treat the CycloneDX file as a **coverage-limited artifact inventory**, not a complete SBOM or legal opinion. Gate 0 remains OPEN until the full shipped component map, notices/source/relinking requirements, licensing decisions and clean-profile distribution acceptance are separately completed.
-
