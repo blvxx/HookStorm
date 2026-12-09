@@ -321,18 +321,27 @@ def render_markdown(component_map: dict[str, Any]) -> str:
             "",
             "## Component records",
             "",
-            "| Bundle path | Category | Bytes | SHA-256 | PE version | Exact source matches | Static importer candidates |",
-            "|---|---|---:|---|---|---:|---:|",
+            "| Bundle path | Category | Bytes | SHA-256 | PE version | Exact source matches | Source distribution file(s) | Static importer candidates |",
+            "|---|---|---:|---|---|---:|---|---:|",
         ]
     )
     for item in component_map["components"]:
         pe_version = item["pe"].get("file_version") or "—"
+        source_matches = sorted(
+            {
+                f"{source['name']}@{source['version']}: {source['source_path']}"
+                for source in item["source_distribution_matches"]
+            }
+        )
         source_count = len(item["source_distribution_matches"])
+        source_text = "; ".join(source_matches) if source_matches else "—"
         importer_count = len(item["static_importer_candidates"])
         path = item["bundle_path"].replace("|", "\\|")
+        source_text = source_text.replace("|", "\\|")
         lines.append(
             f"| {path} | {item['category']} | {item['size_bytes']} | "
-            f"{item['sha256']} | {pe_version} | {source_count} | {importer_count} |"
+            f"{item['sha256']} | {pe_version} | {source_count} | "
+            f"{source_text} | {importer_count} |"
         )
 
     lines.extend(
