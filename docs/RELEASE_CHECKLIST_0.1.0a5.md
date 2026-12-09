@@ -6,7 +6,7 @@
 **Target:** the exact reviewed commit reachable from `main`, tagged `v0.1.0a5`.
 
 
-**Current release snapshot — 9 December 2026:** `v0.1.0a5` is not tagged or published. The latest published GitHub pre-release remains `v0.1.0a4`. Main is now at `5f0121caf55d35f60f4da8270d831c17c3161160` after PR #231, #237, #239 and #242. The prior Schannel main commit `2d7ee15` passed full CI on [run 48194259360](https://github.com/blvxx/HookStorm/actions/runs/48194259360) and webhook integration on [run 48194259310](https://github.com/blvxx/HookStorm/actions/runs/48194259310). For exact current main `5f0121c`, [run 48204086198](https://github.com/blvxx/HookStorm/actions/runs/48204086198) has six of seven matrix jobs passed; macOS wheel/sdist smoke testing was still in progress at the time of this update. No release tag, GitHub Release, PyPI publication or public desktop installer was created by this checklist update.
+**Current release snapshot — 9 December 2026:** `v0.1.0a5` is not tagged or published. The latest published GitHub pre-release remains `v0.1.0a4`. Main is now at `5f0121caf55d35f60f4da8270d831c17c3161160` after PR #231, #237, #239 and #242. The prior Schannel main commit `2d7ee15` passed full CI on [run 48194259360](https://github.com/blvxx/HookStorm/actions/runs/48194259360) and webhook integration on [run 48194259310](https://github.com/blvxx/HookStorm/actions/runs/48194259310). For exact current main `5f0121c`, the full seven-job matrix passed on [run 48204086198](https://github.com/blvxx/HookStorm/actions/runs/48204086198). No release tag, GitHub Release, PyPI publication or public desktop installer was created by this checklist update.
 
 ## Release prerequisites
 
