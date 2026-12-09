@@ -572,3 +572,41 @@ PR #252's merge at `995142b` triggered the Windows Desktop Build directly from t
 The exporter does not resolve every native dependency, libraries embedded in WebEngine/Chromium, dynamically loaded plugins, OS-provided libraries, or installer compiler/runtime components. It does not determine the selected Qt LGPL/Commercial distribution route, supply required license texts, generate a consolidated `THIRD_PARTY_NOTICES` package, or establish that a component license permits this specific distribution.
 
 Treat the CycloneDX file as a **coverage-limited artifact inventory**, not a complete SBOM or legal opinion. Gate 0 remains OPEN until the full shipped component map, notices/source/relinking requirements, licensing decisions and clean-profile distribution acceptance are separately completed.
+
+
+## 18. Qt / PySide / Shiboken component map — PR #254 and final-main artifact — 9 December 2026
+
+[PR #254](https://github.com/blvxx/HookStorm/pull/254) was merged into `main` as `47bd1d1cafc0f0b58050b98e358c5949107a5ff1`. It adds exact installed-distribution file provenance to the Windows manifest and an artifact-derived JSON/Markdown component map. The map is path-exhaustive for files below the packaged `PySide6/` and `shiboken6/` directories present in the manifest.
+
+### PR verification and final-main artifact
+
+- PR CI [run 48329263896](https://github.com/blvxx/HookStorm/actions/runs/48329263896) passed all 7 standard jobs; the PR Windows Desktop Build [run 48329263980](https://github.com/blvxx/HookStorm/actions/runs/48329263980) passed.
+- The PR review artifact ID `16298785959` was downloaded and inspected. Its component map contained 308 records (302 PySide6, 6 Shiboken6); all 308 selected paths matched the manifest selection exactly.
+- The post-merge Windows Desktop Build [run 48331922519](https://github.com/blvxx/HookStorm/actions/runs/48331922519) completed successfully from `refs/heads/main` at exact commit `47bd1d1cafc0f0b58050b98e358c5949107a5ff1`.
+- Final-main artifact ID `16299566966`; ZIP size **331,616,065 bytes**; ZIP SHA-256 `e589c99027d7ec635120204b532dfb0e61c6dfbc451a2f03a9a13788e506ae5e`. It contains 442 ZIP entries.
+- Its manifest records the exact main commit, `refs/heads/main`, and workflow run `48331922519`. All 438 payload files were read from the archive and matched the manifest byte size and SHA-256; no missing or mismatched payloads were found.
+- The final-main CycloneDX 1.6 file contains 464 components and 107 dependency relationships. It is still explicitly coverage-limited; component/license metadata is incomplete.
+
+### Per-file Qt/PySide/Shiboken map
+
+- The final-main JSON map contains **308 component records**: 302 under `PySide6/` and 6 under `shiboken6/`. These exactly cover the 308 selected package paths in the manifest: no omissions or extra paths.
+- **307/308** component files have at least one exact SHA-256 + byte-size match to an installed Python distribution file inventory. The statuses are: 301 with one exact distribution match, 6 with multiple exact distribution matches, and 1 without an exact match.
+- The six multiple-match records are retained as ambiguous candidate lists rather than arbitrarily attributing the bytes to one package. The no-match entry is `HookStorm/_internal/PySide6/qt.conf`, a generated/runtime configuration file.
+- No absolute runner paths are serialized in the source-distribution records.
+- All 308 `file_level_license_status` values remain `unresolved`. The component map reports `license_coverage = incomplete` and `native_dependency_coverage = partial`.
+- Static import consumers are candidates from PE import/delay-import tables only. They do not prove dynamic library loads, Qt plugin discovery, system dependencies, or the absence of embedded third-party code.
+
+### Upstream SBOM and license evidence still required
+
+The exact file hash matches tie packaged files to the installed PyPI distributions used by the build. They do not establish upstream wheel provenance or resolve per-file license obligations. The PyPI page for [PySide6 6.12.1](https://pypi.org/project/PySide6/6.12.1/) lists the open-source and commercial licensing alternatives; the [PySide6-Essentials 6.12.1 Windows x86-64 wheel listing](https://pypi.org/project/PySide6-Essentials/6.12.1/) currently labels wheel provenance as "Without provenance".
+
+Qt's [Qt 6.12 SBOM documentation](https://doc.qt.io/qt-6.12/sbom.html) says the Qt Online Installer places version/platform/build-specific SPDX SBOMs in an `sbom/` directory, while Qt source builds can generate SBOMs with `-sbom`; CycloneDX generation is supported from Qt 6.11. The inspected HookStorm final-main artifact contains HookStorm's coverage-limited CycloneDX file, but no Qt upstream SBOM was found in the packaged PySide6/Shiboken files. Do not substitute an SBOM from a different Qt version/build/platform and call it exact.
+
+Required follow-up:
+1. Obtain exact version/build/platform-matched Qt SBOMs for the actual PySide6 6.12.1, PySide6 WebEngine 6.12.1.140 and Shiboken6 6.12.1 distributions, or produce equivalent build-matched source-build evidence; reconcile those records with this component map.
+2. Resolve license/notices for all shipped Qt/PySide/Shiboken files and Qt WebEngine/Chromium third-party components.
+3. Include and verify applicable OpenSSL Apache-2.0 and CPython notices; retain the exact upstream binary lineage evidence.
+4. Choose and substantiate either the Qt LGPL-compliant distribution route (including applicable source/relinking/user-replacement requirements and notices) or an appropriate Qt Commercial route. No commercial Qt entitlement is assumed.
+5. Confirm the Inno Setup production-use/CI licensing decision and complete clean-profile install, upgrade, uninstall, startup/shutdown and report-download acceptance.
+
+**Gate 0 remains OPEN.** PR #254 completes the component-map implementation and its final-main CI artifact verification, not legal clearance or approval for paid/proprietary distribution.
