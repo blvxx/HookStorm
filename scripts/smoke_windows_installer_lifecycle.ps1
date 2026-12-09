@@ -66,7 +66,7 @@ function Invoke-Installer {
     param([Parameter(Mandatory = $true)][string]$Label)
 
     $logPath = Join-Path $testRoot "installer-$Label.log"
-    & $installerPath "/VERYSILENT" "/SUPPRESSMSGBOXES" "/NORESTART" "/CURRENTUSER" "/DIR=$installDirectory" "/LOG=$logPath"
+    & $installerPath "/VERYSILENT" "/SUPPRESSMSGBOXES" "/NORESTART" "/DIR=$installDirectory" "/LOG=$logPath"
     $exitCode = $LASTEXITCODE
     if ($exitCode -ne 0) {
         if (Test-Path $logPath) {
