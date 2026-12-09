@@ -417,3 +417,24 @@ The SBOM declares CycloneDX 1.6, 464 components (438 files, 26 build-environment
 
 The artifact manifest is from PR merge ref `refs/pull/252/merge`, not final main. The push-triggered post-merge Windows Desktop Build [run 48319244088](https://github.com/blvxx/HookStorm/actions/runs/48319244088) is still in progress at the time of this audit update; verify the final-main artifact and embedded source SHA after it uploads. Gate 0 remains OPEN.
 
+## 15. Final-main CycloneDX Windows artifact — PR #252 push build
+
+The new SBOM exporter was exercised by a push build from exact final main commit `995142b6434599f9c69982fac55d5f94ca3c1e3f`, not only a pull request merge ref.
+
+| Field | Verified value |
+|---|---|
+| Workflow | Windows Desktop Build, event `push` |
+| Main SHA | `995142b6434599f9c69982fac55d5f94ca3c1e3f` |
+| Workflow run | [48319244088](https://github.com/blvxx/HookStorm/actions/runs/48319244088) |
+| Artifact ID | `16293402977` |
+| ZIP size | 331,626,096 bytes |
+| ZIP SHA-256 | `14c1dde336e2ef5397e744fcde54977aada6edd75a955d39446d3588e7ffd515` |
+| Archive entries | 440: 438 payload files, manifest and CycloneDX JSON |
+| Manifest source | `refs/heads/main` / exact `995142b` SHA |
+
+All 438 payload files were read from the archive and matched manifest size and SHA-256 records exactly. The manifest records CPython 3.14.11 and the push workflow run. The archive contains the per-user installer and `HookStorm-build-sbom.cdx.json`.
+
+The final-main CycloneDX JSON declares version 1.6, with 464 components (438 file records and 26 unique build-environment distributions) and 107 static-import relationships. Every file component path/hash maps to a manifest file; dependency references resolve; component BOM references are unique; the embedded manifest SHA-256 matches the exact manifest bytes. Coverage is `partial`, license coverage `incomplete`, and composition aggregate `incomplete`.
+
+Qt Essentials/Addons/WebEngine/Shiboken remain; PDF runtime and optional Qt OpenSSL backend remain absent; Qt WebEngine and Schannel remain present. This closes the final-main SBOM provenance gap, but it does not close Gate 0: the SBOM is not a complete native dependency graph or legal opinion, and only HookStorm and Pluggy license texts were found in the app bundle. Third-party notices, Qt licensing route, WebEngine/Chromium obligations, OpenSSL notices, Inno Setup production-use decision and clean-profile acceptance remain open.
+
