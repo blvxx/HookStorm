@@ -367,3 +367,11 @@ Gate 0 по-прежнему требует полного SBOM и third-party n
 - Экспорт помечен как partial/incomplete, это не полный SBOM и не юридическое заключение. Неизвестные native dependencies/лицензии не считаются автоматически разрешёнными. Gate 0 остаётся открытым.
 - Artifact был собран с PR merge-ref `refs/pull/252/merge`. Post-merge Windows Desktop Build с exact main SHA `995142b` в [run 48319244088](https://github.com/blvxx/HookStorm/actions/runs/48319244088) пока выполняется на Inno Setup; итоговый main SBOM ещё не скачан и не проверен. Main CI [run 48319244000](https://github.com/blvxx/HookStorm/actions/runs/48319244000) — 6/7 успешно, macOS job ожидает запуска.
 
+### 9 декабря 2026 года — CycloneDX SBOM проверен на final main artifact
+
+- Post-merge Windows Desktop Build [run 48319244088](https://github.com/blvxx/HookStorm/actions/runs/48319244088) завершился успешно на push коммите `995142b6434599f9c69982fac55d5f94ca3c1e3f`. Manifest указывает `refs/heads/main` и этот же SHA.
+- Final-main artifact ID `16293402977`, ZIP размер 331,626,096 байт, SHA-256 `14c1dde336e2ef5397e744fcde54977aada6edd75a955d39446d3588e7ffd515`. Все 438 payload files совпали с manifest по размеру и SHA-256.
+- CycloneDX 1.6 файл присутствует в архиве: 464 components (438 file + 26 build-environment distributions), 107 static-import relationships. Все file hashes/paths соответствуют manifest, dependency refs разрешаются, embedded manifest digest точен.
+- SBOM помечен как partial/incomplete, это не полный native dependency SBOM и не юридическое заключение. Gate 0 остаётся открытым.
+- Main CI [run 48319244000](https://github.com/blvxx/HookStorm/actions/runs/48319244000) на момент документационного snapshot имеет 6/7 успехов, последняя macOS job ожидает запуска.
+
