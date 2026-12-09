@@ -103,6 +103,8 @@ Implementation plan and baseline audit: [PHASE-2-PLAN.md](PHASE-2-PLAN.md).
 - [x] Contextual bilingual next steps for preflight failures in scenario, target, URL query, signing secret, verification target/auth and network checks; guidance uses stable check labels/statuses and does not expose secret values or raw exceptions.
 - [ ] Complete the remaining contextual next-step hints and manual first-run acceptance gate across startup, scenario selection, preflight, execution, history, downloads, accessibility and narrow-screen behavior. The loopback API integration test covers preview → save → preflight → run → history → HTML report; real-browser and assistive-technology checks remain outstanding.
 - [x] Preserve all schema-supported advanced YAML fields through the source editor; reject unknown fields through the canonical validator.
+- [x] Add an in-app safe demo for first-time learning: a temporary loopback receiver, synthetic retry/duplicate traffic, the canonical Python runner, and a saved local-history entry; no external endpoint is contacted.
+- [x] Add a bilingual beginner walkthrough and FAQ with contextual hints for safe demo usage, preflight, Event IDs, retries, production-target restrictions and report downloads.
 
 **Acceptance:** a new user completes quickstart without manually editing YAML; advanced YAML remains available; UI has no second execution engine; local server remains loopback-only and validates Host/Origin; tests cover first-run and security behavior.
 
@@ -423,3 +425,12 @@ A task is done only when the applicable items are satisfied:
 - Russian roadmap sync PR #259 merged as [`bd458797`](https://github.com/blvxx/HookStorm/commit/bd45879746a26ac4006dd93155dd7c32cba858dc), and roadmap evidence PR #256 merged as [`daf07e68`](https://github.com/blvxx/HookStorm/commit/daf07e689ed33e8baebdf460b812eccea75ab238).
 - The post-merge main CI for the new head `c7c6213` is tracked in [run 48376232962](https://github.com/blvxx/HookStorm/actions/runs/48376232962). Do not label this exact main SHA fully CI-verified until all seven jobs, including macOS, finish successfully.
 - Gate 1 remains **NOT PASSED**. The automated synthetic test does not change independent installation, hands-on, application-level validation or repeat-use counts; see [issue #202](https://github.com/blvxx/HookStorm/issues/202).
+
+
+### 10 December 2026 — beginner guide, FAQ and reusable safe demo (implementation branch)
+
+- Added a first-run action in the local UI that exercises the existing Python runner against a temporary receiver bound to `127.0.0.1`; the synthetic scenario intentionally demonstrates HTTP 503 followed by a successful retry and a duplicate delivery.
+- The in-app run uses the ordinary run lock, live progress callbacks and local SQLite history. It does not accept a receiver URL, contact an external endpoint, or change the loopback-only browser UI boundary.
+- Added a bilingual four-step beginner walkthrough, seven FAQ entries with practical hints, and a Russian onboarding-guide section explaining the demo and its limits.
+- Normal UI typography now prefers Windows Segoe UI fonts and removes overly tight tracking from headings, navigation, statistics and common labels while leaving code/YAML typography intact.
+- Added integration and UI contract tests for the demo result, its two deliveries/four attempts, completion progress, saved history, Help/FAQ content and typography override. PR CI validation is pending; manual real-browser/accessibility acceptance remains open and Phase 2 is not complete.
