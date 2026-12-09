@@ -285,3 +285,92 @@ def create_sbom(manifest: dict[str, Any], manifest_bytes: bytes | None = None) -
         for ref, depends_on in sorted(dependency_edges.items())
     ]
 
+    root_component = {
+        "type": "application",
+        "bom-ref": app_ref,
+        "name": app_name,
+        "version": app_version,
+        "purl": app_purl,
+        "licenses": [{"expression": "MIT"}],
+        "properties": [
+            {"name": "hookstorm:source:commit", "value": source_commit},
+            {"name": "hookstorm:source:ref", "value": source_ref},
+            {"name": "hookstorm:source:workflow-run-id", "value": workflow_run_id},
+            {"name": "hookstorm:sbom:coverage", "value": "partial"},
+        ],
+        "externalReferences": [
+            {
+                "type": "vcs",
+                "url": f"https://github.com/blvxx/HookStorm/tree/{quote(source_commit, safe='')}",
+            }
+        ] if source_commit != "unknown" else [],
+    }
+
+    # CycloneDX recommends a unique serial number for each generated BOM.
+    # The manifest digest remains in metadata so consumers can identify the source.
+    serial_number = f"urn:uuid:{uuid.uuid4()}"
+    build_environment_properties = [
+        {"name": "hookstorm:sbom:coverage", "value": "partial"},
+        {"name": "hookstorm:sbom:license-coverage", "value": "incomplete"},
+        {"name": "hookstorm:sbom:scope", "value": "all files in the build manifest plus Python distributions observed in the build environment"},
+        {"name": "hookstorm:sbom:manifest-sha256", "value": manifest_digest},
+        {"name": "hookstorm:sbom:limitation", "value": "This is not a complete resolved dependency graph. Build-environment distributions are not proof that every package is shipped. Native/embedded components may remain unmapped; dynamic loading is not represented by static PE imports; missing license metadata is not inferred."},
+        {"name": "hookstorm:sbom:import-mapping", "value": "Static PE import edges are emitted only when a DLL basename resolves to exactly one included artifact file. Ambiguous basename matches and imports absent from the bundle remain unmapped."},
+    ]
+
+    return {
+        "bomFormat": "CycloneDX",
+        "specVersion": CYCLONEDX_SPEC_VERSION,
+        "serialNumber": serial_number,
+        "version": 1,
+        "metadata": {
+            "tools": {
+                "components": [
+                    {
+                        "type": "application",
+                        "name": "HookStorm Windows artifact SBOM exporter",
+                        "version": EXPORTER_VERSION,
+                    }
+                ]
+            },
+            "component": root_component,
+            "properties": build_environment_properties,
+        },
+        "components": components,
+        "dependencies": dependencies,
+        "compositions": [
+            {
+                "aggregate": "incomplete",
+                "assemblies": sorted(path_to_ref.values()),
+                "dependencies": sorted(dependency_edges),
+            }
+        ],
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--manifest", type=Path, required=True, help="Input HookStorm Windows build manifest")
+    parser.add_argument("--output", type=Path, required=True, help="Output CycloneDX JSON path")
+    args = parser.parse_args(argv)
+
+    try:
+        manifest_bytes = args.manifest.read_bytes()
+        manifest = json.loads(manifest_bytes)
+        sbom = create_sbom(manifest, manifest_bytes)
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(json.dumps(sbom, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+        parser.error(str(exc))
+
+    print(
+        f"Wrote partial CycloneDX {CYCLONEDX_SPEC_VERSION} SBOM: "
+        f"{len(sbom['components'])} components, {len(sbom['dependencies'])} static-import relationships; "
+        "composition marked incomplete.",
+        flush=True,
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
