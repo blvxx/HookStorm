@@ -210,9 +210,8 @@ try {
         Get-ChildItem -LiteralPath $installDirectory -Force -Recurse -Depth 4 |
             Select-Object -First 160 FullName, Length, Attributes |
             Format-Table -AutoSize | Out-String | Write-Host
-        if (Test-Path $uninstallLog) {
-            Write-Host "Inno Setup uninstaller log tail:"
-            Get-Content -LiteralPath $uninstallLog -Tail 180 | Write-Host
+        foreach ($uninstallerLog in $uninstallerLogs) {
+            Write-Host "Captured Inno Setup log: $($uninstallerLog.FullName)"
         }
         Write-Host "Processes whose names may hold desktop files:"
         Get-Process -Name "HookStorm", "QtWebEngineProcess", "unins000" -ErrorAction SilentlyContinue |
