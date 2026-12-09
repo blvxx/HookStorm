@@ -204,6 +204,7 @@ def _smoke_commit_then_drop(
 
 
 def _smoke_distribution(distribution: Path) -> None:
+    project_root = Path(__file__).resolve().parents[1]
     with tempfile.TemporaryDirectory(prefix="hookstorm-package-smoke-") as temporary:
         environment = Path(temporary) / "venv"
         venv.EnvBuilder(with_pip=True).create(environment)
