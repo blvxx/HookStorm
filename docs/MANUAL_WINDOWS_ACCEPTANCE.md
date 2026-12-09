@@ -6,12 +6,13 @@
 
 - Version: `0.1.0a5`.
 - GitHub Actions run: [Windows Desktop Build #48387104709](https://github.com/blvxx/HookStorm/actions/runs/48387104709).
-- Artifact: [HookStorm-Windows-Desktop — ID 16325289423](https://github.com/blvxx/HookStorm/actions/runs/48387104709/artifacts/16325289423).
-- ZIP SHA-256: `51fe157ec43377edecdcd797333c3bc3c222af98b3d6d4fad6d0048fa2afb3ac`.
+- Artifact: [HookStorm-Windows-Desktop — ID 16334057313](https://github.com/blvxx/HookStorm/actions/runs/48400926458/artifacts/16334057313).
+- ZIP SHA-256: `b322797d3fe787410a60eca7c4aecda73b3226e1c10072a4889d10732b39c88b`.
+- Manifest source: `refs/heads/main`, commit `7df7a5f72ba609832dd543a676bb9574356bfe9d`, workflow run `48400926458`.
 - Installer inside ZIP: `installer/HookStorm-Setup-0.1.0a5.exe`.
-- Installer size: `135278562` bytes.
-- Installer SHA-256: `f1a7f26f2ae4127f2c7607b99b78c524bb726e5b35c5f12fdf1408f1b1d00239`.
-- Provenance: manifest records `refs/pull/263/merge` and synthetic PR merge SHA `925dafbd5384c28755365c534f8c94d63531d5a9`. This is a PR merge-ref review build whose product runtime code is now merged to main; it is not the final frozen-main release artifact.
+- Installer size: `135270098` bytes.
+- Installer SHA-256: `78088e36260c9a884b894ded3ae85f16c117950bc9d49934f6a0b6878c28d897`.
+- Provenance: manifest records `refs/heads/main`, exact source SHA `7df7a5f72ba609832dd543a676bb9574356bfe9d`, and workflow run `48400926458`. This is the current-main review build; it is not a public release/tag.
 
 ## Safety and preparation
 
