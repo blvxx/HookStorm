@@ -400,3 +400,16 @@ A task is done only when the applicable items are satisfied:
 - Both remain local MIT prototypes. No dashboard UI, identity provider, account service, tenant isolation, hosted analytics, payment provider, checkout, telemetry or production entitlement enforcement was added.
 - **Design-only follow-up:** [WORKSPACE_ANALYTICS_UX_SPEC.md](WORKSPACE_ANALYTICS_UX_SPEC.md) and [ACCOUNT_IDENTITY_ARCHITECTURE.md](ACCOUNT_IDENTITY_ARCHITECTURE.md) record future UX and account-security proposals. They do not pass Gate 0–3 and do not authorize implementation.
 - Commercial gates remain unchanged: Gate 0 is open, Gate 1 is not passed, Gate 2 is blocked by Gate 1, and hosted Gate 3 / pilot Gate 4 remain blocked. Community remains independent and MIT-licensed.
+
+
+
+### 9 December 2026 — Qt / Shiboken Windows component provenance map merged (PR #254)
+
+- **Implemented and CI-verified:** [PR #254](https://github.com/blvxx/HookStorm/pull/254) adds exact installed-distribution file provenance to the Windows build manifest and a deterministic JSON/Markdown component map for files under the packaged `PySide6/` and `shiboken6/` directories. Merge commit: [47bd1d1](https://github.com/blvxx/HookStorm/commit/47bd1d1cafc0f0b58050b98e358c5949107a5ff1).
+- PR CI passed all 7 jobs in [run 48329263896](https://github.com/blvxx/HookStorm/actions/runs/48329263896), and the PR Windows Desktop Build passed in [run 48329263980](https://github.com/blvxx/HookStorm/actions/runs/48329263980).
+- The Windows Desktop Build on final main [run 48331922519](https://github.com/blvxx/HookStorm/actions/runs/48331922519) passed on exact main SHA `47bd1d1`. Artifact ID `16299566966`; ZIP SHA-256 `e589c99027d7ec635120204b532dfb0e61c6dfbc451a2f03a9a13788e506ae5e`. All 438 payload files matched their manifest byte size and SHA-256.
+- The component map covers all 308 selected files (302 PySide6, 6 Shiboken6). 307 files have exact installed-distribution SHA-256 + byte-size matches (301 unique, 6 ambiguous, 1 unmatched generated `qt.conf`); all 308 file-level license statuses remain unresolved. Native dependency and license coverage are explicitly partial/incomplete.
+- The CycloneDX 1.6 artifact SBOM contains 464 components and 107 dependency relationships, and remains coverage-limited. This does not resolve dynamic/plugin/OS dependencies or establish legal clearance.
+- This is a material Phase 4 packaging/provenance increment, **not completion of Desktop Beta**. Clean-profile install, upgrade, uninstall, report downloads and lifecycle/ownership checks remain open. Gate 0 remains OPEN pending exact upstream Qt/WebEngine SBOM and notices, per-file license resolution, OpenSSL/CPython notices, Qt LGPL-versus-Commercial route and Inno Setup production-use decision.
+- [PR #255](https://github.com/blvxx/HookStorm/pull/255) synced the licensing audit, English/Russian commercial runbook and a5 release checklist with this evidence; it merged as [e23c129](https://github.com/blvxx/HookStorm/commit/e23c12914b360bb706609e312681fd544ad2cce0). Its PR CI passed all 7 jobs in [run 48333922600](https://github.com/blvxx/HookStorm/actions/runs/48333922600).
+- Post-merge main CI for `e23c129` is tracked in [run 48356770728](https://github.com/blvxx/HookStorm/actions/runs/48356770728); it must complete all seven jobs before the new main snapshot is called fully CI-verified.
