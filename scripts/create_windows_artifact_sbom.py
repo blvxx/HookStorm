@@ -204,3 +204,84 @@ def create_sbom(manifest: dict[str, Any], manifest_bytes: bytes | None = None) -
     distribution_records = environment.get("distributions", [])
     if not isinstance(distribution_records, list):
         raise ValueError("build_environment.distributions must be a list when present")
+    seen_distributions: dict[str, dict[str, Any]] = {}
+    for record in distribution_records:
+        if not isinstance(record, dict):
+            continue
+        component = _distribution_component(record)
+        previous = seen_distributions.get(component["bom-ref"])
+        if previous is not None:
+            for key in ("type", "name", "version", "purl"):
+                if previous.get(key) != component.get(key):
+                    raise ValueError(
+                        "Conflicting build-environment identity for distribution "
+                        f"{component['bom-ref']} ({key})"
+                    )
+            if previous.get("licenses") != component.get("licenses"):
+                raise ValueError(
+                    "Conflicting build-environment license metadata for distribution "
+                    f"{component['bom-ref']}"
+                )
+            # importlib.metadata may expose the same installed distribution through
+            # more than one path (for example an editable project plus its dist-info).
+            # Union the observations rather than losing installed license-file paths.
+            property_values = {
+                (str(item.get("name", "")), str(item.get("value", "")))
+                for item in previous.get("properties", []) + component.get("properties", [])
+            }
+            previous["properties"] = [
+                {"name": name, "value": value}
+                for name, value in sorted(property_values)
+            ]
+            continue
+        seen_distributions[component["bom-ref"]] = component
+        components.append(component)
+
+    components.sort(key=lambda item: (item.get("type", ""), item.get("name", "").casefold(), item["bom-ref"]))
+
+    # Add only static/delay import edges that resolve to an included artifact file.
+    dependency_edges: dict[str, set[str]] = {}
+    for path, component in file_components.items():
+        pe = records_by_path[path].get("pe")
+        if not isinstance(pe, dict):
+            continue
+        imports: set[str] = set()
+        for field in ("imports", "delay_imports"):
+            values = pe.get(field)
+            if isinstance(values, list):
+                imports.update(PurePosixPath(str(item).replace("\\", "/")).name.casefold() for item in values)
+        refs: set[str] = set()
+        ambiguous: dict[str, list[str]] = {}
+        not_in_bundle: list[str] = []
+        for imported_name in sorted(imports):
+            candidates = basename_to_refs.get(imported_name, [])
+            if len(candidates) == 1:
+                refs.add(candidates[0])
+            elif len(candidates) > 1:
+                ambiguous[imported_name] = sorted(candidates)
+            else:
+                not_in_bundle.append(imported_name)
+        refs.discard(component["bom-ref"])
+        if refs:
+            dependency_edges[component["bom-ref"]] = refs
+        # Never turn basename-only ambiguous matches into false dependency edges.
+        if ambiguous:
+            component["properties"].append(
+                {
+                    "name": "hookstorm:pe:ambiguous-included-imports",
+                    "value": json.dumps(ambiguous, sort_keys=True, separators=(",", ":")),
+                }
+            )
+        if not_in_bundle:
+            component["properties"].append(
+                {
+                    "name": "hookstorm:pe:imports-not-found-in-bundle",
+                    "value": json.dumps(not_in_bundle, separators=(",", ":")),
+                }
+            )
+
+    dependencies = [
+        {"ref": ref, "dependsOn": sorted(depends_on)}
+        for ref, depends_on in sorted(dependency_edges.items())
+    ]
+
