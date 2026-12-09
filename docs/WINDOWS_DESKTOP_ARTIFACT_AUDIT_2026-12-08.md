@@ -407,3 +407,13 @@ The actual bundle is consistent with the previously reviewed PDF-free dependency
 
 This is stronger release engineering evidence because the manifest source is the final main SHA. It remains a CI artifact, not a public release or legal clearance. The archive has only HookStorm and Pluggy license texts; all Gate 0 third-party notices and Qt/Chromium/OpenSSL license-route questions remain open.
 
+## 14. Coverage-limited CycloneDX SBOM — PR #252
+
+PR [#252](https://github.com/blvxx/HookStorm/pull/252) merged as `995142b6434599f9c69982fac55d5f94ca3c1e3f`. The Windows workflow now emits `HookStorm-build-sbom.cdx.json` after the reproducible build manifest.
+
+The inspected PR artifact came from Windows Desktop Build [run 48225958413](https://github.com/blvxx/HookStorm/actions/runs/48225958413), artifact ID `16248450131`, ZIP size 331,549,339 bytes, SHA-256 `e794bcc19242471b00caf0ea2ca3656fa36e464bda7e68bf02d778efbef9702b`. The ZIP contains 438 manifest payloads, the manifest and the CycloneDX JSON; all 438 payload bytes match the manifest size/hash records.
+
+The SBOM declares CycloneDX 1.6, 464 components (438 files, 26 build-environment Python distributions), 107 static-import relationships and an `incomplete` composition. All file records map to the manifest; dependency references resolve; component references are unique; the embedded manifest digest matches the actual manifest. This is coverage-limited evidence, not a complete native dependency graph or legal clearance.
+
+The artifact manifest is from PR merge ref `refs/pull/252/merge`, not final main. The push-triggered post-merge Windows Desktop Build [run 48319244088](https://github.com/blvxx/HookStorm/actions/runs/48319244088) is still in progress at the time of this audit update; verify the final-main artifact and embedded source SHA after it uploads. Gate 0 remains OPEN.
+
