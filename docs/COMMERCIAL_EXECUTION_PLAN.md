@@ -1,7 +1,7 @@
 # HookStorm Commercial Execution Plan
 
 **Status:** Validation-first operating plan; no commercial tier is released.  
-**Last checked:** 8 December 2026  
+**Last checked:** 9 December 2026  
 **Canonical engineering plan:** [ROADMAP.md](ROADMAP.md)
 
 > This is the shared execution runbook for the project owner and every AI coding agent. It turns the open-core strategy into ordered work and decision gates. It does not claim that customers, revenue, paid plans, or commercial infrastructure exist.
@@ -283,3 +283,17 @@ Active GitHub trackers: [#201 — Windows Qt bundle and distribution audit](http
 - [User validation plan](user-validation.md)
 - [Launch and promotion plan](launch-plan.md)
 - [AI agent instructions](../AGENTS.md)
+
+## 11. Verified implementation update — 9 December 2026
+
+The following changes are merged to `main`:
+
+- [PR #231](https://github.com/blvxx/HookStorm/pull/231) — merge commit `f42e5b9`: provider-event deduplication now distinguishes matching repeats from conflicting or unverifiable repeats. Conflicts are marked ambiguous, the second subscription snapshot is not applied, and only allowlisted metadata is retained in the conflict-receipt table. The SQLite upgrade preserves existing subscription state. Subscription Core and Team Workspace prototype workflows passed on this commit; the full matrix was still running when this entry was recorded.
+- [PR #237](https://github.com/blvxx/HookStorm/pull/237) — merge commit `68121da`: saved run, investigation and report routes distinguish a genuinely missing record (404) from a failed local-history read (500), while keeping private database diagnostics out of browser responses. The PR-head matrix, webhook integration and Windows desktop build passed; the main-branch CI rerun was in progress.
+- [PR #239](https://github.com/blvxx/HookStorm/pull/239) — merge commit `2d7ee15`: the Windows desktop bundle now selects Qt's native Schannel TLS backend and removes the optional Qt OpenSSL backend/files, while retaining the separate OpenSSL runtime required by CPython. The PR-head CI matrix and Windows desktop build passed. Main-branch CI and webhook integration were queued/running after the merge; do not treat them as complete until the main-branch runs finish.
+
+Commercial status is unchanged: Gate 0 remains OPEN; Gate 1 is NOT PASSED; Gates 2–4 remain BLOCKED. Subscription Core and Team Workspace are local, provider-neutral MIT prototypes. There is no live billing provider, checkout, hosted identity, hosted storage, production entitlement enforcement, released Pro/Team/Enterprise plan, or verified willingness-to-pay. Do not describe the prototypes as paid products.
+
+The latest published GitHub pre-release remains `v0.1.0a4`. Source version `0.1.0a5` is not tagged or published; PyPI publication and a public desktop release remain disabled. The Schannel change improves the build candidate but does not close Gate 0: a complete native-dependency SBOM and notices, Qt/QtWebEngine component license mapping, OpenSSL provenance/notices, Inno Setup terms, and clean-machine lifecycle acceptance remain open.
+
+The next commercial action remains the independent Gate 1 user-validation experiment in [user-validation.md](user-validation.md). Record only real independent hands-on runs and application-level evidence. CI, merged PRs, and internal prototype tests do not count as customer validation.
