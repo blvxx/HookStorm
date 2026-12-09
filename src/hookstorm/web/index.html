@@ -600,7 +600,51 @@
     .playbook-group ul { margin: 0; padding-left: 18px; color: var(--app-text, #202a38); font-size: 11px; line-height: 1.6; }
     .playbook-group li + li { margin-top: 3px; }
     .playbook-proof-note { margin: 12px 0 0; }
-</style>
+
+    /* Keep page content and metric cards inside the available grid track. */
+    body[data-appearance] .app-layout{width:100%;min-width:0;grid-template-columns:minmax(0,244px) minmax(0,1fr)}
+    body[data-appearance] .app-sidebar{min-width:0}
+    body[data-appearance] .app-main-shell{box-sizing:border-box;min-width:0;width:100%;overflow-x:hidden}
+    body[data-appearance] .shell.app-content{box-sizing:border-box;min-width:0;width:100%;max-width:1120px}
+    .page-view{box-sizing:border-box;min-width:0;width:100%;max-width:1040px}
+    .page-view>.panel,.page-view>.stats{box-sizing:border-box;min-width:0;max-width:100%;width:100%}
+    body[data-appearance] .stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:0 0 22px;padding:0;width:100%}
+    body[data-appearance] .stat{box-sizing:border-box;min-width:0;overflow:hidden;padding:14px 16px}
+    body[data-appearance] .stat-label,body[data-appearance] .stat-note{display:block;min-width:0;line-height:1.55;overflow-wrap:anywhere}
+    body[data-appearance] .stat-value{line-height:1.2;margin-top:7px;font-variant-numeric:tabular-nums}
+    body[data-appearance] .panel-head,body[data-appearance] .panel-head>:first-child{min-width:0}
+    body[data-appearance] .history-item,body[data-appearance] .history-item>div:first-child{min-width:0}
+    body[data-appearance] .history-name,body[data-appearance] .history-meta,body[data-appearance] .detail-meta{overflow-wrap:anywhere;line-height:1.55}
+    body[data-appearance] .history-state strong{color:var(--app-text);line-height:1.5}
+    .safe-demo-row{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-top:18px;padding:15px 16px;border:1px solid var(--app-line);border-radius:11px;background:var(--app-surface-soft)}
+    .safe-demo-copy{min-width:0}
+    .safe-demo-copy strong{display:block;color:var(--app-text);font-size:12px;line-height:1.5}
+    .safe-demo-copy p{margin:4px 0 0;color:var(--app-muted);font-size:11px;line-height:1.6}
+    .safe-demo-row .secondary{flex:0 0 auto;white-space:nowrap}
+    .page-hint{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin:0 0 18px;padding:13px 15px;border:1px solid var(--app-line);border-radius:10px;background:var(--app-surface-soft)}
+    .page-hint>div{min-width:0}
+    .page-hint strong{display:block;color:var(--app-text);font-size:11px;line-height:1.5}
+    .page-hint p{margin:4px 0 0;color:var(--app-muted);font-size:11px;line-height:1.6}
+    .page-hint .secondary{flex:0 0 auto;white-space:nowrap}
+    .guide-list{display:grid;gap:0;margin:3px 0 0;padding:0;list-style:none}
+    .guide-list li{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:13px;padding:14px 0;border-top:1px solid var(--app-line)}
+    .guide-step-number{display:grid;place-items:center;width:27px;height:27px;border:1px solid var(--app-line);border-radius:50%;color:var(--app-muted);font-size:10px;font-weight:700}
+    .guide-step-copy{min-width:0}
+    .guide-step-copy strong{display:block;color:var(--app-text);font-size:12px;line-height:1.5}
+    .guide-step-copy p{margin:4px 0 0;color:var(--app-muted);font-size:11px;line-height:1.6}
+    .guide-list .secondary{white-space:nowrap}
+    .faq-list{display:grid;gap:8px}
+    .faq-item{min-width:0;border:1px solid var(--app-line);border-radius:9px;background:var(--app-surface-soft)}
+    .faq-item summary{position:relative;cursor:pointer;padding:13px 38px 13px 14px;color:var(--app-text);font-size:12px;font-weight:650;line-height:1.5;list-style:none}
+    .faq-item summary::-webkit-details-marker{display:none}
+    .faq-item summary:after{content:"+";position:absolute;right:14px;top:10px;color:var(--app-subtle);font-size:18px;font-weight:400}
+    .faq-item[open] summary:after{content:"−"}
+    .faq-item p{margin:0;padding:0 14px 14px;color:var(--app-muted);font-size:11px;line-height:1.7}
+    .faq-item code{color:var(--app-accent);overflow-wrap:anywhere}
+    @media(max-width:1120px){body[data-appearance] .stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:620px){body[data-appearance] .stats{grid-template-columns:1fr;gap:9px}body[data-appearance] .stat{padding:12px 14px}.safe-demo-row,.page-hint{align-items:stretch;flex-direction:column;gap:10px}.safe-demo-row .secondary,.page-hint .secondary{align-self:flex-start}.guide-list li{grid-template-columns:27px minmax(0,1fr);gap:10px}.guide-list li .secondary{grid-column:2;justify-self:start}.faq-item summary{padding-right:34px}}
+
+  </style>
 </head>
 <body data-theme="minimal">
   <div class="app-layout">
@@ -664,6 +708,13 @@
       <div class="preflight-results" id="setup-preflight-results" hidden aria-live="polite"></div>
       <p class="setup-note">The setup check only validates configuration and opens a local TCP connection. It does not send a webhook.</p>
       <p class="setup-note">Need a receiver? From the project folder run <code>python examples/receiver.py</code>.</p>
+      <div class="safe-demo-row">
+        <div class="safe-demo-copy">
+          <strong>Want to see HookStorm working before configuring your own receiver?</strong>
+          <p>The safe demo uses a temporary local receiver and synthetic events. It does not contact a provider or an external endpoint; the result appears in Runs.</p>
+        </div>
+        <button class="secondary" id="run-safe-demo" data-run-safe-demo type="button">Run safe demo</button>
+      </div>
     </section>
     <details class="quickstart" aria-label="First run guide">
       <summary>First time here? <span>Open the 3-step quickstart</span></summary>
@@ -689,6 +740,10 @@
     </details>
         </section>
         <section class="page-view" id="page-tests" data-page-view="tests" hidden>
+<div class="page-hint">
+  <div><strong>Before your first real test</strong><p>Start a receiver you control, keep the target on localhost or an isolated staging system, then run the setup check. The check itself does not send an event.</p></div>
+  <button class="secondary" type="button" data-nav-page="help">Open beginner guide</button>
+</div>
 <section class="workspace workspace--single">
       <div class="panel">
         <div class="panel-head"><div><div class="eyebrow">01 / Run a test</div><h2 style="margin-top:5px">Scenario runner</h2></div></div>
@@ -817,6 +872,10 @@
       <div class="stat"><div class="stat-label">Successful runs</div><div class="stat-value" id="stat-pass">—</div><div class="stat-note">Within this view</div></div>
       <div class="stat"><div class="stat-label">HTTP attempts</div><div class="stat-value" id="stat-attempts">—</div><div class="stat-note">Across recent runs</div></div>
     </section>
+<div class="page-hint">
+  <div><strong>How to read this page</strong><p>Open any run to inspect deliveries, retries and assertions. Download HTML for a visual timeline, JSON for automation, or JUnit XML for CI.</p></div>
+  <button class="secondary" type="button" data-nav-page="help" data-open-help-faq>Open FAQ</button>
+</div>
 <div class="panel">
           <div class="panel-head">
             <div><div class="eyebrow">02 / Local database</div><h2 style="margin-top:5px">Recent runs</h2></div>
@@ -827,6 +886,10 @@
         </div>
         </section>
         <section class="page-view" id="page-debug" data-page-view="debug" hidden>
+<div class="page-hint">
+  <div><strong>Debugging is an evidence review</strong><p>Start with a failed run and collect receiver-side logs. Provider lookups and MCP correlation are optional; they are not needed to run tests or read reports.</p></div>
+  <button class="secondary" type="button" data-nav-page="help">Read the guide</button>
+</div>
 <details class="advanced-section">
       <summary><span>Saved analysis</span><small>Compare reports and recurring issues</small></summary>
     <section class="panel investigation-panel" id="investigation-history-panel">
@@ -985,6 +1048,30 @@
         </section>
         <section class="page-view" id="page-help" data-page-view="help" hidden>
           <div class="help-intro"><div class="eyebrow">QUICK REFERENCE</div><h2>Understand the basics</h2><p>Short explanations for the terms you will see in HookStorm. Technical names are included so you can match them to YAML and documentation.</p></div>
+          <section class="panel guide-panel" id="beginner-guide">
+            <div class="panel-head"><div><div class="eyebrow">START HERE</div><h2>Beginner guide · your first five minutes</h2><p class="subhead">Follow the steps in order. You do not need a provider account or production credentials.</p></div></div>
+            <ol class="guide-list">
+              <li><span class="guide-step-number">1</span><div class="guide-step-copy"><strong>Run the built-in safe demo</strong><p>It creates a temporary receiver on this computer, sends a synthetic event twice with a retry, and saves the result in local history.</p></div><button class="secondary" type="button" data-run-safe-demo>Run demo</button></li>
+              <li><span class="guide-step-number">2</span><div class="guide-step-copy"><strong>Create or choose a scenario</strong><p>Open Tests, select a starter YAML template or use the guided form. Edit the sample event to match your own application.</p></div><button class="secondary" type="button" data-nav-page="tests">Open Tests</button></li>
+              <li><span class="guide-step-number">3</span><div class="guide-step-copy"><strong>Check your local receiver</strong><p>Start a receiver you control, enter its localhost URL, and run the setup check before sending an event.</p></div><button class="secondary" type="button" data-nav-page="tests">Check setup</button></li>
+              <li><span class="guide-step-number">4</span><div class="guide-step-copy"><strong>Inspect the result</strong><p>Open Runs, select a result, and compare the expected status and JSON with each delivery attempt.</p></div><button class="secondary" type="button" data-nav-page="runs">Open Runs</button></li>
+              <li><span class="guide-step-number">5</span><div class="guide-step-copy"><strong>Investigate only when needed</strong><p>Use Debug for evidence correlation. MCP and provider lookups are optional add-ons; the local runner and reports work without them.</p></div><button class="secondary" type="button" data-nav-page="debug">Open Debug</button></li>
+            </ol>
+            <p class="setup-note">Safety rule: use synthetic data and systems you own or are authorized to test. The browser console is local-only; keep it bound to 127.0.0.1.</p>
+          </section>
+          <section class="panel faq-panel" id="faq">
+            <div class="panel-head"><div><div class="eyebrow">FAQ · QUICK ANSWERS</div><h2>Frequently asked questions</h2><p class="subhead">Short answers to the questions that usually come up during a first run.</p></div></div>
+            <div class="faq-list">
+              <details class="faq-item"><summary>What is a webhook?</summary><p>A webhook is an HTTP request that one service sends to another when an event occurs, such as an order being created. HookStorm helps you test how your receiver handles those requests.</p></details>
+              <details class="faq-item"><summary>Is the built-in demo safe to run?</summary><p>Yes. It starts a temporary receiver on 127.0.0.1 using an automatically selected local port and synthetic data. It does not use a third-party provider, your production endpoint, or your signing secrets.</p></details>
+              <details class="faq-item"><summary>Why can one event have several attempts?</summary><p>A retry is another attempt after a configured retryable response or transport error. A duplicate delivery intentionally sends the same event again with the same event ID. The receiver should make its business operation idempotent.</p></details>
+              <details class="faq-item"><summary>What does HTTP 503 mean in the demo?</summary><p>The demo receiver deliberately returns 503 on the first attempt for each delivery. HookStorm then retries and expects the receiver to accept the next attempt with HTTP 200.</p></details>
+              <details class="faq-item"><summary>Does PASS prove that my application processed an event exactly once?</summary><p>No. PASS means the configured delivery and response assertions passed. Check your application's database or other business state separately to confirm the side effect happened once.</p></details>
+              <details class="faq-item"><summary>Do I need MCP or a provider account to run tests?</summary><p>No. The local scenario runner, run history, and HTML/JSON/JUnit reports work without MCP or a provider account. MCP is an optional tool for advanced evidence correlation.</p></details>
+              <details class="faq-item"><summary>Where are runs and reports stored?</summary><p>Run summaries are kept in the local SQLite history configured for HookStorm. Reports can be downloaded from a run card. History is sanitized and excludes request payloads, response bodies, raw headers, and secrets.</p></details>
+              <details class="faq-item"><summary>What should I check when a run fails?</summary><p>Check that the receiver is running, the URL path and port are correct, the scenario expects the right status/body, and the required signing environment variable is configured. Open the failed attempt to see its suggested next step.</p></details>
+            </div>
+          </section>
           <div class="reference-grid">
             <article class="reference-card"><h3>Webhook</h3><p>A message your app receives automatically when something happens in another service.</p><small>Technical name: HTTP callback</small></article>
             <article class="reference-card"><h3>Event ID</h3><p>A stable identifier for one event. Receivers use it to recognize the same event when it is delivered again.</p><small>Technical name: <code>event_id</code></small></article>
@@ -1046,6 +1133,60 @@
 
 
     const RU_TRANSLATIONS = {
+      "Run safe demo": "Запустить безопасное демо",
+      "Want to see HookStorm working before configuring your own receiver?": "Хотите сначала посмотреть HookStorm в работе, не настраивая свой приёмник?",
+      "The safe demo uses a temporary local receiver and synthetic events. It does not contact a provider or an external endpoint; the result appears in Runs.": "Безопасное демо использует временный локальный приёмник и синтетические события. Оно не обращается к провайдерам или внешним адресам; результат появится в разделе «Запуски».",
+      "Before your first real test": "Перед первым настоящим тестом",
+      "Start a receiver you control, keep the target on localhost or an isolated staging system, then run the setup check. The check itself does not send an event.": "Запустите приёмник, который вы контролируете, укажите localhost или изолированное staging-окружение, затем проверьте настройки. Сама проверка не отправляет событие.",
+      "Open beginner guide": "Открыть руководство для новичков",
+      "How to read this page": "Как читать эту страницу",
+      "Open any run to inspect deliveries, retries and assertions. Download HTML for a visual timeline, JSON for automation, or JUnit XML for CI.": "Откройте запуск, чтобы изучить доставки, повторы и проверки. HTML удобен для визуальной шкалы, JSON — для автоматизации, JUnit XML — для CI.",
+      "Open FAQ": "Открыть FAQ",
+      "Debugging is an evidence review": "Отладка — это анализ доказательств",
+      "Start with a failed run and collect receiver-side logs. Provider lookups and MCP correlation are optional; they are not needed to run tests or read reports.": "Начните с неудачного запуска и соберите логи приёмника. Запросы к провайдерам и корреляция через MCP необязательны: для запуска тестов и чтения отчётов они не нужны.",
+      "Read the guide": "Открыть руководство",
+      "Beginner guide · your first five minutes": "Руководство для новичков · первые пять минут",
+      "Follow the steps in order. You do not need a provider account or production credentials.": "Выполняйте шаги по порядку. Аккаунт провайдера и production-ключи не нужны.",
+      "Run the built-in safe demo": "Запустите встроенное безопасное демо",
+      "It creates a temporary receiver on this computer, sends a synthetic event twice with a retry, and saves the result in local history.": "Оно создаёт временный приёмник на этом компьютере, дважды доставляет синтетическое событие с повтором и сохраняет результат в локальную историю.",
+      "Run demo": "Запустить демо",
+      "Create or choose a scenario": "Создайте сценарий или выберите готовый",
+      "Open Tests, select a starter YAML template or use the guided form. Edit the sample event to match your own application.": "Откройте «Тесты», выберите шаблон YAML или воспользуйтесь простой формой. Измените пример события под своё приложение.",
+      "Open Tests": "Открыть тесты",
+      "Check your local receiver": "Проверьте локальный приёмник",
+      "Start a receiver you control, enter its localhost URL, and run the setup check before sending an event.": "Запустите свой приёмник, укажите его localhost URL и проверьте настройки перед отправкой события.",
+      "Check setup": "Проверить настройки",
+      "Inspect the result": "Изучите результат",
+      "Open Runs, select a result, and compare the expected status and JSON with each delivery attempt.": "Откройте «Запуски», выберите результат и сравните ожидаемые статус и JSON с каждой попыткой доставки.",
+      "Open Runs": "Открыть запуски",
+      "Investigate only when needed": "Переходите к расследованию при необходимости",
+      "Use Debug for evidence correlation. MCP and provider lookups are optional add-ons; the local runner and reports work without them.": "Используйте раздел «Отладка» для сопоставления доказательств. MCP и запросы к провайдерам необязательны; локальные запуски и отчёты работают без них.",
+      "Open Debug": "Открыть отладку",
+      "Safety rule: use synthetic data and systems you own or are authorized to test. The browser console is local-only; keep it bound to 127.0.0.1.": "Правило безопасности: используйте синтетические данные и системы, которые вам принадлежат или на проверку которых есть разрешение. Браузерная консоль локальная; оставляйте её привязанной к 127.0.0.1.",
+      "FAQ · QUICK ANSWERS": "FAQ · КОРОТКИЕ ОТВЕТЫ",
+      "Frequently asked questions": "Частые вопросы",
+      "Short answers to the questions that usually come up during a first run.": "Короткие ответы на вопросы, которые чаще всего возникают при первом запуске.",
+      "What is a webhook?": "Что такое вебхук?",
+      "A webhook is an HTTP request that one service sends to another when an event occurs, such as an order being created. HookStorm helps you test how your receiver handles those requests.": "Вебхук — это HTTP-запрос, который один сервис отправляет другому при событии, например при создании заказа. HookStorm помогает проверить, как ваш приёмник обрабатывает такие запросы.",
+      "Is the built-in demo safe to run?": "Безопасно ли запускать встроенное демо?",
+      "Yes. It starts a temporary receiver on 127.0.0.1 using an automatically selected local port and synthetic data. It does not use a third-party provider, your production endpoint, or your signing secrets.": "Да. Оно запускает временный приёмник на 127.0.0.1 со случайно выбранным локальным портом и синтетическими данными. Демо не использует сторонних провайдеров, production endpoint или ваши секреты подписи.",
+      "Why can one event have several attempts?": "Почему у одного события бывает несколько попыток?",
+      "A retry is another attempt after a configured retryable response or transport error. A duplicate delivery intentionally sends the same event again with the same event ID. The receiver should make its business operation idempotent.": "Retry — это повторная попытка после настроенного ответа или транспортной ошибки. Duplicate delivery намеренно отправляет то же событие повторно с тем же Event ID. Приёмник должен обеспечивать идемпотентность бизнес-операции.",
+      "What does HTTP 503 mean in the demo?": "Что означает HTTP 503 в демо?",
+      "The demo receiver deliberately returns 503 on the first attempt for each delivery. HookStorm then retries and expects the receiver to accept the next attempt with HTTP 200.": "Демо-приёмник намеренно возвращает 503 при первой попытке каждой доставки. Затем HookStorm выполняет повтор и ожидает HTTP 200 от приёмника.",
+      "Does PASS prove that my application processed an event exactly once?": "Доказывает ли PASS, что приложение обработало событие ровно один раз?",
+      "No. PASS means the configured delivery and response assertions passed. Check your application's database or other business state separately to confirm the side effect happened once.": "Нет. PASS означает, что прошли настроенные проверки доставки и ответа. Отдельно проверьте базу данных или другое бизнес-состояние приложения, чтобы подтвердить однократное выполнение операции.",
+      "Do I need MCP or a provider account to run tests?": "Нужны ли MCP или аккаунт провайдера для тестов?",
+      "No. The local scenario runner, run history, and HTML/JSON/JUnit reports work without MCP or a provider account. MCP is an optional tool for advanced evidence correlation.": "Нет. Локальный запуск сценариев, история и отчёты HTML/JSON/JUnit работают без MCP и аккаунта провайдера. MCP — необязательный инструмент для расширенного сопоставления доказательств.",
+      "Where are runs and reports stored?": "Где хранятся запуски и отчёты?",
+      "Run summaries are kept in the local SQLite history configured for HookStorm. Reports can be downloaded from a run card. History is sanitized and excludes request payloads, response bodies, raw headers, and secrets.": "Сводки запусков хранятся в локальной SQLite-базе истории HookStorm. Отчёты можно скачать из карточки запуска. История очищена от тел запросов, тел ответов, исходных HTTP-заголовков и секретов.",
+      "What should I check when a run fails?": "Что проверить, если запуск завершился ошибкой?",
+      "Check that the receiver is running, the URL path and port are correct, the scenario expects the right status/body, and the required signing environment variable is configured. Open the failed attempt to see its suggested next step.": "Проверьте, что приёмник запущен, путь и порт URL верны, сценарий ожидает правильный статус и тело ответа, а нужная переменная окружения для подписи настроена. Откройте неудачную попытку, чтобы увидеть следующий рекомендуемый шаг.",
+      "Starting the safe local demo…": "Запускаем безопасное локальное демо…",
+      "Demo finished successfully. Open the cards to explore attempts and reports.": "Демо завершилось успешно. Откройте карточку, чтобы изучить попытки и отчёты.",
+      "Demo finished, but some checks failed. Open the result for details.": "Демо завершилось, но некоторые проверки не прошли. Откройте результат для подробностей.",
+      "The local demo could not complete. Check the HookStorm terminal output.": "Не удалось выполнить локальное демо. Проверьте вывод HookStorm в терминале.",
+      "The built-in demo does not accept a target or custom payload.": "Встроенное демо не принимает адрес приёмника и пользовательские данные.",
       "Local Console": "Локальная консоль",
       "Identity correlation graph": "Граф связей идентификаторов",
       "Links show identifiers observed together in one evidence record. They do not prove causation.": "Связи показывают идентификаторы, встречающиеся в одной записи доказательств. Они не доказывают причинно-следственную связь.",
@@ -3589,6 +3730,54 @@
       navigateToPage("tests");
       scenarioSelect.focus();
     });
+    async function runSafeDemo(button) {
+      if (!button || button.disabled) return;
+      button.disabled = true;
+      showToast("Starting the safe local demo…", "info");
+      const progressTimer = window.setInterval(pollLiveRunProgress, 350);
+      try {
+        const data = await api("/api/demo", {
+          method: "POST",
+          headers: {"Content-Type": "application/json", "X-HookStorm-Request": "1"},
+          body: "{}"
+        });
+        await loadRuns();
+        const progressBox = $("live-run-progress");
+        if (progressBox) progressBox.hidden = true;
+        navigateToPage("runs");
+        renderRun(data.run);
+        showToast(
+          data.run.summary.success
+            ? "Demo finished successfully. Open the cards to explore attempts and reports."
+            : "Demo finished, but some checks failed. Open the result for details.",
+          data.run.summary.success ? "success" : "error"
+        );
+      } catch (error) {
+        const progressBox = $("live-run-progress");
+        if (progressBox) progressBox.hidden = true;
+        showToast(error.message || "The local demo could not complete. Check the HookStorm terminal output.", "error");
+      } finally {
+        window.clearInterval(progressTimer);
+        button.disabled = false;
+      }
+    }
+
+    document.querySelectorAll("[data-run-safe-demo]").forEach((button) => {
+      button.addEventListener("click", () => runSafeDemo(button));
+    });
+
+    document.querySelectorAll("[data-open-help-faq]").forEach((button) => {
+      button.addEventListener("click", () => {
+        navigateToPage("help");
+        const faq = $("faq");
+        if (faq) {
+          const firstQuestion = faq.querySelector("details");
+          if (firstQuestion) firstQuestion.open = true;
+          faq.scrollIntoView({behavior: "smooth", block: "start"});
+        }
+      });
+    });
+
     $("setup-run-first").addEventListener("click", () => {
       if (!scenarioSelect.value) {
         showToast("Choose a scenario first", "info");

@@ -2194,3 +2194,93 @@ def test_investigation_markdown_export_excludes_unapproved_raw_fields(tmp_path) 
         check=False,
     )
     assert result.returncode == 0, result.stderr
+
+
+
+def test_local_ui_safe_demo_uses_temporary_loopback_receiver_and_saves_history(
+    ui_server, tmp_path
+) -> None:
+    server, base_url = ui_server
+    request = Request(
+        base_url + "/api/demo",
+        data=b"{}",
+        headers={
+            "Origin": f"http://127.0.0.1:{server.server_port}",
+            "Content-Type": "application/json",
+            "X-HookStorm-Request": "1",
+        },
+    )
+
+    with urlopen(request, timeout=10) as response:
+        assert response.status == 201
+        created = json.loads(response.read().decode("utf-8"))
+
+    assert created["demo"] is True
+    run = created["run"]
+    assert run["scenario"] == "HookStorm local demo"
+    assert run["summary"]["success"] is True
+    assert run["summary"]["total_deliveries"] == 2
+    assert run["summary"]["attempts"] == 4
+    assert len(run["deliveries"]) == 2
+    for delivery in run["deliveries"]:
+        assert delivery["event_id"] == "evt_hookstorm_demo_order_001"
+        assert [attempt["status_code"] for attempt in delivery["attempts"]] == [503, 200]
+
+    with urlopen(base_url + "/api/runs", timeout=5) as response:
+        history = json.loads(response.read().decode("utf-8"))["runs"]
+    assert len(history) == 1
+    assert history[0]["run_id"] == run["run_id"]
+
+    with urlopen(base_url + "/api/run-progress", timeout=5) as response:
+        progress = json.loads(response.read().decode("utf-8"))["progress"]
+    assert progress["state"] == "completed"
+    assert progress["demo"] is True
+    assert progress["attempt_count"] == 4
+    assert progress["completed_deliveries"] == 2
+    assert list(tmp_path.glob("*.yaml")) == []
+
+
+def test_local_ui_safe_demo_rejects_a_caller_supplied_target(ui_server) -> None:
+    server, base_url = ui_server
+    request = Request(
+        base_url + "/api/demo",
+        data=json.dumps({"target": "http://example.com/webhook"}).encode("utf-8"),
+        headers={
+            "Origin": f"http://127.0.0.1:{server.server_port}",
+            "Content-Type": "application/json",
+            "X-HookStorm-Request": "1",
+        },
+    )
+
+    with pytest.raises(HTTPError) as error:
+        urlopen(request, timeout=5)
+
+    assert error.value.code == 400
+    response = json.loads(error.value.read().decode("utf-8"))
+    assert response == {
+        "error": "The built-in demo does not accept a target or custom payload."
+    }
+
+
+def test_local_ui_has_beginner_guide_faq_and_responsive_run_layout(ui_server) -> None:
+    _, base_url = ui_server
+    with urlopen(base_url + "/", timeout=5) as response:
+        html = response.read().decode("utf-8")
+        assert response.status == 200
+
+    assert 'id="run-safe-demo"' in html
+    assert 'data-run-safe-demo' in html
+    assert 'api("/api/demo",' in html
+    assert 'id="beginner-guide"' in html
+    assert 'id="faq"' in html
+    assert "Beginner guide · your first five minutes" in html
+    assert "Frequently asked questions" in html
+    assert "Does PASS prove that my application processed an event exactly once?" in html
+    assert "Do I need MCP or a provider account to run tests?" in html
+    assert "body[data-appearance] .app-main-shell{box-sizing:border-box;min-width:0;width:100%;overflow-x:hidden}" in html
+    assert "body[data-appearance] .stats{grid-template-columns:repeat(3,minmax(0,1fr))" in html
+    assert "@media(max-width:1120px)" in html
+    assert "@media(max-width:620px)" in html
+    assert '"Beginner guide · your first five minutes": "Руководство для новичков · первые пять минут"' in html
+    assert '"Frequently asked questions": "Частые вопросы"' in html
+    assert '"Run safe demo": "Запустить безопасное демо"' in html
