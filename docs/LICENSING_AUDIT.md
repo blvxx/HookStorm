@@ -285,7 +285,7 @@ The current information does not require buying a license immediately just to co
 
 The Windows Schannel packaging change was merged in [PR #239](https://github.com/blvxx/HookStorm/pull/239), merge commit `2d7ee15680ea47a4f7e5ee3d4a619a483ba9f0ed`. The build removes Qt's optional `qopensslbackend.dll` and the additional Qt OpenSSL DLL pair while retaining `qschannelbackend.dll` and the distinct OpenSSL DLL pair required by CPython's `_ssl` / `_hashlib` extensions. The PR-head CI matrix and Windows Desktop Build passed. The post-merge main-branch CI matrix passed on [run 48194259360](https://github.com/blvxx/HookStorm/actions/runs/48194259360), and main webhook integration passed on [run 48194259310](https://github.com/blvxx/HookStorm/actions/runs/48194259310).
 
-The earlier PR #227 review artifact remains evidence about that specific build, not the current main artifact. PR #234 remains open and proposes hash-based source-candidate inventory in the Windows build manifest; do not treat its branch-only evidence as final release provenance until that change is reviewed and merged.
+The earlier PR #227 review artifact is historical evidence for that specific build, not the current Windows candidate. The source-candidate inventory was replayed onto the Schannel branch and merged in [PR #242](https://github.com/blvxx/HookStorm/pull/242); the fresh artifact-level results are recorded below.
 
 This packaging change narrows the native TLS bundle and removes the extra Qt OpenSSL component identified in the prior artifact review. It does **not** close Gate 0 and does not establish a compliant distribution route by itself. The following remain open:
 
@@ -297,3 +297,51 @@ This packaging change narrows the native TLS bundle and removes the extra Qt Ope
 - clean-machine install, upgrade, uninstall, startup/shutdown, WebEngine and report-download acceptance.
 
 The Schannel change is engineering evidence for the Windows packaging path, not legal clearance, an SBOM, or a public desktop release. Keep Gate 0 OPEN until all release-specific evidence and decisions are recorded.
+
+## 12. Verified Windows Schannel artifact and native DLL source inventory — 9 December 2026
+
+**Artifact source:** [PR #242](https://github.com/blvxx/HookStorm/pull/242), final PR-head Windows Desktop Build [run 48194873891](https://github.com/blvxx/HookStorm/actions/runs/48194873891), artifact ID `16232447779`, artifact name `HookStorm-Windows-Desktop`.
+
+The artifact was downloaded from GitHub Actions and inspected directly:
+
+- ZIP size: **332,547,783 bytes**.
+- ZIP SHA-256: `9fbc9622e75e6a41fa50e11cdfc39a64d2819505494aacb6e4d758fe0fb250f1`.
+- Archive entries: **445**.
+- Manifest: `hookstorm.windows-build-manifest.v1`, app version `0.1.0a5`, source merge ref `refs/pull/242/merge`, source commit `e66a6bf2c63797171d2a8907e2b773481b047369`, workflow run `48194873891`.
+- Native source inventory: `hookstorm.windows-native-source-inventory.v1`, 14 candidate records across the four allowlisted OpenSSL DLL filenames. The inventory stores hashes and sanitized source-root hints rather than absolute runner paths.
+
+**Actual packaged TLS files**
+
+| File | Present in artifact | Version / source evidence |
+|---|---:|---|
+| `qschannelbackend.dll` | Yes | Qt Schannel backend is included |
+| `qopensslbackend.dll` | No | Optional Qt OpenSSL backend is absent |
+| `libcrypto-3-x64.dll` | No | The separate Qt/ambient OpenSSL 3.5.9 family is absent |
+| `libssl-3-x64.dll` | No | The separate Qt/ambient OpenSSL 3.5.9 family is absent |
+| `libcrypto-3.dll` | Yes | PE version 3.0.16.0; SHA-256 exactly matches `python_dlls` / `Python/3.12.10/x64/DLLs` |
+| `libssl-3.dll` | Yes | PE version 3.0.16.0; SHA-256 exactly matches `python_dlls` / `Python/3.12.10/x64/DLLs` |
+
+The exact packaged-file digests are:
+
+- `libcrypto-3.dll`: `ccfffddcd3defb8d899026298af9af43bc186130f8483d77e97c93233d5f27d7`.
+- `libssl-3.dll`: `007142039f04d04e0ed607bda53de095e5bc6a8a10d26ecedde94ea7d2d7eefe`.
+
+The inventory also found other OpenSSL candidates on the hosted Windows runner, including MySQL Server 8.4, Git, Microsoft Service Fabric, OpenSSL-Win64 and AWS CLI paths. None of those candidates' hashes matched the packaged DLLs in this artifact. In particular, the earlier MySQL Server OpenSSL 3.5.9 pair is no longer present in the Schannel artifact. The new manifest therefore provides positive evidence that this build selected the CPython OpenSSL 3.0.16 pair rather than copying the previously observed ambient MySQL pair.
+
+A filename-based scan of the same ZIP found only three explicit license text files in the application bundle: HookStorm, Click and Pluggy. No separately named Qt/PySide6, QtWebEngine/Chromium, OpenSSL, or consolidated third-party notice files were present. The build-environment distribution inventory includes package metadata and declared license-file paths, but that metadata is not proof that each required text is present in the shipped archive. This is an unresolved distribution-notice gap, not a conclusion that a license has been violated.
+
+**What this resolves — and what it does not**
+
+- [x] Confirm that the optional Qt OpenSSL backend and extra 3.5.9 DLL pair are absent from the Schannel candidate.
+- [x] Confirm that Qt Schannel is present in the packaged candidate.
+- [x] Match the retained CPython OpenSSL 3.0.16 DLLs to the build runner's CPython DLL directory by exact SHA-256.
+- [ ] Verify the approved upstream source/package build and license/notice obligations for the retained CPython OpenSSL runtime.
+- [ ] Complete the component/version/license map for all shipped Qt, QtWebEngine/Chromium, Python and native dependencies.
+- [ ] Produce a complete release SBOM (SPDX or CycloneDX) and consolidated third-party notices / license texts.
+- [ ] Decide and document the compliant Qt LGPL relinking/source-information route or an applicable Qt Commercial entitlement.
+- [ ] Re-check Inno Setup commercial-use/CI licensing terms before production installer distribution.
+- [ ] Complete clean-machine install, upgrade, uninstall, startup/shutdown, WebEngine and report-download acceptance.
+
+The artifact was built from PR merge-ref commit `e66a6bf2c63797171d2a8907e2b773481b047369`; the final merged `main` commit is `5f0121caf55d35f60f4da8270d831c17c3161160`. The complete Git trees differ because the commercial documentation PR #241 was merged between the older main base and PR #242. However, direct GitHub blob-SHA comparison confirms that these package/build inputs are identical between the PR merge ref and final main: `.github/workflows/windows-desktop.yml`, `scripts/create_windows_build_manifest.py`, `scripts/prepare_windows_tls_bundle.py`, `src/hookstorm/desktop.py`, `pyproject.toml`, `packaging/windows-installer.iss`, and `tests/test_build_manifest.py`. The inspected artifact therefore exercises the same Windows packaging/runtime inputs that are present in final main, even though its Git commit is the PR merge ref rather than the final main SHA.
+
+This remains a CI review artifact, not a public release build. It is not a full SBOM, does not prove all transitive/native dependencies, and is not legal clearance. Gate 0 remains OPEN until the remaining release-specific evidence and decisions are completed.
