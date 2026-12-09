@@ -335,7 +335,9 @@ A filename-based scan of the same ZIP found only three explicit license text fil
 - [x] Confirm that the optional Qt OpenSSL backend and extra 3.5.9 DLL pair are absent from the Schannel candidate.
 - [x] Confirm that Qt Schannel is present in the packaged candidate.
 - [x] Match the retained CPython OpenSSL 3.0.16 DLLs to the build runner's CPython DLL directory by exact SHA-256.
-- [ ] Verify the approved upstream source/package build and license/notice obligations for the retained CPython OpenSSL runtime.
+- [x] Identify the official CPython 3.12.10 Windows x64 release SBOM: it lists OpenSSL 3.0.16 and the CPython source-dependencies tag/hash; the candidate is consistent with the runner path and embedded version markers.
+- [ ] Reproduce the packaged OpenSSL DLL SHA-256 values against the exact official CPython 3.12.10 Windows distribution and verify the actual binary build/package lineage.
+- [ ] Include the OpenSSL Apache-2.0 license text and applicable notices in the shipped application/installer, and verify any additional notices required by the selected CPython build.
 - [ ] Complete the component/version/license map for all shipped Qt, QtWebEngine/Chromium, Python and native dependencies.
 - [ ] Produce a complete release SBOM (SPDX or CycloneDX) and consolidated third-party notices / license texts.
 - [ ] Decide and document the compliant Qt LGPL relinking/source-information route or an applicable Qt Commercial entitlement.
@@ -355,4 +357,21 @@ The inspected candidate contains 304 paths under `HookStorm/_internal/PySide6/`,
 The build manifest records PySide6 6.12.1, Addons/Essentials 6.12.1, Pdf/WebEngine 6.12.1.140 and Shiboken6 6.12.1. Their package metadata reports `LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only`; the corresponding installed license metadata path is `LicenseRef-Qt-Commercial.txt`. That pointer is not proof of a commercial Qt entitlement, and build-environment license metadata is not the same thing as license files packaged with the app.
 
 This improves the per-artifact inventory but does not close the license map: the exact Chromium revision and full embedded third-party dependencies, PDF/WebEngine notices, source provenance and redistribution obligations remain unresolved. The artifact still has no complete SBOM/third-party notices package. Gate 0 remains OPEN; no paid or proprietary desktop distribution is authorized by this evidence.
+
+## 14. CPython 3.12.10 / OpenSSL 3.0.16 upstream source-candidate trail — 9 December 2026
+
+The Windows desktop workflow uses `windows-latest` and `actions/setup-python@v7` with `python-version: "3.12"`. The PR #242 build manifest records Python `3.12.10`. In the inspected application ZIP, `libcrypto-3.dll` and `libssl-3.dll` match by exact SHA-256 to candidate files in the runner's `Python/3.12.10/x64/DLLs` directory.
+
+The upstream candidate trail is now documented:
+
+| Evidence | What it establishes | Limit |
+|---|---|---|
+| [Official Python 3.12.10 release page](https://www.python.org/downloads/release/python-31210/) | CPython 3.12.10 Windows x64 release artifacts exist, including the installer and associated release metadata | Release-page presence alone does not establish that the package's two DLL bytes match those artifacts |
+| [Official CPython Windows x64 installer SPDX SBOM](https://www.python.org/ftp/python/3.12.10/python-3.12.10-amd64.exe.spdx.json) | Lists CPython 3.12.10 and OpenSSL 3.0.16; the OpenSSL package source points to `https://github.com/python/cpython-source-deps/archive/refs/tags/openssl-3.0.16.tar.gz` with source-archive SHA-256 `6bb739ecddbd2cfb6d255eb5898437a9b5739277dee931338d3275bac5d96ba2` | SPDX `licenseConcluded` for OpenSSL is `NOASSERTION`; this source-archive digest is not a digest of the packaged DLLs |
+| [Actions Python build repository](https://github.com/actions/python-versions) | Its Windows build note states that Windows Python versions below 3.16 are downloaded as official Python executables from python.org; Python 3.12.10 falls in that range | This describes the provisioning path, but does not independently reproduce the artifact's DLL hashes from the official installer |
+| [OpenSSL 3.0 migration guide](https://docs.openssl.org/3.0/man7/migration_guide/) | States that OpenSSL 3.0 changed to Apache License 2.0 | The exact binary match and the shipped license/notice package remain to be verified |
+
+This trail is consistent with the exact runner candidate hashes and the embedded OpenSSL 3.0.16 version markers from the artifact inspection. It improves provenance confidence but is **not** a bit-for-bit comparison against the official CPython installer or embeddable distribution, and it does not demonstrate that the appropriate OpenSSL license/third-party notices were shipped with HookStorm.
+
+**Remaining acceptance:** download and verify the exact official CPython 3.12.10 x64 distribution; compare the two packaged DLL hashes against the DLLs extracted from that signed distribution; retain the verification output and release-asset digest; include the applicable Apache-2.0 LICENSE and notices; and confirm any CPython build-specific third-party notices. Gate 0 remains OPEN.
 
