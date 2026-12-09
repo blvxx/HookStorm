@@ -144,6 +144,24 @@ def test_sbom_resolves_only_static_import_edges_to_included_files() -> None:
     assert all("kernel32.dll" not in x for item in payload["dependencies"] for x in item["dependsOn"])
 
 
+def test_sbom_component_and_dependency_references_are_consistent() -> None:
+    payload = create_sbom(_manifest())
+    component_refs = {c["bom-ref"] for c in payload["components"]}
+    root_ref = payload["metadata"]["component"]["bom-ref"]
+    all_refs = component_refs | {root_ref}
+
+    assert len(component_refs) == len(payload["components"])
+    assert set(payload["compositions"][0]["assemblies"]) == {
+        c["bom-ref"] for c in payload["components"] if c["type"] == "file"
+    }
+    assert set(payload["compositions"][0]["dependencies"]) == {
+        item["ref"] for item in payload["dependencies"]
+    }
+    for dependency in payload["dependencies"]:
+        assert dependency["ref"] in all_refs
+        assert set(dependency["dependsOn"]) <= all_refs
+
+
 def test_sbom_rejects_an_unsupported_manifest_schema() -> None:
     manifest = _manifest()
     manifest["schema"] = "unknown.schema.v9"
