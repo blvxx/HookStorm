@@ -32,11 +32,60 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
-        with:
-          python-version: "3.12"
-          cache: pip
+      - name: Install official CPython 3.14.11 (pinned and hash-verified)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $installer = Join-Path $env:RUNNER_TEMP "python-3.14.11-amd64.exe"
+          $installerUrl = "https://www.python.org/ftp/python/3.14.11/python-3.14.11-amd64.exe"
+          # SHA-256 from the official CPython 3.14.11 Windows x64 installer SPDX SBOM.
+          $expectedSha256 = "6151191bc5710e215e92edd214056313415330105e563c8028b78054539dabae"
+
+          Invoke-WebRequest -Uri $installerUrl -OutFile $installer
+          $actualSha256 = (Get-FileHash -Path $installer -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actualSha256 -ne $expectedSha256) {
+            throw "CPython installer SHA-256 mismatch: expected $expectedSha256, got $actualSha256"
+          }
+
+          $pythonRoot = Join-Path $env:RUNNER_TEMP "python-3.14.11"
+          $installLog = Join-Path $env:RUNNER_TEMP "python-3.14.11-install.log"
+          $arguments = @(
+            "/quiet",
+            "InstallAllUsers=0",
+            "TargetDir=$pythonRoot",
+            "Include_launcher=0",
+            "Include_test=0",
+            "Include_doc=0",
+            "Shortcuts=0",
+            "PrependPath=0",
+            "/log",
+            $installLog
+          )
+          $process = Start-Process -FilePath $installer -ArgumentList $arguments -Wait -PassThru
+          if ($process.ExitCode -ne 0) {
+            throw "CPython 3.14.11 installer failed with exit code $($process.ExitCode); see $installLog"
+          }
+
+          $pythonExe = Join-Path $pythonRoot "python.exe"
+          if (!(Test-Path $pythonExe)) {
+            throw "CPython executable not found after install: $pythonExe"
+          }
+          $pythonVersion = (& $pythonExe -c "import platform; print(platform.python_version())").Trim()
+          if ($LASTEXITCODE -ne 0 -or $pythonVersion -ne "3.14.11") {
+            throw "Expected CPython 3.14.11, got '$pythonVersion'"
+          }
+          $opensslVersion = (& $pythonExe -c "import ssl; print(ssl.OPENSSL_VERSION)").Trim()
+          if ($LASTEXITCODE -ne 0 -or $opensslVersion -notmatch "^OpenSSL 3\.5\.10(?:\s|$)") {
+            throw "Expected OpenSSL 3.5.10 from the CPython 3.14.11 build, got '$opensslVersion'"
+          }
+          & $pythonExe -m pip --version
+          if ($LASTEXITCODE -ne 0) {
+            throw "pip is unavailable in the CPython 3.14.11 installation"
+          }
+
+          Add-Content -Path $env:GITHUB_PATH -Value (Join-Path $pythonRoot "Scripts")
+          Add-Content -Path $env:GITHUB_PATH -Value $pythonRoot
+          Write-Host "Installed Python $pythonVersion with $opensslVersion"
 
       - name: Install HookStorm desktop and packaging tools
         run: |
