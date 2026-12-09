@@ -200,3 +200,93 @@ def test_manifest_cli_writes_valid_json(tmp_path: pathlib.Path) -> None:
     assert payload["files"][0]["path"] == "HookStorm/HookStorm.exe"
     assert payload["files"][0]["sha256"] == hashlib.sha256(b"not-a-real-pe").hexdigest()
     assert "distributions" in payload["build_environment"]
+def test_distribution_file_provenance_requires_exact_hash_and_size_without_absolute_paths(
+    tmp_path: pathlib.Path,
+) -> None:
+    source_root = tmp_path / "site-packages"
+    package_root = source_root / "demo_pkg"
+    package_root.mkdir(parents=True)
+    source_bytes = b"native package file"
+    (package_root / "native.dll").write_bytes(source_bytes)
+
+    outside = tmp_path / "outside.dll"
+    outside.write_bytes(source_bytes)
+
+    class FakeDistribution:
+        metadata = {"Name": "Demo-Package"}
+        version = "1.2.3"
+        files = [
+            pathlib.PurePosixPath("demo_pkg/native.dll"),
+            pathlib.PurePosixPath("../../outside.dll"),
+        ]
+
+        def locate_file(self, entry):
+            return source_root / pathlib.Path(str(entry))
+
+    digest = hashlib.sha256(source_bytes).hexdigest()
+    artifact_files = [
+        {"path": "HookStorm/_internal/native.dll", "size_bytes": len(source_bytes), "sha256": digest},
+        {"path": "HookStorm/_internal/copy/native.dll", "size_bytes": len(source_bytes), "sha256": digest},
+        {"path": "HookStorm/_internal/other.dll", "size_bytes": 5, "sha256": hashlib.sha256(b"other").hexdigest()},
+    ]
+
+    inventory = MANIFEST_MODULE["_distribution_file_provenance"](
+        artifact_files, [FakeDistribution()]
+    )
+
+    assert inventory["schema"] == "hookstorm.windows-distribution-file-provenance.v1"
+    assert inventory["matching_method"] == "sha256+size_bytes"
+    assert inventory["artifact_files_total"] == 3
+    assert inventory["artifact_files_with_exact_distribution_match"] == 2
+    assert inventory["artifact_files_without_exact_distribution_match"] == [
+        "HookStorm/_internal/other.dll"
+    ]
+    assert inventory["matches"] == [
+        {
+            "distribution": "Demo-Package",
+            "version": "1.2.3",
+            "source_path": "demo_pkg/native.dll",
+            "size_bytes": len(source_bytes),
+            "sha256": digest,
+            "matches_in_artifact": [
+                "HookStorm/_internal/copy/native.dll",
+                "HookStorm/_internal/native.dll",
+            ],
+        }
+    ]
+    assert str(tmp_path) not in json.dumps(inventory)
+    assert str(outside) not in json.dumps(inventory)
+
+
+def test_distribution_file_provenance_does_not_match_same_hash_with_different_size(
+    tmp_path: pathlib.Path,
+) -> None:
+    source_root = tmp_path / "site-packages"
+    source_root.mkdir()
+    content = b"source"
+    (source_root / "module.bin").write_bytes(content)
+
+    class FakeDistribution:
+        metadata = {"Name": "Demo"}
+        version = "1.0"
+        files = [pathlib.PurePosixPath("module.bin")]
+
+        def locate_file(self, entry):
+            return source_root / pathlib.Path(str(entry))
+
+    inventory = MANIFEST_MODULE["_distribution_file_provenance"](
+        [
+            {
+                "path": "HookStorm/module.bin",
+                "size_bytes": len(content) + 1,
+                "sha256": hashlib.sha256(content).hexdigest(),
+            }
+        ],
+        [FakeDistribution()],
+    )
+
+    assert inventory["matches"] == []
+    assert inventory["artifact_files_with_exact_distribution_match"] == 0
+    assert inventory["artifact_files_without_exact_distribution_match"] == [
+        "HookStorm/module.bin"
+    ]
