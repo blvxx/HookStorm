@@ -18,6 +18,7 @@ on:
       - "scripts/create_windows_qt_component_map.py"
       - "tests/test_windows_qt_component_map.py"
       - "scripts/prepare_windows_tls_bundle.py"
+      - "scripts/smoke_windows_installer_lifecycle.ps1"
       - "tests/test_ui.py"
       - "packaging/**"
       - "pyproject.toml"
@@ -38,6 +39,7 @@ on:
       - "scripts/create_windows_qt_component_map.py"
       - "tests/test_windows_qt_component_map.py"
       - "scripts/prepare_windows_tls_bundle.py"
+      - "scripts/smoke_windows_installer_lifecycle.ps1"
       - "tests/test_ui.py"
       - "packaging/**"
       - "pyproject.toml"
@@ -163,6 +165,10 @@ jobs:
           & $iscc "/DAppVersion=$version" packaging/windows-installer.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed" }
         shell: pwsh
+
+      - name: Smoke-test Windows installer install, upgrade, and uninstall
+        shell: pwsh
+        run: ./scripts/smoke_windows_installer_lifecycle.ps1
 
       - name: Create reproducible Windows build manifest
         run: |
