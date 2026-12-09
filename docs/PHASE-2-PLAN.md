@@ -349,3 +349,11 @@ Record each execution in the work log using: date; OS/version; browser/version; 
 - Added regression coverage for the three history GET routes, run-history save failure and investigation comparison failure. Tests assert that synthetic private database paths and SQLite diagnostics are not returned to the browser.
 - When run-history persistence fails after delivery execution, the UI explicitly tells the user to inspect receiver state before retrying, because the receiver may already have processed the webhook.
 - No database schema or execution semantics changed. CI validation is pending.
+
+### 9 December 2026 — distinguish missing history records from storage failures
+
+- Saved investigation and run detail endpoints now preserve a clear `404` for absent records while returning stable, actionable `500` responses for SQLite/read/corruption failures.
+- Report downloads use the same distinction: a missing run remains `404`; an unavailable or unreadable local history database returns a safe report-generation error instead of masquerading as a missing report.
+- Detailed storage exceptions remain in the local terminal log only. Invalid investigation IDs retain the existing not-found response, while genuine storage failures are distinguished and safely redacted.
+- Added Russian translations for the new investigation/report recovery messages. Regression tests cover all three GET routes, both missing-record and storage-failure paths, invalid investigation IDs, and assert that synthetic private filesystem paths do not reach the browser.
+- This improves deterministic recovery feedback but does not replace manual cross-browser download acceptance.

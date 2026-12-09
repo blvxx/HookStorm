@@ -86,6 +86,8 @@ def test_investigation_copy_localizes_empty_states_and_evidence_labels(tmp_path)
             'assert.equal(localizeText("Recurring findings could not be loaded from local history. Check the history database and file permissions, then try again."), "Не удалось загрузить повторяющиеся находки из локальной истории. Проверьте базу истории и права доступа к файлам, затем повторите попытку.");',
             'assert.equal(localizeText("The run finished, but its result could not be saved to local history. Check the history database and file permissions, then inspect receiver state before retrying."), "Запуск завершился, но результат не удалось сохранить в локальную историю. Проверьте базу истории и права доступа к файлам; перед повтором проверьте состояние приёмника.");',
             'assert.equal(localizeText("The selected investigations could not be compared because local history is unavailable. Check the history database and file permissions, then try again."), "Не удалось сравнить выбранные расследования: локальная история недоступна. Проверьте базу истории и права доступа к файлам, затем повторите попытку.");',
+            'assert.equal(localizeText("The saved investigation could not be loaded because local history is unavailable. Check the history database and file permissions, then try again."), "Не удалось загрузить сохранённое расследование: локальная история недоступна. Проверьте базу истории и права доступа к файлам, затем повторите попытку.");',
+            'assert.equal(localizeText("The report could not be generated because local run history is unavailable. Check the history database and file permissions, then try again."), "Не удалось сформировать отчёт: локальная история запусков недоступна. Проверьте базу истории и права доступа к файлам, затем повторите попытку.");',
             'assert.equal(localizeText("This screen never executes replay."), "На этой странице повторный запуск не выполняется.");',
         ]
     )
@@ -1589,6 +1591,82 @@ def test_local_ui_compares_two_saved_investigations(ui_server, tmp_path) -> None
     assert comparison["current_status"] == "confirmed"
     assert comparison["new_findings"] == ["receiver_verified"]
     assert comparison["resolved_findings"] == ["receiver_missing"]
+
+
+@pytest.mark.parametrize(
+    ("route", "function_name", "missing_message", "unavailable_message"),
+    [
+        (
+            "/api/investigations/investigation_missing",
+            "get_investigation",
+            "Investigation not found in local history.",
+            "The saved investigation could not be loaded because local history is unavailable. Check the history database and file permissions, then try again.",
+        ),
+        (
+            "/api/runs/run_missing",
+            "get_run",
+            "Run not found in local history.",
+            "Local run history is unavailable. Check the history database and file permissions, then try again.",
+        ),
+        (
+            "/api/runs/run_missing/report.html",
+            "get_run",
+            "Run not found in local history.",
+            "The report could not be generated because local run history is unavailable. Check the history database and file permissions, then try again.",
+        ),
+    ],
+)
+@pytest.mark.parametrize(
+    ("failure", "expected_status"),
+    [
+        ("missing", 404),
+        ("storage", 500),
+    ],
+)
+def test_local_ui_single_history_reads_distinguish_missing_from_storage_errors(
+    ui_server,
+    monkeypatch,
+    route: str,
+    function_name: str,
+    missing_message: str,
+    unavailable_message: str,
+    failure: str,
+    expected_status: int,
+) -> None:
+    _server, base_url = ui_server
+    private_detail = "/private/hookstorm/history.sqlite3: database is locked"
+
+    def fail_history_read(*_args, **_kwargs):
+        if failure == "missing":
+            raise HistoryError(missing_message.removesuffix("."))
+        raise HistoryError(f"Cannot read local history: {private_detail}")
+
+    monkeypatch.setattr(f"hookstorm.ui.{function_name}", fail_history_read)
+
+    with pytest.raises(HTTPError) as error:
+        urlopen(base_url + route, timeout=5)
+
+    assert error.value.code == expected_status
+    response = json.loads(error.value.read().decode("utf-8"))
+    expected = (
+        missing_message
+        if failure == "missing"
+        else unavailable_message
+    )
+    assert response == {"error": expected}
+    assert private_detail not in json.dumps(response)
+    assert "/private/hookstorm/" not in json.dumps(response)
+
+
+def test_local_ui_invalid_saved_investigation_id_remains_not_found(ui_server) -> None:
+    _, base_url = ui_server
+
+    with pytest.raises(HTTPError) as error:
+        urlopen(base_url + "/api/investigations/not-a-valid-id", timeout=5)
+
+    assert error.value.code == 404
+    response = json.loads(error.value.read().decode("utf-8"))
+    assert response == {"error": "Investigation not found in local history."}
 
 
 def test_local_ui_downloads_sanitized_run_reports(ui_server, tmp_path) -> None:
