@@ -328,6 +328,8 @@ The exact packaged-file digests are:
 
 The inventory also found other OpenSSL candidates on the hosted Windows runner, including MySQL Server 8.4, Git, Microsoft Service Fabric, OpenSSL-Win64 and AWS CLI paths. None of those candidates' hashes matched the packaged DLLs in this artifact. In particular, the earlier MySQL Server OpenSSL 3.5.9 pair is no longer present in the Schannel artifact. The new manifest therefore provides positive evidence that this build selected the CPython OpenSSL 3.0.16 pair rather than copying the previously observed ambient MySQL pair.
 
+A filename-based scan of the same ZIP found only three explicit license text files in the application bundle: HookStorm, Click and Pluggy. No separately named Qt/PySide6, QtWebEngine/Chromium, OpenSSL, or consolidated third-party notice files were present. The build-environment distribution inventory includes package metadata and declared license-file paths, but that metadata is not proof that each required text is present in the shipped archive. This is an unresolved distribution-notice gap, not a conclusion that a license has been violated.
+
 **What this resolves — and what it does not**
 
 - [x] Confirm that the optional Qt OpenSSL backend and extra 3.5.9 DLL pair are absent from the Schannel candidate.
