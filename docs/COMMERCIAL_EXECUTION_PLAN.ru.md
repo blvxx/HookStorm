@@ -339,3 +339,15 @@ Gate 0 по-прежнему требует полного SBOM и third-party n
 - Gate 0 остаётся открытым: в приложении найдены только два явных license text файла (HookStorm и Pluggy); полный SBOM/notices, OpenSSL Apache 2.0 notices, Qt/WebEngine/PDF licensing route, Inno Setup terms и clean-profile acceptance не закрыты. `v0.1.0a5` не помечена тегом и не опубликована.
 - Post-merge main CI для `851f5b2` завершился успешно: все 7 jobs прошли в [run 48219749334](https://github.com/blvxx/HookStorm/actions/runs/48219749334).
 
+### 9 декабря 2026 года — из Windows desktop bundle удалён неиспользуемый Qt PDF runtime (PR #248)
+
+- PR [#248](https://github.com/blvxx/HookStorm/pull/248) объединён в `main` коммитом `6b062c4`. Optional extra `desktop` теперь устанавливает только `PySide6_Essentials` и `PySide6_WebEngine`; WebEngine разрешает требуемый Addons. Широкий метапакет `PySide6` и отдельный `PySide6_Pdf` больше не устанавливаются.
+- Windows workflow проверяет состав установленных дистрибутивов, а Qt bundle audit запрещает `QtPdf.pyd`, `Qt6Pdf.dll` и `qpdf.dll`.
+- PR CI прошёл 7/7, webhook scenarios прошли, Windows Desktop Build [run 48220275949](https://github.com/blvxx/HookStorm/actions/runs/48220275949) завершился успешно: dependency guard, desktop tests, PyInstaller, Schannel, Qt audit, packaged EXE smoke tests, Inno Setup, manifest и artifact upload.
+- Artifact ID `16244688340`, ZIP SHA-256 `98e0bf49aba439b0bc8651900ed75826357376d64f42245a917a8bd1bc90ec6f`, 331,551,966 bytes. Все 438 payload-файлов совпали с manifest по размеру и SHA-256; installer присутствует.
+- В пакете остались Essentials/Addons/WebEngine/Shiboken. PDF distribution и три PDF runtime файла отсутствуют. Qt WebEngine, Schannel и OpenSSL 3.5.10 остались на месте. По сравнению с предыдущим артефактом размер уменьшился на 4,203,615 байт и две ZIP-записи.
+- Это PR merge-ref artifact, а не публичный desktop-релиз или Windows build на финальном main SHA. Все связанные build inputs были сверены по Git blob SHA и совпадают с текущим main.
+- Gate 0 остаётся открытым: LGPL/Qt Commercial decision, WebEngine/Chromium и OpenSSL notices, полный SBOM, Inno Setup terms и clean-profile acceptance не закрыты. `v0.1.0a5` не опубликована.
+- Post-merge CI на `6b062c4` запущен в [run 48221225920](https://github.com/blvxx/HookStorm/actions/runs/48221225920); webhook integration прошла в [run 48221225965](https://github.com/blvxx/HookStorm/actions/runs/48221225965).
+
+
