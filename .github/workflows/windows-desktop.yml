@@ -92,6 +92,11 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e ".[desktop]" "pyinstaller>=6.10,<7" "pytest>=8,<10"
 
+      - name: Verify the desktop dependency set excludes unused Qt PDF bindings
+        shell: pwsh
+        run: |
+          python -c "from importlib.metadata import distributions; names = {d.metadata['Name'].lower().replace('_', '-') for d in distributions()}; required = {'pyside6-essentials', 'pyside6-webengine'}; missing = required - names; assert not missing, f'Missing required Qt distributions: {sorted(missing)}'; assert 'pyside6-pdf' not in names, 'Unused PySide6_Pdf distribution must not be installed'; assert 'pyside6' not in names, 'The broad PySide6 meta-package must not be installed'"
+
       - name: Run desktop lifecycle and package smoke tests
         run: |
           python -m pytest tests/test_desktop.py tests/test_desktop_bundle.py tests/test_build_manifest.py tests/test_windows_tls_bundle.py tests/test_ui.py tests/test_ui_downloads.py -q

@@ -43,7 +43,29 @@ def test_qt_bundle_audit_accepts_only_required_webengine_runtime(tmp_path: Path)
     )
 
     assert result.returncode == 0, result.stderr
-    assert "no known Qt 6.12 GPL-only components" in result.stdout
+    assert "no known Qt 6.12 GPL-only components or excluded Qt PDF runtime files" in result.stdout
+
+
+def test_qt_bundle_audit_rejects_unused_pdf_runtime(tmp_path: Path) -> None:
+    offenders = (
+        "_internal/PySide6/QtPdf.pyd",
+        "_internal/PySide6/Qt6Pdf.dll",
+        "_internal/PySide6/plugins/imageformats/qpdf.dll",
+    )
+    for offender in offenders:
+        _touch(tmp_path, offender)
+
+    result = subprocess.run(
+        [sys.executable, str(AUDIT_SCRIPT), str(tmp_path)],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 1
+    assert "excluded Qt PDF runtime files" in result.stderr
+    for offender in offenders:
+        assert offender in result.stderr
 
 
 def test_qt_bundle_audit_rejects_gpl_only_modules_and_plugins(tmp_path: Path) -> None:
