@@ -307,3 +307,14 @@ The next commercial action remains the independent Gate 1 user-validation experi
 - The audit keeps the evidence boundaries explicit: the build-environment distribution inventory is not a complete SBOM; a hash match is not upstream license approval; and the inspected artifact still has a third-party license/notice evidence gap.
 - The full main-branch CI matrix for merge commit `759a0b3` completed successfully: all 7 jobs passed in [run 48215168675](https://github.com/blvxx/HookStorm/actions/runs/48215168675), including Windows and macOS.
 - Commercial gates are unchanged: Gate 0 remains OPEN, Gate 1 is NOT PASSED, Gates 2–4 remain BLOCKED. The latest published pre-release remains `v0.1.0a4`; `v0.1.0a5` is not published.
+
+## 13. Windows runtime baseline updated to CPython 3.14.11 — PR #246
+
+- [PR #246](https://github.com/blvxx/HookStorm/pull/246) merged into `main` as `851f5b2`. Windows Desktop Build [run 48216988692](https://github.com/blvxx/HookStorm/actions/runs/48216988692) and all seven standard PR CI jobs passed.
+- The workflow downloads the official CPython 3.14.11 Windows x64 installer from python.org and verifies SHA-256 `6151191bc5710e215e92edd214056313415330105e563c8028b78054539dabae` against the official SPDX SBOM before execution. The runtime guard confirms Python 3.14.11 and OpenSSL 3.5.10.
+- Artifact ID `16243996488`, ZIP SHA-256 `9aa35c2c55727c2fe278b8dbac2773a580e462170d1b17cc63f5cc5de1c266b1`; all 440 payload files matched their manifest size and SHA-256.
+- The bundle contains CPython OpenSSL 3.5.10 DLLs whose hashes match candidates under the `python_dlls` inventory root. Qt Schannel is present and the optional Qt OpenSSL backend is absent. EXE smoke tests, Qt audit, Inno Setup installer compilation and manifest generation passed.
+- This is a PR merge-ref CI artifact, not a public release or a Windows Desktop Build on the final main SHA. The checked-in Windows workflow blob is identical to the workflow used in the inspected artifact.
+- Gate 0 remains OPEN: only two explicit license texts (HookStorm and Pluggy) were found in the app bundle; full SBOM/notices, OpenSSL Apache 2.0 notices, Qt/WebEngine/PDF licensing route, Inno Setup terms and clean-profile acceptance remain unresolved. `v0.1.0a5` remains untagged and unpublished.
+- Post-merge main CI for `851f5b2` was started in [run 48219749334](https://github.com/blvxx/HookStorm/actions/runs/48219749334); its result is tracked separately.
+
