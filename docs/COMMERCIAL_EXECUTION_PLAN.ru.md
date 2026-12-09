@@ -337,5 +337,5 @@ Gate 0 по-прежнему требует полного SBOM и third-party n
 - В пакете находятся CPython OpenSSL 3.5.10 DLL; их SHA-256 совпадают с кандидатами из `python_dlls`. Qt Schannel присутствует, Qt OpenSSL backend отсутствует. EXE smoke tests, Qt audit, Inno Setup installer compilation и manifest generation прошли.
 - Это PR merge-ref CI artifact, а не публикация и не Windows Desktop Build на финальном main SHA. Workflow blob в проверенном artifact совпадает с файлом в `main`.
 - Gate 0 остаётся открытым: в приложении найдены только два явных license text файла (HookStorm и Pluggy); полный SBOM/notices, OpenSSL Apache 2.0 notices, Qt/WebEngine/PDF licensing route, Inno Setup terms и clean-profile acceptance не закрыты. `v0.1.0a5` не помечена тегом и не опубликована.
-- Post-merge main CI для `851f5b2` запущен в [run 48219749334](https://github.com/blvxx/HookStorm/actions/runs/48219749334); результат проверяется отдельно.
+- Post-merge main CI для `851f5b2` завершился успешно: все 7 jobs прошли в [run 48219749334](https://github.com/blvxx/HookStorm/actions/runs/48219749334).
 
