@@ -1,7 +1,8 @@
 $ErrorActionPreference = "Stop"
 
 $repositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-$versionText = & python -c "import tomllib; print(tomllib.loads(open('pyproject.toml', 'rb').read())['project']['version'])"
+$projectFile = Join-Path $repositoryRoot "pyproject.toml"
+$versionText = & python -c "import tomllib, sys; print(tomllib.load(open(sys.argv[1], 'rb'))['project']['version'])" $projectFile
 $versionExitCode = $LASTEXITCODE
 if ($versionExitCode -ne 0 -or [string]::IsNullOrWhiteSpace($versionText)) {
     throw "Could not read the HookStorm package version."
