@@ -15,6 +15,8 @@ on:
       - "scripts/create_windows_build_manifest.py"
       - "scripts/create_windows_artifact_sbom.py"
       - "tests/test_windows_sbom.py"
+      - "scripts/create_windows_qt_component_map.py"
+      - "tests/test_windows_qt_component_map.py"
       - "scripts/prepare_windows_tls_bundle.py"
       - "tests/test_ui.py"
       - "packaging/**"
@@ -33,6 +35,8 @@ on:
       - "scripts/create_windows_build_manifest.py"
       - "scripts/create_windows_artifact_sbom.py"
       - "tests/test_windows_sbom.py"
+      - "scripts/create_windows_qt_component_map.py"
+      - "tests/test_windows_qt_component_map.py"
       - "scripts/prepare_windows_tls_bundle.py"
       - "tests/test_ui.py"
       - "packaging/**"
@@ -119,7 +123,7 @@ jobs:
 
       - name: Run desktop lifecycle and package smoke tests
         run: |
-          python -m pytest tests/test_desktop.py tests/test_desktop_bundle.py tests/test_build_manifest.py tests/test_windows_tls_bundle.py tests/test_ui.py tests/test_ui_downloads.py tests/test_windows_sbom.py -q
+          python -m pytest tests/test_desktop.py tests/test_desktop_bundle.py tests/test_build_manifest.py tests/test_windows_tls_bundle.py tests/test_ui.py tests/test_ui_downloads.py tests/test_windows_sbom.py tests/test_windows_qt_component_map.py -q
           hookstorm-desktop --version
           hookstorm-desktop --smoke-test
 
@@ -168,6 +172,9 @@ jobs:
 
       - name: Create coverage-limited CycloneDX artifact SBOM
         run: python scripts/create_windows_artifact_sbom.py --manifest dist/HookStorm-build-manifest.json --output dist/HookStorm-build-sbom.cdx.json
+      
+      - name: Create per-file Qt and Shiboken component map
+        run: python scripts/create_windows_qt_component_map.py --manifest dist/HookStorm-build-manifest.json --json-output dist/HookStorm-qt-component-map.json --markdown-output dist/HookStorm-qt-component-map.md
 
       - name: Upload desktop application and installer
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -178,5 +185,7 @@ jobs:
             dist/installer/HookStorm-Setup-*.exe
             dist/HookStorm-build-manifest.json
             dist/HookStorm-build-sbom.cdx.json
+            dist/HookStorm-qt-component-map.json
+            dist/HookStorm-qt-component-map.md
           if-no-files-found: error
           retention-days: 14

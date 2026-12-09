@@ -20,7 +20,7 @@ import json
 import os
 import platform
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 
@@ -159,10 +159,11 @@ def _license_file_names(distribution: importlib.metadata.Distribution) -> list[s
     return sorted(names)
 
 
-def _distribution_inventory() -> list[dict[str, Any]]:
+def _distribution_inventory(distributions: list[Any] | None = None) -> list[dict[str, Any]]:
     """Collect available metadata without inferring missing license information."""
     items: list[dict[str, Any]] = []
-    for distribution in importlib.metadata.distributions():
+    source_distributions = distributions if distributions is not None else importlib.metadata.distributions()
+    for distribution in source_distributions:
         metadata = distribution.metadata
         name = metadata.get("Name") or "unknown"
         items.append(
@@ -190,6 +191,102 @@ def _distribution_inventory() -> list[dict[str, Any]]:
         ),
     )
 
+
+
+def _distribution_file_provenance(
+    artifact_files: list[dict[str, Any]],
+    distributions: list[Any] | None = None,
+) -> dict[str, Any]:
+    """Match included artifact bytes to files recorded by installed distributions.
+
+    A match requires both SHA-256 and byte-size equality. Paths are relative to
+    each distribution's installed root; absolute runner paths are never emitted.
+    This is source-file provenance evidence, not proof of license compliance.
+    """
+    artifact_lookup: dict[tuple[str, int], list[str]] = {}
+    artifact_paths: set[str] = set()
+    for record in artifact_files:
+        path = str(record.get("path", ""))
+        digest = str(record.get("sha256", "")).lower()
+        size = record.get("size_bytes")
+        artifact_paths.add(path)
+        if len(digest) == 64 and isinstance(size, int) and size >= 0:
+            artifact_lookup.setdefault((digest, size), []).append(path)
+
+    installed = distributions if distributions is not None else importlib.metadata.distributions()
+    matches: dict[tuple[str, str, str, str, int], dict[str, Any]] = {}
+    matched_artifact_paths: set[str] = set()
+
+    for distribution in installed:
+        metadata = getattr(distribution, "metadata", {})
+        name = metadata.get("Name") or "unknown"
+        version = str(getattr(distribution, "version", "unknown"))
+        try:
+            distribution_files = distribution.files or ()
+            distribution_root = Path(distribution.locate_file("")).resolve()
+        except (OSError, RuntimeError, TypeError, ValueError):
+            continue
+
+        for entry in distribution_files:
+            raw_path = str(entry).replace("\\", "/")
+            relative_path = PurePosixPath(raw_path)
+            if (
+                not raw_path
+                or relative_path.is_absolute()
+                or not relative_path.parts
+                or any(part in {"", ".", ".."} for part in relative_path.parts)
+                or ":" in relative_path.parts[0]
+            ):
+                continue
+
+            try:
+                source_file = Path(distribution.locate_file(entry)).resolve()
+                source_file.relative_to(distribution_root)
+                if not source_file.is_file():
+                    continue
+                size_bytes = source_file.stat().st_size
+                digest = _sha256(source_file)
+            except (OSError, RuntimeError, TypeError, ValueError):
+                continue
+
+            artifact_matches = sorted(
+                artifact_lookup.get((digest, size_bytes), [])
+            )
+            if not artifact_matches:
+                continue
+
+            key = (str(name), version, relative_path.as_posix(), digest, size_bytes)
+            matches[key] = {
+                "distribution": str(name),
+                "version": version,
+                "source_path": relative_path.as_posix(),
+                "size_bytes": size_bytes,
+                "sha256": digest,
+                "matches_in_artifact": artifact_matches,
+            }
+            matched_artifact_paths.update(artifact_matches)
+
+    records = sorted(
+        matches.values(),
+        key=lambda item: (
+            item["distribution"].casefold(),
+            item["version"],
+            item["source_path"],
+            item["sha256"],
+        ),
+    )
+    return {
+        "schema": "hookstorm.windows-distribution-file-provenance.v1",
+        "scope": "exact SHA-256 and byte-size matches from installed distribution file inventories",
+        "matching_method": "sha256+size_bytes",
+        "absolute_paths_recorded": False,
+        "artifact_files_total": len(artifact_files),
+        "artifact_files_with_exact_distribution_match": len(matched_artifact_paths),
+        "artifact_files_without_exact_distribution_match": sorted(
+            artifact_paths - matched_artifact_paths
+        ),
+        "matches": records,
+    }
 
 _OPENSSL_DLL_NAMES = {
     "libcrypto-3.dll",
@@ -387,10 +484,13 @@ def create_manifest(
         "platform": platform.platform(),
         "architecture": platform.machine(),
     }
+    installed_distributions = (
+        list(importlib.metadata.distributions()) if include_environment else []
+    )
     if include_environment:
-        environment["distributions"] = _distribution_inventory()
+        environment["distributions"] = _distribution_inventory(installed_distributions)
 
-    return {
+    manifest = {
         "schema": "hookstorm.windows-build-manifest.v1",
         "application": {"name": "HookStorm", "version": app_version},
         "source": {
@@ -405,6 +505,11 @@ def create_manifest(
         "included_paths": sorted(include_paths),
         "files": files,
     }
+    if include_environment:
+        manifest["distribution_file_provenance"] = _distribution_file_provenance(
+            files, installed_distributions
+        )
+    return manifest
 
 
 def main(argv: list[str] | None = None) -> int:
