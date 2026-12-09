@@ -316,5 +316,5 @@ The next commercial action remains the independent Gate 1 user-validation experi
 - The bundle contains CPython OpenSSL 3.5.10 DLLs whose hashes match candidates under the `python_dlls` inventory root. Qt Schannel is present and the optional Qt OpenSSL backend is absent. EXE smoke tests, Qt audit, Inno Setup installer compilation and manifest generation passed.
 - This is a PR merge-ref CI artifact, not a public release or a Windows Desktop Build on the final main SHA. The checked-in Windows workflow blob is identical to the workflow used in the inspected artifact.
 - Gate 0 remains OPEN: only two explicit license texts (HookStorm and Pluggy) were found in the app bundle; full SBOM/notices, OpenSSL Apache 2.0 notices, Qt/WebEngine/PDF licensing route, Inno Setup terms and clean-profile acceptance remain unresolved. `v0.1.0a5` remains untagged and unpublished.
-- Post-merge main CI for `851f5b2` was started in [run 48219749334](https://github.com/blvxx/HookStorm/actions/runs/48219749334); its result is tracked separately.
+- Post-merge main CI for `851f5b2` completed successfully: all 7 jobs passed in [run 48219749334](https://github.com/blvxx/HookStorm/actions/runs/48219749334).
 
