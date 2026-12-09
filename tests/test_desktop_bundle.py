@@ -123,3 +123,27 @@ def test_desktop_qtgui_hook_excludes_the_unused_virtual_keyboard_plugin() -> Non
 
     assert "add_qt6_dependencies" in called_names
     assert "qtvirtualkeyboardplugin.dll" in source
+
+def test_windows_desktop_workflow_runs_isolated_installer_lifecycle_smoke() -> None:
+    workflow_path = ROOT / ".github" / "workflows" / "windows-desktop.yml"
+    workflow = workflow_path.read_text(encoding="utf-8")
+    lifecycle_script_path = ROOT / "scripts" / "smoke_windows_installer_lifecycle.ps1"
+    lifecycle_script = lifecycle_script_path.read_text(encoding="utf-8")
+
+    assert workflow.count("scripts/smoke_windows_installer_lifecycle.ps1") == 3
+    compile_step = workflow.index("name: Compile per-user Windows installer")
+    lifecycle_step = workflow.index(
+        "name: Smoke-test Windows installer install, upgrade, and uninstall"
+    )
+    manifest_step = workflow.index("name: Create reproducible Windows build manifest")
+    assert compile_step < lifecycle_step < manifest_step
+    assert "run: ./scripts/smoke_windows_installer_lifecycle.ps1" in workflow
+
+    # The runner test must fail closed on an existing install and redirect
+    # application data to a unique temporary profile before testing retention.
+    assert "Refusing to overwrite an existing HookStorm installation" in lifecycle_script
+    assert "$env:LOCALAPPDATA = $isolatedLocalAppData" in lifecycle_script
+    assert "lifecycle-retention.marker" in lifecycle_script
+    assert "if (!(Test-Path $markerPath))" in lifecycle_script
+    assert "unins000.exe" in lifecycle_script
+    assert "Remove-Item -LiteralPath $testRoot" in lifecycle_script
