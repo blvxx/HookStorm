@@ -2270,7 +2270,7 @@ def test_local_ui_has_beginner_guide_faq_and_responsive_run_layout(ui_server) ->
 
     assert 'id="run-safe-demo"' in html
     assert 'data-run-safe-demo' in html
-    assert 'api("/api/demo")' in html
+    assert 'api("/api/demo",' in html
     assert 'id="beginner-guide"' in html
     assert 'id="faq"' in html
     assert "Beginner guide · your first five minutes" in html
