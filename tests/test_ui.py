@@ -1086,6 +1086,61 @@ def test_local_ui_first_run_lifecycle_preview_save_preflight_run_history_report(
 
 
 
+
+def test_local_ui_safe_demo_uses_temporary_receiver_and_saves_history(ui_server) -> None:
+    server, base_url = ui_server
+    origin = f"http://127.0.0.1:{server.server_port}"
+    request = Request(
+        base_url + "/api/demo",
+        data=b"{}",
+        headers={
+            "Origin": origin,
+            "Content-Type": "application/json",
+            "X-HookStorm-Request": "1",
+        },
+    )
+
+    with urlopen(request, timeout=10) as response:
+        payload = json.loads(response.read().decode("utf-8"))
+        assert response.status == 201
+    assert payload["demo"] is True
+    run = payload["run"]
+    assert run["summary"]["success"] is True
+    assert run["summary"]["total_deliveries"] == 2
+    assert run["summary"]["passed"] == 2
+    assert run["summary"]["attempts"] == 4
+
+    with urlopen(base_url + "/api/run-progress", timeout=5) as response:
+        progress = json.loads(response.read().decode("utf-8"))["progress"]
+    assert progress["state"] == "completed"
+    assert progress["completed_deliveries"] == 2
+    assert progress["attempt_count"] == 4
+
+    with urlopen(base_url + "/api/runs", timeout=5) as response:
+        history = json.loads(response.read().decode("utf-8"))["runs"]
+    assert any(item["run_id"] == run["run_id"] for item in history)
+
+
+def test_local_ui_exposes_beginner_guide_faq_and_safe_demo_button(ui_server) -> None:
+    _, base_url = ui_server
+    with urlopen(base_url + "/", timeout=5) as response:
+        html = response.read().decode("utf-8")
+
+    assert 'id="run-safe-demo"' in html
+    assert 'data-page-view="help"' in html
+    assert 'class="beginner-guide"' in html
+    assert 'class="faq-list"' in html
+    assert 'class="faq-item"' in html
+    assert "Does “Check setup” send a webhook?" in html
+    assert "Can I point the browser console at a production URL?" in html
+    assert 'data-guide-action="demo"' in html
+    assert 'data-guide-page="tests"' in html
+    assert "Segoe UI Variable" in html
+    assert "letter-spacing: -.2px" in html
+    assert 'api("/api/demo"' in html
+
+
+
 def test_local_ui_exposes_live_attempt_progress_during_retry(ui_server, tmp_path, receiver) -> None:
     _write_scenario(tmp_path)
     scenario_path = tmp_path / "local.yaml"
