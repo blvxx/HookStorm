@@ -11,6 +11,7 @@ HookStorm remains in the alpha pre-release stage. The package version is recorde
 - [ ] Move the corresponding changelog entries from **Unreleased** into a dated/versioned section.
 - [ ] Build both wheel and source distribution with `python -m build`.
 - [ ] Install both wheel and source distribution in clean virtual environments; run `hookstorm --version`, `hookstorm init --no-workflow`, `hookstorm validate` on the generated scenario, `hookstorm quickstart --scenario-path quickstart-scenario.yaml --report quickstart-report.html`, and `hookstorm demo --format json --output demo-report.json` without relying on source-checkout files. Assert the quickstart creates an unsigned generic scenario and HTML report, and the demo report shows two passed deliveries and four HTTP attempts.
+- [x] Add installed-distribution coverage for the synthetic commit-then-drop scenario: PR [#258](https://github.com/blvxx/HookStorm/pull/258), merged as `c7c6213b046c8306444fcf3e7d954822014f650c`. The standard `python scripts/smoke_wheel.py --all` now installs wheel and sdist separately and invokes the installed `hookstorm` CLI to verify the lost first ACK, same-event retry, successful second response and exactly one receiver-side business effect. PR CI [run 48358296762, attempt 3](https://github.com/blvxx/HookStorm/actions/runs/48358296762) passed all seven jobs, including Windows and macOS. This is automated package validation, not an independent user installation or Gate 1 evidence.
 - [ ] Verify investigation history persistence, report reopening, snapshot comparison, and recurring-finding summaries against an upgraded existing SQLite database.
 - [ ] Inspect saved investigation JSON and Markdown exports for payloads, response bodies, headers, credentials, and unbounded provider records.
 - [ ] Review README installation instructions, supported Python versions, security defaults, and known limitations.
@@ -41,9 +42,10 @@ Before enabling PyPI publication:
 ## Optional Windows desktop beta
 
 - [ ] Build the desktop app and installer from the exact reviewed commit; confirm the packaged `--version`, UI/download smoke checks, and installer compilation pass.
-- [ ] Record the installer and compressed artifact sizes. The current CI bundle is large and unsigned; do not present it as a supported public installer.
+- [ ] Record the installer and compressed artifact sizes from the exact frozen release SHA. The last verified final-main Windows review artifact (commit `47bd1d1`, run [48331922519](https://github.com/blvxx/HookStorm/actions/runs/48331922519), artifact ID `16299566966`) was a 331,616,065-byte ZIP. This is a temporary, unsigned CI review artifact, not a supported public installer; rebuild from the exact release commit and verify the resulting manifest before any distribution.
 - [ ] Verify first install, upgrade over an existing install, uninstall, and user-data retention on a clean Windows profile. Confirm backup/restore steps and report download behavior.
 - [ ] Before public distribution, decide whether the package size is acceptable, sign the installer, publish a SHA-256 checksum, and provide installation and uninstall instructions.
+- [ ] Resolve the Windows bundle's Qt/PySide/Shiboken license and native dependency inventory before any customer-facing distribution. The last component map covered 308 selected paths (307 exact distribution-file matches, 6 of those ambiguous; all 308 license statuses unresolved); the CycloneDX SBOM is explicitly incomplete. Obtain build-matched Qt/WebEngine SBOMs and notices, map applicable third-party/Chromium obligations, include OpenSSL/CPython notices, confirm the applicable Qt LGPL or Commercial route and Inno Setup commercial-use/CI terms, and obtain qualified legal review where needed. See [the licensing audit](LICENSING_AUDIT.md). Gate 0 remains open.
 
 ## Post-release verification
 
