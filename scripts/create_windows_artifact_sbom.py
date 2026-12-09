@@ -15,7 +15,6 @@ import argparse
 import hashlib
 import json
 import re
-import sys
 import uuid
 from pathlib import Path, PurePosixPath
 from typing import Any
