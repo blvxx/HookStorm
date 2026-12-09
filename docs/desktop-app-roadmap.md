@@ -48,7 +48,7 @@ The prototype:
 - Stops the local server when the window closes.
 - Keeps desktop dependencies out of the core installation.
 
-The Windows workflow also runs the packaged executable's version and UI/download smoke checks, then compiles the installer. These are build-runner checks, not clean-machine install, upgrade, or uninstall acceptance. The most recent recorded workflow artifact was about 462 MB compressed, so distribution size remains a real constraint. CI artifacts expire and are unsigned; treat them as review/demo builds, not public releases.
+The Windows workflow also runs the packaged executable's version and UI/download smoke checks, then compiles the installer. These are build-runner checks, not clean-machine install, upgrade, or uninstall acceptance. A verified final-main Windows review artifact from 9 December 2026 was 331,616,065 bytes (about 331.6 MB decimal / 316.3 MiB as a ZIP); this is an artifact snapshot, not an installed-size or future release-size guarantee. CI artifacts expire and are unsigned; treat them as review/demo builds, not public releases.
 
 This is a technology spike, not a final framework commitment. PySide6/Qt WebEngine increases the packaged application size; measure clean-machine behavior and distribution size before deciding whether to keep it or compare a Tauri sidecar implementation.
 
@@ -144,3 +144,19 @@ The MVP must not silently run tests against production, expose the local service
 ### Windows TLS packaging policy
 
 The Windows desktop candidate keeps Qt's native Schannel TLS backend (`qschannelbackend.dll`) and does not bundle Qt's optional OpenSSL backend. The desktop UI is local-only; remote webhook execution remains in the Python core/CLI. Python's own OpenSSL 3.0.16 runtime DLLs are retained for CPython's `_ssl` and `_hashlib` extensions. The build removes only `qopensslbackend.dll` and the extra Qt OpenSSL x64 DLL pair, then verifies the packaged Schannel backend and launches the frozen UI/report-download smoke test. This packaging change must pass a clean Windows build before it is treated as accepted release behavior.
+
+## Windows artifact provenance snapshot — 9 December 2026
+
+The final-main Windows Desktop Build [run 48331922519](https://github.com/blvxx/HookStorm/actions/runs/48331922519) completed on exact commit [`47bd1d1cafc0f0b58050b98e358c5949107a5ff1`](https://github.com/blvxx/HookStorm/commit/47bd1d1cafc0f0b58050b98e358c5949107a5ff1).
+
+- Review artifact ID: `16299566966`.
+- ZIP size: `331,616,065` bytes.
+- ZIP SHA-256: `e589c99027d7ec635120204b532dfb0e61c6dfbc451a2f03a9a13788e506ae5e`.
+- The archive contains 438 application payload files plus the manifest, CycloneDX SBOM and Qt component-map files. All 438 payload files were independently checked against the manifest; every byte size and SHA-256 matched.
+- The CycloneDX 1.6 export contains 464 components and 107 dependency relationships. It is explicitly coverage-limited; it does not resolve every dynamic Qt plugin, WebEngine/Chromium subcomponent, operating-system dependency or embedded third-party library.
+- The Qt/PySide/Shiboken map covers all 308 selected packaged paths (302 PySide6 and 6 Shiboken6). 307 files match one or more installed-distribution records by exact SHA-256 and size: 301 unique matches and 6 ambiguous matches; one generated `qt.conf` has no exact package-file match. All 308 per-file license statuses remain unresolved.
+- The build environment records PySide6-Essentials 6.12.1, PySide6-Addons 6.12.1, PySide6-WebEngine 6.12.1.140 and Shiboken6 6.12.1. Their package-level PyPI expression is `LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only`; this does not select a distribution route or settle bundled module/Chromium obligations.
+
+Detailed source and licensing evidence is maintained in [`LICENSING_AUDIT.md`](LICENSING_AUDIT.md) and [`WINDOWS_DESKTOP_ARTIFACT_AUDIT_2026-12-08.md`](WINDOWS_DESKTOP_ARTIFACT_AUDIT_2026-12-08.md). This artifact is evidence of a successful reproducible build and file integrity only. It is not a public release, complete SBOM, LGPL compliance determination, Qt Commercial entitlement, or authorization for paid/proprietary distribution.
+
+**Gate 0 remains OPEN.** Before customer-facing or paid distribution, resolve build-matched Qt SBOM/notices, per-file license and WebEngine/Chromium third-party obligations, OpenSSL/CPython notices, the LGPL-versus-Commercial route, Inno Setup commercial-use/CI terms, rights provenance and qualified legal review where required. Complete clean-profile Windows install, upgrade, uninstall, data-retention, startup/shutdown and actual report-download acceptance independently of CI smoke checks.
