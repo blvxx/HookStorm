@@ -1,7 +1,7 @@
 # HookStorm Paid Product Specification
 
 **Status:** Product hypotheses and implementation backlog; no paid edition is released.  
-**Last reviewed:** 8 December 2026  
+**Last reviewed:** 9 December 2026  
 **Engineering source of truth:** [ROADMAP.md](ROADMAP.md)  
 **Commercial gate sequence:** [COMMERCIAL_EXECUTION_PLAN.md](COMMERCIAL_EXECUTION_PLAN.md)  
 **Design proposals:** [Workspace Analytics UX](WORKSPACE_ANALYTICS_UX_SPEC.md) · [Account and Identity Architecture](ACCOUNT_IDENTITY_ARCHITECTURE.md)
@@ -92,7 +92,7 @@ Required lifecycle behavior:
 
 ## 4. Initial release order
 
-1. **Subscription domain prototype** — provider-neutral statuses, plan catalog, server-side entitlement evaluation, event deduplication and metadata-only SQLite store. Implemented as a local prototype in services/subscription-core/; not production billing.
+1. **Subscription domain prototype** — provider-neutral statuses, plan catalog, server-side entitlement evaluation, event deduplication and metadata-only SQLite store. Implemented as a local prototype in services/subscription-core/; not production billing. Duplicate provider events are confirmed only when event type and a non-null lowercase SHA-256 payload fingerprint match. Conflicting or unverifiable repeats become ambiguous, do not apply a second subscription snapshot, and retain only allowlisted conflict metadata; the additive SQLite migration preserves existing state.
 2. **Local workspace domain prototypes and entitlement facades** — Team workspace lifecycle, role policy, hashed one-time invitations, project registry, sanitized shared run summaries and append-only audit events; plus a separate Pro personal-workspace facade for sole-owner workspace/project/run-summary operations. These remain local prototypes and do not include authentication, invitation delivery, hosting or production authorization.
 3. **Provider sandbox adapter** — only after seller-country eligibility and a merchant/provider decision. It must verify exact raw webhook bytes, deduplicate provider event IDs and normalize subscription snapshots.
 4. **Account and workspace service** — identity mapping, workspace ownership, role enforcement, invitation delivery and deletion/export design. This is gated by the product/security architecture review.
