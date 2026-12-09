@@ -532,3 +532,36 @@ The archive still contains only two explicit license text files in the applicati
 
 This artifact resolves the final-main build-provenance gap and confirms the current packaged-file composition. It does **not** close Gate 0: a complete SPDX/CycloneDX SBOM and third-party notices, OpenSSL Apache-2.0 texts/notices, Qt/PySide/Shiboken license route, WebEngine/Chromium/PDF third-party obligations, Inno Setup production-use decision and clean-profile acceptance remain open. No public release or paid/proprietary distribution is authorized by this artifact.
 
+## 18. Coverage-limited CycloneDX export for Windows artifacts — PR #252
+
+The Windows Desktop Build now has a candidate exporter, `scripts/create_windows_artifact_sbom.py`, which converts the reproducible `hookstorm.windows-build-manifest.v1` file inventory into CycloneDX JSON 1.6. The workflow writes `dist/HookStorm-build-sbom.cdx.json` next to the executable, installer and build manifest.
+
+This export is deliberately **partial**:
+
+- every file recorded in the build manifest is represented as a CycloneDX `file` component with size, path, SHA-256, file kind and available PE metadata;
+- Python distributions observed in the build environment are represented as `library` components with PyPI PURLs and the license metadata actually recorded by importlib metadata; these components are explicitly marked `build-environment` scope and are not proof that every distribution is shipped in the application;
+- statically recorded PE import edges are added only when a DLL basename resolves to exactly one included artifact file; ambiguous matches and imports absent from the bundle remain visibly unmapped;
+- file-level license mapping is marked unresolved unless a supported source is actually available; missing license metadata is never inferred from filenames or package names;
+- CycloneDX composition aggregate is `incomplete`, metadata coverage is `partial`, and license coverage is `incomplete`.
+
+### Sample generation against the final-main artifact manifest
+
+The exporter was run locally against the manifest extracted from final-main Windows artifact ID `16247096407` (source `1eb7540885b32ee58f905d3233238958f807f30a`, ZIP SHA-256 `f5bc331048c6b14ae22be65450fa21da8c722af16f23d94b192da7700fc43956`). The sample output contained:
+
+| Inventory | Count |
+|---|---:|
+| Total CycloneDX components | 464 |
+| Packaged file components | 438 |
+| Build-environment Python distribution components | 26 |
+| Unique static-import source components with an included target | 107 |
+
+The output also includes the manifest digest and the source commit/ref in root component properties. Twelve exporter unit tests pass locally, covering schema rejection, file hashes, distribution license metadata, import mapping, ambiguous basename matches, path traversal, duplicate package observations and reference integrity.
+
+**Important:** this sample was generated locally from the final-main manifest while the exporter itself was still under review in PR #252. It is not evidence that the final-main GitHub artifact already contains the `.cdx.json` file; that will be verified after PR #252 is merged and its new push-triggered Windows build completes.
+
+### Why this does not pass Gate 0
+
+The exporter does not resolve every native dependency, libraries embedded in WebEngine/Chromium, dynamically loaded plugins, OS-provided libraries, or installer compiler/runtime components. It does not determine the selected Qt LGPL/Commercial distribution route, supply required license texts, generate a consolidated `THIRD_PARTY_NOTICES` package, or establish that a component license permits this specific distribution.
+
+Treat the CycloneDX file as a **coverage-limited artifact inventory**, not a complete SBOM or legal opinion. Gate 0 remains OPEN until the full shipped component map, notices/source/relinking requirements, licensing decisions and clean-profile distribution acceptance are separately completed.
+
