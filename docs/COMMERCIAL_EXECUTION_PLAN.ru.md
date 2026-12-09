@@ -289,7 +289,7 @@ Gate 0 по-прежнему требует полного SBOM и third-party n
 - PR [#243](https://github.com/blvxx/HookStorm/pull/243) объединён в `main` коммитом `759a0b339153af1087dd5f4bb95640aa8a7c0b0c` после прохождения всех 7 проверок PR CI.
 - В `docs/LICENSING_AUDIT.md` зафиксированы факты по проверенному Windows artifact PR #242: Schannel присутствует, необязательный Qt OpenSSL backend и отдельная пара OpenSSL 3.5.9 отсутствуют; CPython OpenSSL 3.0.16 совпадает с runner Python DLL directory по SHA-256.
 - Документ отдельно фиксирует пределы доказательств: build-environment distribution inventory не является полным SBOM; обнаружение исходного файла по hash не закрывает upstream license/notice obligations; в артефакте остаётся пробел по сторонним лицензиям/notices.
-- Полная CI-матрица на merge commit PR #243 была запущена в [run 48215168675](https://github.com/blvxx/HookStorm/actions/runs/48215168675); её итог следует проверять в GitHub Actions, не предполагать успех по PR-head checks.
+- Полная CI-матрица на merge commit PR #243 успешно завершилась: все 7 jobs прошли в [run 48215168675](https://github.com/blvxx/HookStorm/actions/runs/48215168675), включая Windows и macOS.
 - Gate 0 остаётся открытым. Gate 1 не пройдены, Gates 2–4 заблокированы; последний опубликованный GitHub pre-release — `v0.1.0a4`, `v0.1.0a5` не опубликован.
 
 ## 10. Ссылки
