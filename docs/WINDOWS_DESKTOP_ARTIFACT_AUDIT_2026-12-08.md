@@ -385,3 +385,25 @@ The new artifact is built from the PR merge ref, not a workflow run on final mai
 
 **Gate 0 remains OPEN.** This optimization does not resolve Qt LGPL-vs-Commercial, WebEngine/Chromium notices, OpenSSL notices, the complete SBOM or Inno Setup rights. Only HookStorm and Pluggy license texts were found in the app bundle; no public installer or legal clearance is established.
 
+## 13. Final-main Windows build artifact — 9 December 2026
+
+After PR [#250](https://github.com/blvxx/HookStorm/pull/250) added a relevant-path `push` trigger, GitHub Actions built the Windows desktop application directly from the final `main` commit rather than a PR merge ref.
+
+| Field | Verified value |
+|---|---|
+| Main SHA | `1eb7540885b32ee58f905d3233238958f807f30a` |
+| Event / workflow | `push` / Windows Desktop Build |
+| Workflow run | [48222257177](https://github.com/blvxx/HookStorm/actions/runs/48222257177) |
+| Standard main CI | [48222257156](https://github.com/blvxx/HookStorm/actions/runs/48222257156), all 7 jobs passed |
+| Artifact ID | `16247096407` |
+| ZIP size | 331,476,100 bytes |
+| ZIP SHA-256 | `f5bc331048c6b14ae22be65450fa21da8c722af16f23d94b192da7700fc43956` |
+| Archive entries | 439: 438 payload files plus manifest |
+| Manifest source | `refs/heads/main` / `1eb7540885b32ee58f905d3233238958f807f30a` |
+
+All 438 payload sizes and SHA-256 values match their manifest records; there are no missing, unmanifested or mismatched files. The manifest records CPython 3.14.11 / Windows AMD64. The final installer is present at `installer/HookStorm-Setup-0.1.0a5.exe`, SHA-256 `8e2c2b2ee4b416995a2501c28ac9ea7876196b1b32042cd67122835853fca8a6`.
+
+The actual bundle is consistent with the previously reviewed PDF-free dependency set: Essentials/Addons/WebEngine/Shiboken only; no broad PySide6 meta-package or PySide6_Pdf; no `QtPdf.pyd`, `Qt6Pdf.dll`, `qpdf.dll` or `qopensslbackend.dll`; Qt WebEngine and Schannel remain. CPython OpenSSL 3.5.10 DLLs are matched by exact hash to the installed Python DLL source inventory and are statically imported by CPython's `_ssl.pyd` / `_hashlib.pyd`.
+
+This is stronger release engineering evidence because the manifest source is the final main SHA. It remains a CI artifact, not a public release or legal clearance. The archive has only HookStorm and Pluggy license texts; all Gate 0 third-party notices and Qt/Chromium/OpenSSL license-route questions remain open.
+

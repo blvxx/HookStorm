@@ -487,3 +487,48 @@ Post-merge main CI for commit `6b062c4` was started in [run 48221225920](https:/
 
 **Gate 0 remains OPEN.** This section records a smaller and independently verified candidate bundle, not approval for paid/proprietary distribution.
 
+## 17. Final-main Windows artifact verified — CPython 3.14.11 / OpenSSL 3.5.10 — 9 December 2026
+
+PR [#250](https://github.com/blvxx/HookStorm/pull/250) added a path-filtered `push` trigger to the Windows Desktop Build workflow, preserving the existing pull-request and manual triggers. This produced the first directly inspected Windows desktop artifact from the final `main` branch after the CPython 3.14.11 and PDF-free Qt changes.
+
+### Exact source and CI evidence
+
+- Final main commit: `1eb7540885b32ee58f905d3233238958f807f30a`.
+- Standard main CI: all seven jobs passed on [run 48222257156](https://github.com/blvxx/HookStorm/actions/runs/48222257156).
+- Windows Desktop Build: [run 48222257177](https://github.com/blvxx/HookStorm/actions/runs/48222257177), event `push`, completed successfully.
+- The artifact manifest explicitly records `source.ref = refs/heads/main`, `source.commit = 1eb7540885b32ee58f905d3233238958f807f30a`, and `workflow_run_id = 48222257177`. This is direct final-main provenance, not a PR merge-ref comparison.
+
+### Artifact integrity and contents
+
+| Field | Verified value |
+|---|---|
+| Artifact | `HookStorm-Windows-Desktop`, ID `16247096407` |
+| ZIP size | 331,476,100 bytes |
+| ZIP SHA-256 | `f5bc331048c6b14ae22be65450fa21da8c722af16f23d94b192da7700fc43956` |
+| Manifest schema | `hookstorm.windows-build-manifest.v1` |
+| Application version | `0.1.0a5` |
+| Python | CPython `3.14.11` |
+| Archive entries | 439: 438 payload files plus the manifest |
+
+Every payload file was independently verified against its manifest record. All 438 sizes and SHA-256 digests matched; there were no missing, unmanifested or mismatched files.
+
+The installer is included at `installer/HookStorm-Setup-0.1.0a5.exe` (SHA-256 `8e2c2b2ee4b416995a2501c28ac9ea7876196b1b32042cd67122835853fca8a6`).
+
+### Runtime and native TLS
+
+- `python314.dll`: PE version `3.14.11150.1013`, SHA-256 `b197419fe856549a3615d2040de386aca089b8c4a76905079dd2fed2bad528b4`.
+- `libcrypto-3.dll`: OpenSSL `3.5.10.0`, SHA-256 `2e9c9fc7863e9eeb8bc5a75b6e149425fe89e55bd6215928daeedba495baa01a`.
+- `libssl-3.dll`: OpenSSL `3.5.10.0`, SHA-256 `bb341d208efc9bd568ee39200c7fe590057a4ffc08f1553978e11cd740e0caa9`.
+- The build manifest matches both OpenSSL DLLs to the new CPython `python_dlls` source inventory by exact SHA-256. Static PE imports show `_ssl.pyd` imports both DLLs and `_hashlib.pyd` imports `libcrypto-3.dll`.
+- Qt Schannel is present at `HookStorm/_internal/PySide6/plugins/tls/qschannelbackend.dll` (SHA-256 `f516af5fc205612431183f868734fa063567a7f862a5bc2d8e99b24d0f690680`); `qopensslbackend.dll` is absent.
+
+### Qt package and PDF inventory
+
+The 27 build-environment distributions include only these Qt Python packages: PySide6 Essentials 6.12.1, Addons 6.12.1, WebEngine 6.12.1.140 and Shiboken6 6.12.1. The broad PySide6 metapackage and PySide6_Pdf are absent. The archive has no `QtPdf.pyd`, `Qt6Pdf.dll` or `qpdf.dll`; Qt WebEngine resources/process files remain present.
+
+### Distribution limits
+
+The archive still contains only two explicit license text files in the application bundle: HookStorm and Pluggy. The manifest's installed metadata references such as `LicenseRef-Qt-Commercial.txt` are build-environment metadata, not evidence that the file is shipped or a Qt Commercial entitlement is owned.
+
+This artifact resolves the final-main build-provenance gap and confirms the current packaged-file composition. It does **not** close Gate 0: a complete SPDX/CycloneDX SBOM and third-party notices, OpenSSL Apache-2.0 texts/notices, Qt/PySide/Shiboken license route, WebEngine/Chromium/PDF third-party obligations, Inno Setup production-use decision and clean-profile acceptance remain open. No public release or paid/proprietary distribution is authorized by this artifact.
+
