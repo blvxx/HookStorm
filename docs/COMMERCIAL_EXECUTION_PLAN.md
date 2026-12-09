@@ -329,3 +329,12 @@ The next commercial action remains the independent Gate 1 user-validation experi
 - Gate 0 remains OPEN: LGPL/Qt Commercial decision, WebEngine/Chromium and OpenSSL notices, complete SBOM, Inno Setup terms and clean-profile acceptance are unresolved. `v0.1.0a5` remains unpublished.
 - Post-merge main CI for `6b062c4` is in [run 48221225920](https://github.com/blvxx/HookStorm/actions/runs/48221225920); webhook integration passed in [run 48221225965](https://github.com/blvxx/HookStorm/actions/runs/48221225965).
 
+## 15. Windows artifact built from the exact final main SHA — 9 December 2026
+
+- After PR [#250](https://github.com/blvxx/HookStorm/pull/250), Windows Desktop Build runs on relevant `push` events to `main`, enabling a manifest from the final main commit rather than only a PR merge ref.
+- On commit `1eb7540885b32ee58f905d3233238958f807f30a`, the full main CI matrix passed 7/7 on [run 48222257156](https://github.com/blvxx/HookStorm/actions/runs/48222257156), and Windows Desktop Build passed on [run 48222257177](https://github.com/blvxx/HookStorm/actions/runs/48222257177).
+- Artifact ID `16247096407`, ZIP size 331,476,100 bytes, SHA-256 `f5bc331048c6b14ae22be65450fa21da8c722af16f23d94b192da7700fc43956`. All 438 payload files matched the manifest by size and SHA-256; its source is `refs/heads/main` at the exact `1eb7540...` SHA.
+- The artifact retains CPython 3.14.11/OpenSSL 3.5.10, Qt WebEngine and Schannel; the broad PySide6 metapackage/PySide6_Pdf, PDF runtime and Qt OpenSSL backend are absent. The installer is included.
+- This is the first recorded Windows build directly from final main. It remains a CI artifact, not a public release or legal clearance. Only two explicit license texts (HookStorm and Pluggy) are present; Gate 0 stays OPEN.
+- `v0.1.0a5` remains untagged and unpublished.
+
