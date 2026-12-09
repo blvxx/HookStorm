@@ -72,6 +72,17 @@ def test_desktop_version_flag_does_not_require_qt(monkeypatch, capsys) -> None:
     assert capsys.readouterr().out.startswith("HookStorm ")
 
 
+def test_desktop_tls_backend_smoke_flag_does_not_open_the_ui(monkeypatch) -> None:
+    import sys
+
+    import hookstorm.desktop as desktop
+
+    monkeypatch.setattr(sys, "argv", ["hookstorm-desktop", "--tls-backend-smoke-test"])
+    monkeypatch.setattr(desktop, "_run_tls_backend_smoke_test", lambda: 7)
+
+    assert desktop.main() == 7
+
+
 def test_desktop_download_filename_uses_safe_basename() -> None:
     assert _safe_download_filename(r"C:\reports\HookStorm?.json") == "HookStorm_.json"
 
