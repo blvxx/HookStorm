@@ -555,9 +555,17 @@ Windows Desktop Build [run 48225958413](https://github.com/blvxx/HookStorm/actio
 - The CycloneDX JSON contains **464 components** (438 file components + 26 unique build-environment distribution components) and **107 static-import relationships**.
 - Every file component path and SHA-256 maps to a manifest file; all dependency references resolve; component BOM references are unique; and the embedded manifest SHA-256 matches the actual manifest bytes.
 
-### Final-main artifact status
+### Final-main artifact independently verified
 
-PR #252's merge at `995142b` triggered the first push build with the new exporter. Windows Desktop Build [run 48319244088](https://github.com/blvxx/HookStorm/actions/runs/48319244088) is running with event `push` and head SHA `995142b6434599f9c69982fac55d5f94ca3c1e3f`. At this documentation snapshot, the installer compilation step is still `in_progress`; the manifest, CycloneDX generation and upload have not yet completed. The standard post-merge CI run [48319244000](https://github.com/blvxx/HookStorm/actions/runs/48319244000) has six of seven jobs successful, with macOS/Python 3.12 still queued. Do not claim final-main SBOM artifact provenance until the push build uploads an artifact and its manifest/SBOM are inspected.
+PR #252's merge at `995142b` triggered the Windows Desktop Build directly from the final main branch. The push run [48319244088](https://github.com/blvxx/HookStorm/actions/runs/48319244088) completed successfully with event `push` and head SHA `995142b6434599f9c69982fac55d5f94ca3c1e3f`.
+
+- Artifact ID: `16293402977`; ZIP size: **331,626,096 bytes**; ZIP SHA-256: `14c1dde336e2ef5397e744fcde54977aada6edd75a955d39446d3588e7ffd515`.
+- Manifest records `source.ref = refs/heads/main`, exact commit `995142b6434599f9c69982fac55d5f94ca3c1e3f`, and workflow run `48319244088`.
+- The archive contains 438 payload files plus manifest and CycloneDX JSON. All 438 payload files were read and matched manifest byte size and SHA-256 exactly.
+- CycloneDX 1.6 contains 464 components (438 file components + 26 build-environment distribution components) and 107 static-import relationships. Every file path/hash maps to the manifest; all dependency references resolve; component BOM references are unique; embedded manifest digest matches the actual manifest bytes.
+- CycloneDX composition is `incomplete`; metadata coverage is `partial`; license coverage is `incomplete`. It remains a coverage-limited inventory, not a complete native dependency SBOM or a license opinion.
+- Installer is present. CPython 3.14.11/OpenSSL 3.5.10, Qt WebEngine and Schannel remain; the broad PySide6 metapackage/PDF add-on, Qt PDF runtime and Qt OpenSSL backend remain absent.
+- The standard post-merge CI run [48319244000](https://github.com/blvxx/HookStorm/actions/runs/48319244000) has six of seven jobs successful, with macOS/Python 3.12 still queued at this documentation snapshot.
 
 ### Why this does not pass Gate 0
 
