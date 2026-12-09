@@ -150,3 +150,83 @@ def test_sbom_rejects_an_unsupported_manifest_schema() -> None:
     with pytest.raises(ValueError, match="Unsupported manifest schema"):
         create_sbom(manifest)
 
+def test_sbom_rejects_invalid_hashes_and_duplicate_paths() -> None:
+    manifest = _manifest()
+    manifest["files"][0]["sha256"] = "not-a-hash"
+    with pytest.raises(ValueError, match="Invalid SHA-256"):
+        create_sbom(manifest)
+
+    manifest = _manifest()
+    manifest["files"].append(dict(manifest["files"][0]))
+    with pytest.raises(ValueError, match="Duplicate file path"):
+        create_sbom(manifest)
+
+
+def test_sbom_cli_writes_cyclonedx_json(tmp_path: pathlib.Path) -> None:
+    manifest_path = tmp_path / "HookStorm-build-manifest.json"
+    output = tmp_path / "HookStorm-build-sbom.cdx.json"
+    manifest_path.write_text(json.dumps(_manifest()), encoding="utf-8")
+
+    result = main(["--manifest", str(manifest_path), "--output", str(output)])
+
+    assert result == 0
+    saved = json.loads(output.read_text(encoding="utf-8"))
+    assert saved["bomFormat"] == "CycloneDX"
+    assert saved["metadata"]["component"]["purl"] == "pkg:generic/hookstorm@0.1.0a5"
+
+
+def test_sbom_rejects_windows_drive_and_traversal_paths() -> None:
+    for unsafe in ("C:/Windows/system32/kernel32.dll", "../outside.dll", "HookStorm\\..\\outside.dll", "/absolute/file.dll"):
+        manifest = _manifest()
+        manifest["files"][0]["path"] = unsafe
+        with pytest.raises(ValueError, match="Unsafe artifact path"):
+            create_sbom(manifest)
+
+
+def test_sbom_does_not_invent_edges_for_ambiguous_basename_matches() -> None:
+    manifest = _manifest()
+    manifest["files"].append(
+        _record("HookStorm/_internal/alternate/libcrypto-3.dll", b"second crypto dll")
+    )
+    payload = create_sbom(manifest)
+    files = [c for c in payload["components"] if c["type"] == "file"]
+    by_path = {c["name"]: c for c in files}
+    ssl_ref = by_path["HookStorm/_internal/_ssl.pyd"]["bom-ref"]
+    dependencies = {item["ref"]: set(item["dependsOn"]) for item in payload["dependencies"]}
+
+    # libssl-3.dll resolves uniquely; the duplicate libcrypto basename is recorded
+    # as ambiguous and does not create false links to both candidate files.
+    assert dependencies[ssl_ref] == {
+        by_path["HookStorm/_internal/libssl-3.dll"]["bom-ref"]
+    }
+    properties = {p["name"]: p["value"] for p in by_path["HookStorm/_internal/_ssl.pyd"]["properties"]}
+    ambiguous = json.loads(properties["hookstorm:pe:ambiguous-included-imports"])
+    assert len(ambiguous["libcrypto-3.dll"]) == 2
+
+
+def test_sbom_unions_duplicate_distribution_observations() -> None:
+    manifest = _manifest()
+    original = manifest["build_environment"]["distributions"][1]
+    duplicate = dict(original)
+    duplicate["installed_license_files"] = ["example.dist-info/licenses/LICENSE"]
+    manifest["build_environment"]["distributions"].append(duplicate)
+
+    payload = create_sbom(manifest)
+    component = next(
+        item for item in payload["components"]
+        if item["type"] == "library" and item["name"] == "ExampleUnknown"
+    )
+    properties = {p["name"]: p["value"] for p in component["properties"]}
+    installed = json.loads(properties["hookstorm:license:installed-files"])
+    assert installed == ["example.dist-info/licenses/LICENSE"]
+    assert "licenses" not in component  # no license was invented
+
+
+def test_sbom_rejects_conflicting_distribution_license_metadata_for_same_purl() -> None:
+    manifest = _manifest()
+    conflict = dict(manifest["build_environment"]["distributions"][1])
+    conflict["license"] = "Apache-2.0"
+    manifest["build_environment"]["distributions"].append(conflict)
+
+    with pytest.raises(ValueError, match="Conflicting build-environment license metadata"):
+        create_sbom(manifest)
