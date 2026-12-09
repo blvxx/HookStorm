@@ -283,7 +283,7 @@ The current information does not require buying a license immediately just to co
 
 ## 11. Recheck — 9 December 2026: Windows Qt TLS backend
 
-The Windows Schannel packaging change was merged in [PR #239](https://github.com/blvxx/HookStorm/pull/239), merge commit `2d7ee15680ea47a4f7e5ee3d4a619a483ba9f0ed`. The build removes Qt's optional `qopensslbackend.dll` and the additional Qt OpenSSL DLL pair while retaining `qschannelbackend.dll` and the distinct OpenSSL DLL pair required by CPython's `_ssl` / `_hashlib` extensions. The PR-head CI matrix and Windows Desktop Build passed; the post-merge main-branch CI and webhook integration runs were still queued or running at the time of this update.
+The Windows Schannel packaging change was merged in [PR #239](https://github.com/blvxx/HookStorm/pull/239), merge commit `2d7ee15680ea47a4f7e5ee3d4a619a483ba9f0ed`. The build removes Qt's optional `qopensslbackend.dll` and the additional Qt OpenSSL DLL pair while retaining `qschannelbackend.dll` and the distinct OpenSSL DLL pair required by CPython's `_ssl` / `_hashlib` extensions. The PR-head CI matrix and Windows Desktop Build passed. The post-merge main-branch CI matrix passed on [run 48194259360](https://github.com/blvxx/HookStorm/actions/runs/48194259360), and main webhook integration passed on [run 48194259310](https://github.com/blvxx/HookStorm/actions/runs/48194259310).
 
 The earlier PR #227 review artifact remains evidence about that specific build, not the current main artifact. PR #234 remains open and proposes hash-based source-candidate inventory in the Windows build manifest; do not treat its branch-only evidence as final release provenance until that change is reviewed and merged.
 
