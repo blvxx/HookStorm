@@ -6,8 +6,10 @@ import asyncio
 import json
 import tempfile
 import threading
+from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import Any
 
 from hookstorm.config import load_scenario
 from hookstorm.report import write_report
@@ -53,17 +55,7 @@ class _DemoHandler(BaseHTTPRequestHandler):
         self._reply(200, {"accepted": True})
 
 
-def run_demo(
-    *,
-    output: str | Path | None = None,
-    report_format: str = "html",
-) -> int:
-    """Start a loopback-only receiver, run a retry + duplicate example, and write a report."""
-    if report_format not in {"html", "json", "junit"}:
-        raise ValueError("demo report format must be html, json, or junit")
-    suffix = {"html": ".html", "json": ".json", "junit": ".xml"}[report_format]
-    report_path = Path(output or f"hookstorm-demo-report{suffix}")
-    scenario_text = """version: 1
+_DEMO_SCENARIO = """version: 1
 name: HookStorm local demo
 description: Demonstrates automatic retries and duplicate deliveries against a temporary local receiver.
 retry:
@@ -83,9 +75,17 @@ events:
     expect_json:
       accepted: true
 """
+
+
+def run_demo_scenario(
+    *,
+    on_delivery: Callable[[dict[str, Any]], None] | None = None,
+    on_attempt: Callable[[dict[str, Any]], None] | None = None,
+) -> dict[str, Any]:
+    """Run the synthetic retry/duplicate scenario against a temporary loopback receiver."""
     with tempfile.TemporaryDirectory(prefix="hookstorm-demo-") as directory:
         scenario_path = Path(directory) / "demo.yaml"
-        scenario_path.write_text(scenario_text, encoding="utf-8")
+        scenario_path.write_text(_DEMO_SCENARIO, encoding="utf-8")
         scenario = load_scenario(scenario_path)
 
         server = ThreadingHTTPServer(("127.0.0.1", 0), _DemoHandler)
@@ -94,12 +94,34 @@ events:
         thread.start()
         try:
             target = f"http://127.0.0.1:{server.server_port}/webhook"
-            result = asyncio.run(run_scenario(scenario, target))
-            write_report(result, report_path, report_format)
+            return asyncio.run(
+                run_scenario(
+                    scenario,
+                    target,
+                    allow_remote=False,
+                    allow_insecure_http=False,
+                    on_delivery=on_delivery,
+                    on_attempt=on_attempt,
+                )
+            )
         finally:
             server.shutdown()
             server.server_close()
             thread.join(timeout=2)
+
+
+def run_demo(
+    *,
+    output: str | Path | None = None,
+    report_format: str = "html",
+) -> int:
+    """Start a loopback-only receiver, run a retry + duplicate example, and write a report."""
+    if report_format not in {"html", "json", "junit"}:
+        raise ValueError("demo report format must be html, json, or junit")
+    suffix = {"html": ".html", "json": ".json", "junit": ".xml"}[report_format]
+    report_path = Path(output or f"hookstorm-demo-report{suffix}")
+    result = run_demo_scenario()
+    write_report(result, report_path, report_format)
 
     summary = result["summary"]
     state = "PASS" if summary["success"] else "FAIL"
