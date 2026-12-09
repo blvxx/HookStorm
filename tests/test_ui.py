@@ -1128,7 +1128,7 @@ def test_local_ui_exposes_beginner_guide_faq_and_safe_demo_button(ui_server) -> 
 
     assert 'id="run-safe-demo"' in html
     assert 'data-page-view="help"' in html
-    assert 'class="beginner-guide"' in html
+    assert 'class="panel beginner-guide"' in html
     assert 'class="faq-list"' in html
     assert 'class="faq-item"' in html
     assert "Does “Check setup” send a webhook?" in html
