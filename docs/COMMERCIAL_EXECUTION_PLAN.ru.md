@@ -328,3 +328,14 @@ Gate 0 по-прежнему требует полного SBOM и third-party n
 - Windows Desktop Build на PR merge ref прошёл в [run 48194873891](https://github.com/blvxx/HookStorm/actions/runs/48194873891). ZIP artifact ID `16232447779`, SHA-256 `9fbc9622e75e6a41fa50e11cdfc39a64d2819505494aacb6e4d758fe0fb250f1`.
 - Проверка содержимого подтвердила: Qt Schannel присутствует; Qt OpenSSL backend и отдельные DLL 3.5.9 отсутствуют; CPython OpenSSL 3.0.16 DLL совпадают с runner Python DLL directory по SHA-256. Это подтверждает происхождение файлов в этом artifact, но не закрывает проверку upstream license/notices.
 - Gate 0 остаётся открытым, Gate 1 не пройдены, Gates 2–4 заблокированы. Live billing и платные редакции не выпущены.
+
+### 9 декабря 2026 года — Windows runtime baseline обновлён до CPython 3.14.11 (PR #246)
+
+- PR [#246](https://github.com/blvxx/HookStorm/pull/246) объединён в `main` коммитом `851f5b2`. Windows Desktop Build [run 48216988692](https://github.com/blvxx/HookStorm/actions/runs/48216988692) и все 7 jobs основной PR CI прошли.
+- Workflow скачивает официальный CPython 3.14.11 Windows x64 installer с python.org и проверяет SHA-256 `6151191bc5710e215e92edd214056313415330105e563c8028b78054539dabae` по официальному SPDX SBOM до запуска. Runtime guard подтверждает Python 3.14.11 и OpenSSL 3.5.10.
+- Artifact ID `16243996488`, ZIP SHA-256 `9aa35c2c55727c2fe278b8dbac2773a580e462170d1b17cc63f5cc5de1c266b1`; 440 payload-файлов полностью совпали с manifest по размеру и SHA-256.
+- В пакете находятся CPython OpenSSL 3.5.10 DLL; их SHA-256 совпадают с кандидатами из `python_dlls`. Qt Schannel присутствует, Qt OpenSSL backend отсутствует. EXE smoke tests, Qt audit, Inno Setup installer compilation и manifest generation прошли.
+- Это PR merge-ref CI artifact, а не публикация и не Windows Desktop Build на финальном main SHA. Workflow blob в проверенном artifact совпадает с файлом в `main`.
+- Gate 0 остаётся открытым: в приложении найдены только два явных license text файла (HookStorm и Pluggy); полный SBOM/notices, OpenSSL Apache 2.0 notices, Qt/WebEngine/PDF licensing route, Inno Setup terms и clean-profile acceptance не закрыты. `v0.1.0a5` не помечена тегом и не опубликована.
+- Post-merge main CI для `851f5b2` завершился успешно: все 7 jobs прошли в [run 48219749334](https://github.com/blvxx/HookStorm/actions/runs/48219749334).
+

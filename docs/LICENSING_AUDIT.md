@@ -377,3 +377,59 @@ This trail is consistent with the exact runner candidate hashes and the embedded
 
 **Remaining acceptance:** download and verify the exact official CPython 3.12.10 x64 distribution; compare the two packaged DLL hashes against the DLLs extracted from that signed distribution; retain the verification output and release-asset digest; include the applicable Apache-2.0 LICENSE and notices; and confirm any CPython build-specific third-party notices. Gate 0 remains OPEN.
 
+## 15. CPython 3.14.11 / OpenSSL 3.5.10 Windows candidate — PR #246, 9 December 2026
+
+The active Windows desktop workflow baseline has been upgraded from the historical CPython 3.12.10 / OpenSSL 3.0.16 candidate in section 14 to an explicitly installed official CPython 3.14.11 Windows x64 distribution.
+
+### Installer and workflow verification
+
+- The workflow downloads `https://www.python.org/ftp/python/3.14.11/python-3.14.11-amd64.exe`.
+- Before execution, it verifies the installer SHA-256 `6151191bc5710e215e92edd214056313415330105e563c8028b78054539dabae`, recorded by the official [CPython 3.14.11 Windows x64 installer SPDX SBOM](https://www.python.org/ftp/python/3.14.11/python-3.14.11-amd64.exe.spdx.json).
+- The installer SBOM identifies OpenSSL 3.5.10 and the CPython source-dependencies tag `openssl-3.5.10`; the source archive SHA-256 is `e73e3bc2b979da1799ec008945d6b054bbba8540a0998d5ca231b495b66edb00`. This is a source archive digest, not a DLL digest.
+- The workflow requires the installed interpreter to report Python `3.14.11`, `ssl.OPENSSL_VERSION` beginning with `OpenSSL 3.5.10`, and a working pip before building.
+- [PR #246](https://github.com/blvxx/HookStorm/pull/246) merged into main as `851f5b2dfb3f6b9392f4005a624806f09f163209`. Its standard PR CI matrix passed all 7 jobs; Windows Desktop Build [run 48216988692](https://github.com/blvxx/HookStorm/actions/runs/48216988692) passed all stages.
+
+### Artifact provenance and integrity
+
+| Field | Verified value |
+|---|---|
+| Artifact | `HookStorm-Windows-Desktop`, ID `16243996488` |
+| ZIP size | 335,755,581 bytes |
+| ZIP SHA-256 | `9aa35c2c55727c2fe278b8dbac2773a580e462170d1b17cc63f5cc5de1c266b1` |
+| Manifest schema | `hookstorm.windows-build-manifest.v1` |
+| Application version | `0.1.0a5` |
+| Python | CPython `3.14.11` |
+| Source ref | `refs/pull/246/merge` |
+| Source merge-ref commit | `c9132aa430c4da837b8d2d5ca73e1c12dfdba055` |
+| Workflow run | `48216988692` |
+| Archive entries | 441: 440 payload records plus the manifest |
+
+Every one of the 440 payload files was checked against its manifest entry: all sizes and SHA-256 values matched; no missing, unmanifested or mismatched payload files were found. The final merged `.github/workflows/windows-desktop.yml` blob is identical to the workflow file used in this artifact build (blob SHA `2e6435a8a7d6d8687aa4746f59966c991dc4827a`). The artifact itself is still a PR merge-ref build, not a workflow run on the final main commit.
+
+### Actual packaged Python and TLS files
+
+| File | Version / file metadata | SHA-256 |
+|---|---|---|
+| `python314.dll` | PE version `3.14.11150.1013` | `b197419fe856549a3615d2040de386aca089b8c4a76905079dd2fed2bad528b4` |
+| `libcrypto-3.dll` | OpenSSL `3.5.10.0` | `2e9c9fc7863e9eeb8bc5a75b6e149425fe89e55bd6215928daeedba495baa01a` |
+| `libssl-3.dll` | OpenSSL `3.5.10.0` | `bb341d208efc9bd568ee39200c7fe590057a4ffc08f1553978e11cd740e0caa9` |
+| `qschannelbackend.dll` | Qt `6.12.1.0` | `f516af5fc205612431183f868734fa063567a7f862a5bc2d8e99b24d0f690680` |
+
+The build manifest's `native_dependency_sources` records exact matches between both packaged OpenSSL DLLs and the newly installed CPython distribution's `python_dlls` search root. The static PE tables show `_ssl.pyd` imports both `libssl-3.dll` and `libcrypto-3.dll`, while `_hashlib.pyd` imports `libcrypto-3.dll`. Qt's Schannel backend is present and `qopensslbackend.dll` is absent.
+
+These facts demonstrate the new CPython/OpenSSL binary selection and integrity within this CI artifact. They do not replace a complete SBOM or a license/notice review.
+
+### Distribution and Gate 0 boundary
+
+The archive contains only two explicit license text files in the application bundle: HookStorm and Pluggy. No consolidated OpenSSL Apache-2.0, Qt/PySide/Shiboken, Qt WebEngine/Chromium, PDF or other third-party notice package is present. The build-environment distribution inventory contains metadata pointers, including `LicenseRef-Qt-Commercial.txt`, but those pointers do not establish an owned Qt Commercial entitlement or that required texts were shipped.
+
+Still open:
+- full SPDX/CycloneDX dependency SBOM for the actual app and installer, including Qt, WebEngine/Chromium, PDF, OpenSSL and installer tooling;
+- Apache-2.0 OpenSSL license text and applicable notices in the shipped app/installer, plus any CPython build-specific third-party notices;
+- selected Qt LGPL-compliant source/relinking/installation path or documented Qt Commercial entitlement, and exact WebEngine/Chromium/PDF notice obligations;
+- Inno Setup commercial-use/CI terms;
+- clean-profile install, upgrade, uninstall, startup/shutdown, WebEngine and report-download acceptance;
+- a Windows build against the final frozen `main` SHA before a desktop release, if the release workflow requires final-main artifact evidence.
+
+**Gate 0 remains OPEN.** PR #246 upgrades the CI-tested Windows runtime baseline. Its artifact is not a public release or legal clearance, and no paid/proprietary desktop distribution is authorized by this section.
+
