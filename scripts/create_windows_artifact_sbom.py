@@ -98,3 +98,109 @@ def _file_component(record: dict[str, Any]) -> dict[str, Any]:
         component["properties"].extend(item for item in values if item is not None)
     return component
 
+
+
+def _distribution_component(record: dict[str, Any]) -> dict[str, Any]:
+    name = str(record.get("name") or "unknown")
+    raw_version = record.get("version")
+    version = str(raw_version) if raw_version not in (None, "") else None
+    normalised = _normalise_pypi_name(name)
+    purl = f"pkg:pypi/{quote(normalised, safe='-._')}"
+    if version is not None:
+        purl += f"@{quote(version, safe='-._+')}"
+
+    component: dict[str, Any] = {
+        "type": "library",
+        "bom-ref": purl,
+        "name": name,
+        "purl": purl,
+        "properties": [
+            {"name": "hookstorm:inventory:scope", "value": "build-environment"},
+        ],
+    }
+
+    if version is not None:
+        component["version"] = version
+
+    license_expression = record.get("license_expression")
+    license_name = record.get("license")
+    if isinstance(license_expression, str) and license_expression.strip():
+        component["licenses"] = [{"expression": license_expression.strip()}]
+        component["properties"].append(
+            {"name": "hookstorm:license-metadata:source", "value": "License-Expression"}
+        )
+    elif isinstance(license_name, str) and license_name.strip():
+        component["licenses"] = [{"license": {"name": license_name.strip()}}]
+        component["properties"].append(
+            {"name": "hookstorm:license-metadata:source", "value": "License"}
+        )
+    else:
+        component["properties"].append(
+            {"name": "hookstorm:license-metadata:status", "value": "missing"}
+        )
+
+    for source_key, property_name in (
+        ("license_classifiers", "hookstorm:license:classifiers"),
+        ("declared_license_files", "hookstorm:license:declared-files"),
+        ("installed_license_files", "hookstorm:license:installed-files"),
+        ("requires_dist", "hookstorm:python:requires-dist"),
+    ):
+        value = record.get(source_key)
+        if isinstance(value, list) and value:
+            component["properties"].append(
+                {
+                    "name": property_name,
+                    "value": json.dumps(sorted(str(item) for item in value), separators=(",", ":")),
+                }
+            )
+    return component
+
+
+def create_sbom(manifest: dict[str, Any], manifest_bytes: bytes | None = None) -> dict[str, Any]:
+    if manifest.get("schema") != MANIFEST_SCHEMA:
+        raise ValueError(f"Unsupported manifest schema: {manifest.get('schema')!r}")
+
+    application = manifest.get("application")
+    source = manifest.get("source")
+    environment = manifest.get("build_environment")
+    files = manifest.get("files")
+    if not isinstance(application, dict) or not isinstance(source, dict):
+        raise ValueError("Manifest must contain application and source objects")
+    if not isinstance(environment, dict) or not isinstance(files, list):
+        raise ValueError("Manifest must contain build_environment and files")
+
+    app_name = str(application.get("name") or "HookStorm")
+    app_version = str(application.get("version") or "unknown")
+    app_purl = f"pkg:generic/{quote(app_name.lower(), safe='-._')}@{quote(app_version, safe='-._+')}"
+    app_ref = app_purl
+    source_commit = str(source.get("commit") or "unknown")
+    source_ref = str(source.get("ref") or "unknown")
+    workflow_run_id = str(source.get("workflow_run_id") or "unknown")
+    manifest_digest = _sha256_bytes(manifest_bytes) if manifest_bytes is not None else _sha256_bytes(
+        json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    )
+
+    components: list[dict[str, Any]] = []
+    file_components: dict[str, dict[str, Any]] = {}
+    path_to_ref: dict[str, str] = {}
+    basename_to_refs: dict[str, list[str]] = {}
+    records_by_path: dict[str, dict[str, Any]] = {}
+
+    seen_paths: set[str] = set()
+    for record in files:
+        if not isinstance(record, dict) or "path" not in record:
+            raise ValueError("Every manifest file record must have a path")
+        path = _normalise_path(str(record["path"]))
+        if path in seen_paths:
+            raise ValueError(f"Duplicate file path in manifest: {path!r}")
+        seen_paths.add(path)
+        component = _file_component(record)
+        components.append(component)
+        file_components[path] = component
+        path_to_ref[path] = component["bom-ref"]
+        records_by_path[path] = record
+        basename_to_refs.setdefault(PurePosixPath(path).name.casefold(), []).append(component["bom-ref"])
+
+    distribution_records = environment.get("distributions", [])
+    if not isinstance(distribution_records, list):
+        raise ValueError("build_environment.distributions must be a list when present")
