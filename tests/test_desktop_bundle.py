@@ -143,6 +143,10 @@ def test_windows_desktop_workflow_runs_isolated_installer_lifecycle_smoke() -> N
     # application data to a unique temporary profile before testing retention.
     assert "Refusing to overwrite an existing HookStorm installation" in lifecycle_script
     assert '"/SP-"' in lifecycle_script
+    assert '"/LOG"' in lifecycle_script
+    assert "Start-Process -FilePath $installerPath -ArgumentList $arguments -Wait -PassThru" in lifecycle_script
+    assert "$env:TEMP = $testRoot" in lifecycle_script
+    assert '"/DIR=' not in lifecycle_script
     assert "$env:LOCALAPPDATA = $isolatedLocalAppData" in lifecycle_script
     assert "lifecycle-retention.marker" in lifecycle_script
     assert "if (!(Test-Path $markerPath))" in lifecycle_script
