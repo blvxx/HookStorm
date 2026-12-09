@@ -18,13 +18,13 @@ from urllib.parse import unquote, urlsplit
 import yaml
 
 from hookstorm import __version__
-from hookstorm.demo import run_demo_scenario
 from hookstorm.config import (
     _UniqueKeySafeLoader,
     load_scenario,
     scenario_fingerprint,
     validate_scenario,
 )
+from hookstorm.demo import run_demo_scenario
 from hookstorm.doctor import build_preflight_document, run_preflight
 from hookstorm.history import (
     HistoryError,
