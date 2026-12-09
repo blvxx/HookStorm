@@ -319,3 +319,33 @@ This pass narrows the actual component inventory and makes two points explicit:
 - The focused list of 13 bindings and 19 Qt DLLs does not establish that the overall proprietary redistribution path is approved. Qt package metadata carries LGPL/GPL alternatives; WebEngine/Chromium and PDF-related third-party notices still need exact upstream-version mapping, applicable source/notice and relinking analysis, plus the chosen Qt LGPL or Commercial distribution route.
 
 **Not established by this pass:** a complete Qt/PySide/Shiboken/Chromium/PDF dependency graph; exact Chromium revision; full upstream source provenance for every native file; inclusion of all required notices/source/relinking information in the installer; or a valid Qt Commercial license. Gate 0 remains OPEN. This remains a PR merge-ref CI review artifact, not a public release or a complete SBOM.
+
+## 11. Current Windows candidate — CPython 3.14.11 / OpenSSL 3.5.10 (PR #246)
+
+The previous sections describe the PR #242 artifact built on CPython 3.12.10 / OpenSSL 3.0.16. That runtime is now historical: PR [#246](https://github.com/blvxx/HookStorm/pull/246) merged the Windows workflow change to install official CPython 3.14.11 and verify its OpenSSL 3.5.10 runtime.
+
+### Build and manifest
+
+- Windows Desktop Build [run 48216988692](https://github.com/blvxx/HookStorm/actions/runs/48216988692) completed successfully.
+- Artifact ID `16243996488`, size 335,755,581 bytes, SHA-256 `9aa35c2c55727c2fe278b8dbac2773a580e462170d1b17cc63f5cc5de1c266b1`.
+- 441 archive entries: 440 payload files plus `HookStorm-build-manifest.json`. All 440 payload sizes and SHA-256 digests were independently checked against the manifest; all matched.
+- Manifest source is `refs/pull/246/merge`, merge-ref commit `c9132aa430c4da837b8d2d5ca73e1c12dfdba055`, workflow run `48216988692`.
+- Manifest build environment records CPython `3.14.11` on 64-bit Windows.
+
+### Runtime files
+
+| File | PE version | SHA-256 |
+|---|---|---|
+| `python314.dll` | `3.14.11150.1013` | `b197419fe856549a3615d2040de386aca089b8c4a76905079dd2fed2bad528b4` |
+| `libcrypto-3.dll` | `3.5.10.0` | `2e9c9fc7863e9eeb8bc5a75b6e149425fe89e55bd6215928daeedba495baa01a` |
+| `libssl-3.dll` | `3.5.10.0` | `bb341d208efc9bd568ee39200c7fe590057a4ffc08f1553978e11cd740e0caa9` |
+| `qschannelbackend.dll` | `6.12.1.0` | `f516af5fc205612431183f868734fa063567a7f862a5bc2d8e99b24d0f690680` |
+
+The manifest maps the packaged `libssl-3.dll` and `libcrypto-3.dll` to exact hash-matching candidates from the CPython `python_dlls` search root. Qt Schannel is present; `qopensslbackend.dll` is absent. Static import tables show the CPython `_ssl.pyd` / `_hashlib.pyd` relationship to the OpenSSL DLLs.
+
+### Gate 0 limit
+
+The archive contains only two explicit license texts (HookStorm and Pluggy). The full dependency SBOM and third-party notices, OpenSSL Apache-2.0 notices, Qt/PySide/Shiboken/WebEngine/Chromium/PDF license mapping, Qt LGPL-vs-Commercial distribution decision, Inno Setup terms and clean-profile acceptance remain open. This is a verified CI review artifact, not a public desktop release or legal clearance.
+
+PR #246 is merged as `851f5b2dfb3f6b9392f4005a624806f09f163209`. The artifact was built from the PR merge ref; the checked-in Windows workflow file has the same blob SHA in the final main branch, but this should not be described as a Windows workflow run on the final main commit.
+
