@@ -1,0 +1,149 @@
+$ErrorActionPreference = "Stop"
+
+$repositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+$versionText = & python -c "import tomllib; print(tomllib.loads(open('pyproject.toml', 'rb').read())['project']['version'])"
+$versionExitCode = $LASTEXITCODE
+if ($versionExitCode -ne 0 -or [string]::IsNullOrWhiteSpace($versionText)) {
+    throw "Could not read the HookStorm package version."
+}
+$version = $versionText.Trim()
+$installerPath = Join-Path $repositoryRoot "dist\installer\HookStorm-Setup-$version.exe"
+$installDirectory = Join-Path $env:LOCALAPPDATA "Programs\HookStorm"
+$appExecutable = Join-Path $installDirectory "HookStorm.exe"
+
+$runnerTemp = $env:RUNNER_TEMP
+if ([string]::IsNullOrWhiteSpace($runnerTemp)) {
+    $runnerTemp = [System.IO.Path]::GetTempPath()
+}
+$testRoot = Join-Path $runnerTemp ("hookstorm-installer-lifecycle-" + [guid]::NewGuid().ToString("N"))
+$isolatedLocalAppData = Join-Path $testRoot "LocalAppData"
+$markerPath = Join-Path (Join-Path $isolatedLocalAppData "HookStorm") "lifecycle-retention.marker"
+$originalLocalAppData = $env:LOCALAPPDATA
+$ownsInstallDirectory = $false
+
+function Restore-LocalAppData {
+    if ($null -eq $originalLocalAppData) {
+        Remove-Item Env:LOCALAPPDATA -ErrorAction SilentlyContinue
+    }
+    else {
+        $env:LOCALAPPDATA = $originalLocalAppData
+    }
+}
+
+function Invoke-InstalledAppSmoke {
+    $previousLocalAppData = $env:LOCALAPPDATA
+    try {
+        # The app's data root is redirected to a unique runner-temp directory.
+        # Never create or clean test files in the runner account's real HookStorm data.
+        $env:LOCALAPPDATA = $isolatedLocalAppData
+
+        $versionOutput = (& $appExecutable --version 2>&1 | Out-String).Trim()
+        $versionExitCode = $LASTEXITCODE
+        if ($versionExitCode -ne 0 -or $versionOutput -notmatch [regex]::Escape($version)) {
+            throw "Installed app --version check failed: $versionOutput"
+        }
+        Write-Host "Installed app version check passed: $versionOutput"
+
+        $smokeOutput = (& $appExecutable --smoke-test 2>&1 | Out-String).Trim()
+        $smokeExitCode = $LASTEXITCODE
+        if ($smokeExitCode -ne 0) {
+            throw "Installed app UI/download smoke test failed with exit code $smokeExitCode. Output: $smokeOutput"
+        }
+        Write-Host "Installed app UI/download smoke test passed."
+    }
+    finally {
+        if ($null -eq $previousLocalAppData) {
+            Remove-Item Env:LOCALAPPDATA -ErrorAction SilentlyContinue
+        }
+        else {
+            $env:LOCALAPPDATA = $previousLocalAppData
+        }
+    }
+}
+
+function Invoke-Installer {
+    param([Parameter(Mandatory = $true)][string]$Label)
+
+    $logPath = Join-Path $testRoot "installer-$Label.log"
+    & $installerPath "/VERYSILENT" "/SUPPRESSMSGBOXES" "/NORESTART" "/CURRENTUSER" "/DIR=$installDirectory" "/LOG=$logPath"
+    $exitCode = $LASTEXITCODE
+    if ($exitCode -ne 0) {
+        if (Test-Path $logPath) {
+            Get-Content $logPath -Tail 40 | Write-Host
+        }
+        throw "The $Label installer pass failed with exit code $exitCode."
+    }
+    if (!(Test-Path $appExecutable)) {
+        throw "The $Label installer pass did not create $appExecutable."
+    }
+}
+
+New-Item -ItemType Directory -Path $testRoot -Force | Out-Null
+try {
+    if (!(Test-Path $installerPath)) {
+        throw "Windows installer not found: $installerPath"
+    }
+    if (Test-Path $installDirectory) {
+        throw "Refusing to overwrite an existing HookStorm installation at $installDirectory."
+    }
+
+    # The install directory was confirmed absent immediately above, so cleanup
+    # is restricted to this workflow's newly-created app installation.
+    $ownsInstallDirectory = $true
+
+    Write-Host "Installing HookStorm $version into the isolated CI runner profile."
+    Invoke-Installer -Label "first-install"
+    Invoke-InstalledAppSmoke
+
+    if (!(Test-Path (Join-Path $isolatedLocalAppData "HookStorm"))) {
+        throw "The desktop smoke run did not create its isolated user-data directory."
+    }
+    New-Item -ItemType Directory -Path (Split-Path $markerPath -Parent) -Force | Out-Null
+    Set-Content -Path $markerPath -Value "user-data-survives-upgrade-and-uninstall" -Encoding utf8
+
+    Write-Host "Running an in-place installer upgrade over the existing installation."
+    Invoke-Installer -Label "upgrade"
+    Invoke-InstalledAppSmoke
+    if (!(Test-Path $markerPath)) {
+        throw "The in-place upgrade removed the isolated user-data marker."
+    }
+
+    $uninstaller = Join-Path $installDirectory "unins000.exe"
+    if (!(Test-Path $uninstaller)) {
+        throw "Inno Setup uninstaller was not created: $uninstaller"
+    }
+    $uninstallLog = Join-Path $testRoot "uninstall.log"
+    & $uninstaller "/VERYSILENT" "/SUPPRESSMSGBOXES" "/NORESTART" "/LOG=$uninstallLog"
+    $uninstallExitCode = $LASTEXITCODE
+    if ($uninstallExitCode -ne 0) {
+        if (Test-Path $uninstallLog) {
+            Get-Content $uninstallLog -Tail 40 | Write-Host
+        }
+        throw "HookStorm uninstall failed with exit code $uninstallExitCode."
+    }
+    if (Test-Path $appExecutable) {
+        throw "The application executable remains after uninstall."
+    }
+    if (!(Test-Path $markerPath)) {
+        throw "Uninstall removed the isolated user-data marker."
+    }
+
+    Write-Host "PASS: install, in-place upgrade, app smoke, uninstall and user-data retention."
+}
+finally {
+    Restore-LocalAppData
+
+    if ($ownsInstallDirectory -and (Test-Path $installDirectory)) {
+        $cleanupUninstaller = Join-Path $installDirectory "unins000.exe"
+        if (Test-Path $cleanupUninstaller) {
+            & $cleanupUninstaller "/VERYSILENT" "/SUPPRESSMSGBOXES" "/NORESTART" 2>&1 | Write-Host
+        }
+        if (Test-Path $installDirectory) {
+            Remove-Item -LiteralPath $installDirectory -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
+
+    if (Test-Path $testRoot) {
+        Remove-Item -LiteralPath $testRoot -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
