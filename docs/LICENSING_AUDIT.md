@@ -281,3 +281,19 @@ The current information does not require buying a license immediately just to co
 - [HookStorm Windows desktop workflow](../.github/workflows/windows-desktop.yml)
 - [HookStorm desktop entry point](../src/hookstorm/desktop.py)
 
+## 11. Recheck — 9 December 2026: Windows Qt TLS backend
+
+The Windows Schannel packaging change was merged in [PR #239](https://github.com/blvxx/HookStorm/pull/239), merge commit `2d7ee15680ea47a4f7e5ee3d4a619a483ba9f0ed`. The build removes Qt's optional `qopensslbackend.dll` and the additional Qt OpenSSL DLL pair while retaining `qschannelbackend.dll` and the distinct OpenSSL DLL pair required by CPython's `_ssl` / `_hashlib` extensions. The PR-head CI matrix and Windows Desktop Build passed; the post-merge main-branch CI and webhook integration runs were still queued or running at the time of this update.
+
+The earlier PR #227 review artifact remains evidence about that specific build, not the current main artifact. PR #234 remains open and proposes hash-based source-candidate inventory in the Windows build manifest; do not treat its branch-only evidence as final release provenance until that change is reviewed and merged.
+
+This packaging change narrows the native TLS bundle and removes the extra Qt OpenSSL component identified in the prior artifact review. It does **not** close Gate 0 and does not establish a compliant distribution route by itself. The following remain open:
+
+- complete component/version/license mapping for every shipped Qt, QtWebEngine/Chromium, Python and native dependency;
+- complete provenance and required notices for CPython's retained OpenSSL runtime and every other native DLL;
+- a release SBOM (SPDX or CycloneDX) and consolidated `THIRD_PARTY_NOTICES.md` / bundled license texts;
+- the applicable Qt LGPL relinking/source-information route or an appropriate Qt Commercial entitlement;
+- current Inno Setup commercial-use/CI licensing decision;
+- clean-machine install, upgrade, uninstall, startup/shutdown, WebEngine and report-download acceptance.
+
+The Schannel change is engineering evidence for the Windows packaging path, not legal clearance, an SBOM, or a public desktop release. Keep Gate 0 OPEN until all release-specific evidence and decisions are recorded.
