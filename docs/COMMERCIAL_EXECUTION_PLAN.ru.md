@@ -350,4 +350,12 @@ Gate 0 по-прежнему требует полного SBOM и third-party n
 - Gate 0 остаётся открытым: LGPL/Qt Commercial decision, WebEngine/Chromium и OpenSSL notices, полный SBOM, Inno Setup terms и clean-profile acceptance не закрыты. `v0.1.0a5` не опубликована.
 - Post-merge CI на `6b062c4` запущен в [run 48221225920](https://github.com/blvxx/HookStorm/actions/runs/48221225920); webhook integration прошла в [run 48221225965](https://github.com/blvxx/HookStorm/actions/runs/48221225965).
 
+### 9 декабря 2026 года — Windows artifact построен с точного final main SHA
+
+- После PR [#250](https://github.com/blvxx/HookStorm/pull/250) Windows Desktop Build запускается по `push` на `main` при изменениях runtime/packaging-файлов. Это позволяет проверять артефакт, собранный с финального main SHA, а не только PR merge-ref.
+- На коммите `1eb7540885b32ee58f905d3233238958f807f30a` полная main CI-матрица прошла 7/7 в [run 48222257156](https://github.com/blvxx/HookStorm/actions/runs/48222257156); Windows Desktop Build прошёл в [run 48222257177](https://github.com/blvxx/HookStorm/actions/runs/48222257177).
+- Artifact ID `16247096407`, ZIP размер 331,476,100 байт, SHA-256 `f5bc331048c6b14ae22be65450fa21da8c722af16f23d94b192da7700fc43956`. Все 438 payload-файлов совпали с manifest по размеру и SHA-256; source в manifest — `refs/heads/main` и точный SHA `1eb7540...`.
+- Артефакт сохраняет CPython 3.14.11/OpenSSL 3.5.10, Qt WebEngine и Schannel; broad PySide6/PySide6_Pdf, PDF runtime и Qt OpenSSL backend отсутствуют. Установщик присутствует.
+- Это первая зафиксированная Windows-сборка непосредственно с final main. Однако она остаётся CI-артефактом, не публичным релизом и не legal clearance. В пакете только два явных license-текста — HookStorm и Pluggy. Gate 0 остаётся открытым.
+- `v0.1.0a5` не отмечена тегом и не опубликована.
 
