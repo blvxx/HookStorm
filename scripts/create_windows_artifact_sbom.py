@@ -184,6 +184,7 @@ def create_sbom(manifest: dict[str, Any], manifest_bytes: bytes | None = None) -
     file_components: dict[str, dict[str, Any]] = {}
     path_to_ref: dict[str, str] = {}
     basename_to_refs: dict[str, list[str]] = {}
+    basename_to_paths: dict[str, list[str]] = {}
     records_by_path: dict[str, dict[str, Any]] = {}
 
     seen_paths: set[str] = set()
@@ -200,6 +201,7 @@ def create_sbom(manifest: dict[str, Any], manifest_bytes: bytes | None = None) -
         path_to_ref[path] = component["bom-ref"]
         records_by_path[path] = record
         basename_to_refs.setdefault(PurePosixPath(path).name.casefold(), []).append(component["bom-ref"])
+        basename_to_paths.setdefault(PurePosixPath(path).name.casefold(), []).append(path)
 
     distribution_records = environment.get("distributions", [])
     if not isinstance(distribution_records, list):
@@ -258,7 +260,7 @@ def create_sbom(manifest: dict[str, Any], manifest_bytes: bytes | None = None) -
             if len(candidates) == 1:
                 refs.add(candidates[0])
             elif len(candidates) > 1:
-                ambiguous[imported_name] = sorted(candidates)
+                ambiguous[imported_name] = sorted(basename_to_paths.get(imported_name, []))
             else:
                 not_in_bundle.append(imported_name)
         refs.discard(component["bom-ref"])
