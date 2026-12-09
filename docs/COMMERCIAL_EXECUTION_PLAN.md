@@ -346,3 +346,11 @@ The next commercial action remains the independent Gate 1 user-validation experi
 - The export is explicitly partial/incomplete. It is not a complete SBOM or legal opinion; unknown native dependencies/licenses remain unresolved. Gate 0 remains OPEN.
 - The inspected artifact is from the PR merge ref `refs/pull/252/merge`. The post-merge Windows Desktop Build on exact main SHA `995142b` in [run 48319244088](https://github.com/blvxx/HookStorm/actions/runs/48319244088) is still running at Inno Setup; the final-main SBOM has not yet been downloaded or verified. Main CI [run 48319244000](https://github.com/blvxx/HookStorm/actions/runs/48319244000) is 6/7 successful, with macOS queued.
 
+## 17. Final-main CycloneDX SBOM artifact verified
+
+- Post-merge Windows Desktop Build [run 48319244088](https://github.com/blvxx/HookStorm/actions/runs/48319244088) completed successfully on a push for commit `995142b6434599f9c69982fac55d5f94ca3c1e3f`. The manifest source is `refs/heads/main` and the same exact SHA.
+- Final-main artifact ID `16293402977`, ZIP size 331,626,096 bytes, SHA-256 `14c1dde336e2ef5397e744fcde54977aada6edd75a955d39446d3588e7ffd515`. All 438 payload files match the manifest byte size and SHA-256.
+- The CycloneDX 1.6 JSON is present: 464 components (438 file + 26 build-environment distribution components), 107 static-import relationships. All file paths/hashes map to the manifest; dependency refs resolve; embedded manifest digest is correct.
+- The SBOM explicitly marks coverage partial/incomplete; it is not a complete native dependency SBOM or legal opinion. Gate 0 remains OPEN.
+- Main CI [run 48319244000](https://github.com/blvxx/HookStorm/actions/runs/48319244000) has 6/7 successful jobs at this documentation snapshot, with the final macOS job queued.
+
