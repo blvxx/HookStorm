@@ -318,3 +318,14 @@ The next commercial action remains the independent Gate 1 user-validation experi
 - Gate 0 remains OPEN: only two explicit license texts (HookStorm and Pluggy) were found in the app bundle; full SBOM/notices, OpenSSL Apache 2.0 notices, Qt/WebEngine/PDF licensing route, Inno Setup terms and clean-profile acceptance remain unresolved. `v0.1.0a5` remains untagged and unpublished.
 - Post-merge main CI for `851f5b2` completed successfully: all 7 jobs passed in [run 48219749334](https://github.com/blvxx/HookStorm/actions/runs/48219749334).
 
+## 14. Unused Qt PDF runtime removed from Windows desktop bundle — PR #248
+
+- [PR #248](https://github.com/blvxx/HookStorm/pull/248) merged into `main` as `6b062c4`. The optional `desktop` extra now installs `PySide6_Essentials` and `PySide6_WebEngine` directly; WebEngine resolves its required Addons dependency. The broad `PySide6` metapackage and separate `PySide6_Pdf` distribution are no longer installed.
+- The Windows workflow verifies the installed dependency set; the Qt bundle audit rejects `QtPdf.pyd`, `Qt6Pdf.dll` and `qpdf.dll`.
+- PR CI passed 7/7, webhook scenarios passed, and Windows Desktop Build [run 48220275949](https://github.com/blvxx/HookStorm/actions/runs/48220275949) completed successfully: dependency guard, desktop tests, PyInstaller, Schannel, Qt audit, packaged EXE smoke tests, Inno Setup, manifest and artifact upload.
+- Artifact ID `16244688340`, ZIP SHA-256 `98e0bf49aba439b0bc8651900ed75826357376d64f42245a917a8bd1bc90ec6f`, size 331,551,966 bytes. All 438 payload files matched the manifest by size and SHA-256; the installer is present.
+- The bundle contains Essentials/Addons/WebEngine/Shiboken only. The PDF distribution and three PDF runtime files are absent. Qt WebEngine, Schannel and OpenSSL 3.5.10 remain present. Compared with the preceding artifact, the ZIP is 4,203,615 bytes smaller and has two fewer entries.
+- This is a PR merge-ref artifact, not a public desktop release or a Windows build from final main. All relevant build-input Git blobs were checked and match final main.
+- Gate 0 remains OPEN: LGPL/Qt Commercial decision, WebEngine/Chromium and OpenSSL notices, complete SBOM, Inno Setup terms and clean-profile acceptance are unresolved. `v0.1.0a5` remains unpublished.
+- Post-merge main CI for `6b062c4` is in [run 48221225920](https://github.com/blvxx/HookStorm/actions/runs/48221225920); webhook integration passed in [run 48221225965](https://github.com/blvxx/HookStorm/actions/runs/48221225965).
+

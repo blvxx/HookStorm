@@ -433,3 +433,57 @@ Still open:
 
 **Gate 0 remains OPEN.** PR #246 upgrades the CI-tested Windows runtime baseline. Its artifact is not a public release or legal clearance, and no paid/proprietary desktop distribution is authorized by this section.
 
+## 16. Qt PDF runtime removal and narrower PySide6 dependency set — PR #248, 9 December 2026
+
+The previous CPython 3.14.11 Windows candidate (PR #246, artifact ID `16243996488`) still contained `Qt6Pdf.dll` and `plugins/imageformats/qpdf.dll`, although HookStorm's desktop entrypoint uses Qt Core/Network, Widgets and WebEngine, and does not import the Qt PDF binding. PR [#248](https://github.com/blvxx/HookStorm/pull/248) removed the broad PySide6 metapackage from the optional desktop extra and made the required desktop modules explicit:
+
+- `PySide6_Essentials>=6.8,<7`
+- `PySide6_WebEngine>=6.8,<7`
+
+WebEngine resolves its required Addons dependency. The Windows workflow now asserts that Essentials and WebEngine are installed while the broad `PySide6` metapackage and `PySide6_Pdf` are absent. The Qt bundle audit rejects `QtPdf.pyd`, `Qt6Pdf.dll` and `plugins/imageformats/qpdf.dll`, with regression coverage in `tests/test_desktop_bundle.py`.
+
+### CI and artifact provenance
+
+- PR #248 merged into `main` as `6b062c4f4cb01ef5f6690bae7e90d546b0e880fd`.
+- Standard PR CI passed all 7 jobs, the local webhook integration passed, and Windows Desktop Build [run 48220275949](https://github.com/blvxx/HookStorm/actions/runs/48220275949) completed successfully.
+- Artifact ID: `16244688340`; name: `HookStorm-Windows-Desktop`; ZIP size: **331,551,966 bytes**; SHA-256: `98e0bf49aba439b0bc8651900ed75826357376d64f42245a917a8bd1bc90ec6f`.
+- ZIP contains **439 entries**: 438 payload files plus `HookStorm-build-manifest.json`. All 438 payload file sizes and SHA-256 digests were independently verified against the manifest; all matched.
+- The manifest source is `refs/pull/248/merge`, merge-ref source commit `53816799a864cb4cf5aa20e73d0ce735d627579a`, workflow run `48220275949`, and build Python is CPython `3.14.11`.
+- The archive includes the installer `installer/HookStorm-Setup-0.1.0a5.exe`.
+
+### Actual Qt and TLS inventory
+
+The build-environment distribution list contains only these Qt Python distributions:
+
+| Distribution | Version |
+|---|---|
+| `PySide6_Essentials` | `6.12.1` |
+| `PySide6_Addons` | `6.12.1` |
+| `PySide6_WebEngine` | `6.12.1.140` |
+| `shiboken6` | `6.12.1` |
+
+Neither the broad `PySide6` metapackage nor `PySide6_Pdf` is present in build-environment metadata. The archive has no `QtPdf.pyd`, `Qt6Pdf.dll`, `qpdf.dll` or `qopensslbackend.dll`. Qt WebEngine runtime files remain present, and `qschannelbackend.dll` remains packaged. CPython's OpenSSL 3.5.10 DLL pair is unchanged and remains tied to the CPython `python_dlls` source inventory by exact hashes (see section 15).
+
+Compared with the preceding CPython 3.14.11 artifact ID `16243996488` (335,755,581 bytes, 441 entries), this artifact is **4,203,615 bytes smaller** and has **two fewer ZIP entries**. This reduction is attributable to removing the PDF package/runtime and associated packaged files; it is not a reduction of the WebEngine runtime.
+
+### What remains open
+
+This is packaging minimization, not legal clearance. The archive still contains only two explicit license text files in the application bundle: HookStorm and Pluggy. The LGPL/GPL/commercial Qt license route, PySide/Shiboken notices, WebEngine/Chromium third-party notices, OpenSSL Apache-2.0 notices, a complete SPDX/CycloneDX SBOM, Inno Setup terms and clean-profile acceptance remain unresolved.
+
+The artifact is a PR merge-ref CI review build, not a public release or a Windows Desktop Build from final main. Direct Git blob comparisons confirm that the relevant Windows build inputs are identical between the inspected PR merge ref and final main:
+
+| File | Blob SHA (same on PR merge ref and final main) |
+|---|---|
+| `.github/workflows/windows-desktop.yml` | `a40c14c72209180de62d22635c5827ef4574ba71` |
+| `pyproject.toml` | `f17854e1388b721b09094b19b0ebcbe92c8f3072` |
+| `scripts/audit_windows_qt_bundle.py` | `c9e0aa91c08323b06e439931e61de85b8410ed8b` |
+| `tests/test_desktop_bundle.py` | `07970e2c9196c21c1ec90575316a05d3b6e62360` |
+| `scripts/create_windows_build_manifest.py` | `527c64d5ab44ec6559cffecbb674ba93cdb539f3` |
+| `scripts/prepare_windows_tls_bundle.py` | `660dcb1bbd68f10bbd8fefa148e67e0246c51f97` |
+| `src/hookstorm/desktop.py` | `50625b8a565d1691201f10064662e637ec8350ee` |
+| `packaging/windows-installer.iss` | `7b09c15af36ebfc2ce67b8e9023a516f48e5bfcf` |
+
+Post-merge main CI for commit `6b062c4` was started in [run 48221225920](https://github.com/blvxx/HookStorm/actions/runs/48221225920); webhook integration passed in [run 48221225965](https://github.com/blvxx/HookStorm/actions/runs/48221225965). Do not mark the main CI baseline complete until all seven jobs pass.
+
+**Gate 0 remains OPEN.** This section records a smaller and independently verified candidate bundle, not approval for paid/proprietary distribution.
+

@@ -349,3 +349,39 @@ The archive contains only two explicit license texts (HookStorm and Pluggy). The
 
 PR #246 is merged as `851f5b2dfb3f6b9392f4005a624806f09f163209`. The artifact was built from the PR merge ref; the checked-in Windows workflow file has the same blob SHA in the final main branch, but this should not be described as a Windows workflow run on the final main commit.
 
+## 12. Current CPython 3.14.11 candidate after unused Qt PDF removal — PR #248
+
+PR [#248](https://github.com/blvxx/HookStorm/pull/248) narrows the optional desktop extra to PySide6 Essentials and WebEngine instead of the broad PySide6 metapackage. This removes the PDF add-on that was being packaged despite no Qt PDF import in the HookStorm desktop entrypoint.
+
+### Verified result
+
+- Merge commit: `6b062c4f4cb01ef5f6690bae7e90d546b0e880fd`.
+- Standard PR CI: 7/7 jobs passed; local webhook integration passed; Windows Desktop Build [run 48220275949](https://github.com/blvxx/HookStorm/actions/runs/48220275949) passed all steps.
+- Artifact ID `16244688340`, ZIP size 331,551,966 bytes, SHA-256 `98e0bf49aba439b0bc8651900ed75826357376d64f42245a917a8bd1bc90ec6f`.
+- 439 ZIP entries: 438 payload records and the manifest; every payload size and SHA-256 matches its manifest record.
+- Installer is present at `installer/HookStorm-Setup-0.1.0a5.exe`.
+- Manifest records CPython 3.14.11 and source `refs/pull/248/merge` / commit `53816799a864cb4cf5aa20e73d0ce735d627579a`.
+
+### Qt dependency set and excluded PDF files
+
+Build-environment metadata records only PySide6_Essentials 6.12.1, PySide6_Addons 6.12.1, PySide6_WebEngine 6.12.1.140 and Shiboken6 6.12.1. The broad PySide6 metapackage and PySide6_Pdf are absent. The archive does not contain `QtPdf.pyd`, `Qt6Pdf.dll` or `plugins/imageformats/qpdf.dll`.
+
+The package still contains the Qt WebEngine runtime, Qt Schannel and CPython OpenSSL 3.5.10 runtime. The optional Qt OpenSSL backend remains absent. This is a package-scope result, not a complete native dependency map.
+
+### Before / after delta
+
+| Measure | PR #246 artifact | PR #248 artifact |
+|---|---:|---:|
+| ZIP size | 335,755,581 bytes | 331,551,966 bytes |
+| ZIP entries | 441 | 439 |
+| Manifest payload records | 440 | 438 |
+| Separate PDF package | Present | Absent |
+| `Qt6Pdf.dll` | Present | Absent |
+| `qpdf.dll` | Present | Absent |
+
+ZIP size reduction: 4,203,615 bytes. This compares two CI review artifacts built with the same CPython 3.14.11 baseline and is not a reproducible-build benchmark.
+
+The new artifact is built from the PR merge ref, not a workflow run on final main. The relevant Windows workflow, pyproject, Qt audit, desktop source, build manifest, TLS preparation script, tests and installer files were blob-compared and were identical between the artifact source tree and final main.
+
+**Gate 0 remains OPEN.** This optimization does not resolve Qt LGPL-vs-Commercial, WebEngine/Chromium notices, OpenSSL notices, the complete SBOM or Inno Setup rights. Only HookStorm and Pluggy license texts were found in the app bundle; no public installer or legal clearance is established.
+
