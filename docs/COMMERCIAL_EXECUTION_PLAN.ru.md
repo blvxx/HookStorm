@@ -375,3 +375,18 @@ Gate 0 по-прежнему требует полного SBOM и third-party n
 - SBOM помечен как partial/incomplete, это не полный native dependency SBOM и не юридическое заключение. Gate 0 остаётся открытым.
 - Main CI [run 48319244000](https://github.com/blvxx/HookStorm/actions/runs/48319244000) на момент документационного snapshot имеет 6/7 успехов, последняя macOS job ожидает запуска.
 
+
+
+### 9 декабря 2026 года — PR #254: карта компонентов Qt / PySide / Shiboken проверена на final main
+
+- [PR #254](https://github.com/blvxx/HookStorm/pull/254) объединён в `main` коммитом `47bd1d1cafc0f0b58050b98e358c5949107a5ff1`. Добавлены exact SHA-256 + byte-size сопоставления файлов установленного Python-дистрибутива с файлами Windows bundle, а также JSON/Markdown карта Qt/PySide/Shiboken.
+- Все 7 стандартных PR CI jobs прошли в [run 48329263896](https://github.com/blvxx/HookStorm/actions/runs/48329263896); PR Windows Desktop Build прошёл в [run 48329263980](https://github.com/blvxx/HookStorm/actions/runs/48329263980).
+- Windows Desktop Build на final main [run 48331922519](https://github.com/blvxx/HookStorm/actions/runs/48331922519) прошёл на точном SHA `47bd1d1cafc0f0b58050b98e358c5949107a5ff1`.
+- Final-main artifact ID `16299566966`, ZIP размер 331,616,065 байт, SHA-256 `e589c99027d7ec635120204b532dfb0e61c6dfbc451a2f03a9a13788e506ae5e`. Manifest указывает `refs/heads/main` и точный SHA; все 438 payload-файлов совпали с manifest по размеру и SHA-256.
+- CycloneDX 1.6 содержит 464 компонента и 107 dependency relationships, но остаётся partial/incomplete, не полным native dependency SBOM и не лицензионным заключением.
+- Qt/Shiboken component map содержит 308 записей (302 PySide6, 6 Shiboken6) и покрывает все 308 выбранных путей manifest. У 307/308 файлов есть exact installed-distribution hash+size match: 301 однозначное совпадение, 6 неоднозначных candidate lists и 1 файл без совпадения — сгенерированный `qt.conf`. Абсолютные пути runner не записываются.
+- У всех 308 файлов license status остаётся `unresolved`; license coverage — `incomplete`, native dependency coverage — `partial`. Неоднозначные совпадения не выбираются автоматически; PE static-import candidates не раскрывают динамические загрузки.
+- PyPI указывает для Windows x86-64 wheel PySide6-Essentials 6.12.1 статус provenance "Without provenance". В [Qt 6.12 SBOM documentation](https://doc.qt.io/qt-6.12/sbom.html) описаны version/platform/build-matched SBOM в каталоге Qt `sbom/` или генерация через `-sbom`; в проверенном HookStorm artifact upstream Qt SBOM не найден.
+- Это трассировка состава bundle, а не выбор LGPL route, подтверждение Qt Commercial entitlement, полных WebEngine/Chromium notices или Inno Setup clearance.
+
+Инженерная подзадача component map реализована и CI-verified на final main. **Gate 0 остаётся открытым**: необходимы точные upstream Qt/WebEngine SBOM и notices, разрешение лицензии каждого компонента, OpenSSL/CPython notices и provenance, Qt LGPL-versus-Commercial decision, Inno Setup production-use decision и clean-profile Windows lifecycle acceptance. Main CI [run 48331922667](https://github.com/blvxx/HookStorm/actions/runs/48331922667) имеет 6 успешных jobs; macOS/Python 3.12 ожидает запуска на момент этого snapshot.

@@ -354,3 +354,18 @@ The next commercial action remains the independent Gate 1 user-validation experi
 - The SBOM explicitly marks coverage partial/incomplete; it is not a complete native dependency SBOM or legal opinion. Gate 0 remains OPEN.
 - Main CI [run 48319244000](https://github.com/blvxx/HookStorm/actions/runs/48319244000) has 6/7 successful jobs at this documentation snapshot, with the final macOS job queued.
 
+
+
+## 18. Verified Qt / Shiboken component map — PR #254 — 9 December 2026
+
+- [PR #254](https://github.com/blvxx/HookStorm/pull/254) merged into `main` as `47bd1d1cafc0f0b58050b98e358c5949107a5ff1`. It adds exact SHA-256 + byte-size provenance matches from installed distributions to bundled files, plus JSON/Markdown component maps for all manifest paths under `PySide6/` and `shiboken6/`.
+- PR standard CI passed 7/7 in [run 48329263896](https://github.com/blvxx/HookStorm/actions/runs/48329263896); its Windows Desktop Build passed in [run 48329263980](https://github.com/blvxx/HookStorm/actions/runs/48329263980).
+- The Windows Desktop Build on final main [run 48331922519](https://github.com/blvxx/HookStorm/actions/runs/48331922519) passed on exact SHA `47bd1d1cafc0f0b58050b98e358c5949107a5ff1`.
+- Final-main artifact ID `16299566966`, ZIP size 331,616,065 bytes, SHA-256 `e589c99027d7ec635120204b532dfb0e61c6dfbc451a2f03a9a13788e506ae5e`. Manifest source is `refs/heads/main` at the exact commit; all 438 payload files match manifest size and SHA-256.
+- CycloneDX 1.6 contains 464 components and 107 dependency relationships; it remains a partial/incomplete inventory, not a complete native dependency SBOM or license opinion.
+- The Qt/Shiboken map contains 308 entries (302 PySide6, 6 Shiboken6), matching all 308 selected manifest paths. 307/308 have exact installed-distribution SHA-256 + byte-size matches: 301 uniquely matched, 6 with multiple exact candidates and 1 unmatched generated `qt.conf`. It records no absolute runner paths.
+- Every file-level license state remains `unresolved`; license coverage is `incomplete` and native dependency coverage `partial`. Multiple source matches are not silently resolved; static PE import candidates do not prove dynamic dependencies.
+- PyPI currently labels the PySide6-Essentials 6.12.1 Windows x86-64 wheel provenance as "Without provenance". Qt's [6.12 SBOM documentation](https://doc.qt.io/qt-6.12/sbom.html) describes version/platform/build-matched SBOMs installed under the Qt `sbom/` directory or generated with `-sbom`; the inspected HookStorm artifact does not contain such an upstream Qt SBOM.
+- The map is engineering traceability only. It does not select an LGPL-compliant Qt route or prove a commercial Qt entitlement, bundled notices, WebEngine/Chromium obligations or Inno Setup clearance.
+
+The Windows artifact subtask is implemented and CI-verified on final main. **Gate 0 remains OPEN** pending exact upstream Qt/WebEngine SBOM and notices, per-file license resolution, OpenSSL/CPython notices and provenance, Qt LGPL-versus-Commercial route, Inno Setup production-use decision, and clean-profile Windows lifecycle acceptance. Main standard CI run [48331922667](https://github.com/blvxx/HookStorm/actions/runs/48331922667) has six successful jobs; macOS/Python 3.12 remains queued at this documentation snapshot.
