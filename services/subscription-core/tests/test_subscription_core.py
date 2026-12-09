@@ -210,6 +210,250 @@ class SubscriptionStoreTests(unittest.TestCase):
                     payload_sha256="a" * 64,
                 )
 
+    def test_existing_database_gains_conflict_table_without_losing_state(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "billing.sqlite3"
+            original = subscription(status=SubscriptionStatus.ACTIVE, plan_id="team")
+
+            with SQLiteSubscriptionStore(database) as existing:
+                first = existing.apply_provider_event(
+                    event("evt_existing_schema", original)
+                )
+                self.assertEqual(first.status, ApplyStatus.APPLIED)
+                existing._connection.execute("DROP TABLE event_conflicts")
+
+            with SQLiteSubscriptionStore(database) as upgraded:
+                table = upgraded._connection.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
+                    ("event_conflicts",),
+                ).fetchone()
+                self.assertIsNotNone(table)
+                self.assertEqual(
+                    upgraded.get_subscription("acct_01", "hookstorm-control-plane"),
+                    original,
+                )
+                replay = ProviderEvent(
+                    provider=original.provider,
+                    event_id="evt_existing_schema",
+                    event_type="subscription.updated",
+                    subscription=subscription(status=SubscriptionStatus.ACTIVE, plan_id="pro"),
+                    signature_verified=True,
+                    received_at=NOW,
+                    payload_sha256="b" * 64,
+                )
+                result = upgraded.apply_provider_event(replay)
+                self.assertEqual(result.status, ApplyStatus.AMBIGUOUS)
+                self.assertEqual(
+                    upgraded.get_subscription("acct_01", "hookstorm-control-plane"),
+                    original,
+                )
+
+    def test_conflicting_duplicate_event_payload_is_ambiguous_and_does_not_apply(self) -> None:
+        original = subscription(status=SubscriptionStatus.ACTIVE, plan_id="team")
+        first = self.store.apply_provider_event(event("evt_conflict", original))
+        conflicting = ProviderEvent(
+            provider=original.provider,
+            event_id="evt_conflict",
+            event_type="subscription.updated",
+            subscription=subscription(status=SubscriptionStatus.ACTIVE, plan_id="pro"),
+            signature_verified=True,
+            received_at=NOW,
+            payload_sha256="b" * 64,
+        )
+
+        result = self.store.apply_provider_event(conflicting)
+
+        self.assertEqual(first.status, ApplyStatus.APPLIED)
+        self.assertEqual(result.status, ApplyStatus.AMBIGUOUS)
+        stored = self.store.get_subscription("acct_01", "hookstorm-control-plane")
+        self.assertEqual(stored, original)
+        outcome = self.store._connection.execute(
+            "SELECT outcome FROM processed_events WHERE provider = ? AND event_id = ?",
+            (original.provider, "evt_conflict"),
+        ).fetchone()
+        self.assertEqual(outcome["outcome"], "ambiguous")
+
+        replayed_original = self.store.apply_provider_event(event("evt_conflict", original))
+        self.assertEqual(replayed_original.status, ApplyStatus.AMBIGUOUS)
+        replayed_outcome = self.store._connection.execute(
+            "SELECT outcome FROM processed_events WHERE provider = ? AND event_id = ?",
+            (original.provider, "evt_conflict"),
+        ).fetchone()
+        self.assertEqual(replayed_outcome["outcome"], "ambiguous")
+
+        conflict = self.store._connection.execute(
+            """
+            SELECT event_type, payload_sha256
+            FROM event_conflicts
+            WHERE provider = ? AND event_id = ?
+            """,
+            (original.provider, "evt_conflict"),
+        ).fetchone()
+        self.assertEqual(conflict["event_type"], "subscription.updated")
+        self.assertEqual(conflict["payload_sha256"], "b" * 64)
+
+    def test_duplicate_without_payload_fingerprint_is_ambiguous(self) -> None:
+        original = subscription(status=SubscriptionStatus.ACTIVE, plan_id="team")
+        first = ProviderEvent(
+            provider=original.provider,
+            event_id="evt_missing_fingerprint",
+            event_type="subscription.updated",
+            subscription=original,
+            signature_verified=True,
+            received_at=NOW,
+            payload_sha256=None,
+        )
+        self.assertEqual(self.store.apply_provider_event(first).status, ApplyStatus.APPLIED)
+
+        replay = ProviderEvent(
+            provider=original.provider,
+            event_id="evt_missing_fingerprint",
+            event_type="subscription.updated",
+            subscription=subscription(status=SubscriptionStatus.ACTIVE, plan_id="pro"),
+            signature_verified=True,
+            received_at=NOW,
+            payload_sha256=None,
+        )
+        result = self.store.apply_provider_event(replay)
+
+        self.assertEqual(result.status, ApplyStatus.AMBIGUOUS)
+        self.assertEqual(
+            self.store.get_subscription("acct_01", "hookstorm-control-plane"),
+            original,
+        )
+        outcome = self.store._connection.execute(
+            "SELECT outcome FROM processed_events WHERE provider = ? AND event_id = ?",
+            (original.provider, "evt_missing_fingerprint"),
+        ).fetchone()
+        self.assertEqual(outcome["outcome"], "ambiguous")
+        conflict = self.store._connection.execute(
+            """
+            SELECT payload_sha256
+            FROM event_conflicts
+            WHERE provider = ? AND event_id = ?
+            """,
+            (original.provider, "evt_missing_fingerprint"),
+        ).fetchone()
+        self.assertIsNone(conflict["payload_sha256"])
+
+    def test_later_conflicting_replays_are_retained_without_applying_snapshots(self) -> None:
+        original = subscription(status=SubscriptionStatus.ACTIVE, plan_id="team")
+        self.store.apply_provider_event(event("evt_multiple_conflicts", original))
+
+        first_conflict = ProviderEvent(
+            provider=original.provider,
+            event_id="evt_multiple_conflicts",
+            event_type="subscription.updated",
+            subscription=subscription(status=SubscriptionStatus.ACTIVE, plan_id="pro"),
+            signature_verified=True,
+            received_at=NOW,
+            payload_sha256="b" * 64,
+        )
+        second_conflict = ProviderEvent(
+            provider=original.provider,
+            event_id="evt_multiple_conflicts",
+            event_type="subscription.deleted",
+            subscription=subscription(status=SubscriptionStatus.CANCELED, plan_id="team"),
+            signature_verified=True,
+            received_at=NOW + timedelta(seconds=1),
+            payload_sha256="c" * 64,
+        )
+
+        self.assertEqual(
+            self.store.apply_provider_event(first_conflict).status,
+            ApplyStatus.AMBIGUOUS,
+        )
+        self.assertEqual(
+            self.store.apply_provider_event(second_conflict).status,
+            ApplyStatus.AMBIGUOUS,
+        )
+        self.assertEqual(
+            self.store.get_subscription("acct_01", "hookstorm-control-plane"),
+            original,
+        )
+        conflict_count = self.store._connection.execute(
+            """
+            SELECT COUNT(*) AS count
+            FROM event_conflicts
+            WHERE provider = ? AND event_id = ?
+            """,
+            (original.provider, "evt_multiple_conflicts"),
+        ).fetchone()
+        self.assertEqual(conflict_count["count"], 2)
+
+    def test_conflicting_duplicate_event_type_is_ambiguous(self) -> None:
+        original = subscription()
+        self.store.apply_provider_event(event("evt_type_conflict", original))
+        conflicting = ProviderEvent(
+            provider=original.provider,
+            event_id="evt_type_conflict",
+            event_type="subscription.deleted",
+            subscription=subscription(status=SubscriptionStatus.CANCELED),
+            signature_verified=True,
+            received_at=NOW,
+            payload_sha256="a" * 64,
+        )
+
+        result = self.store.apply_provider_event(conflicting)
+
+        self.assertEqual(result.status, ApplyStatus.AMBIGUOUS)
+        stored = self.store.get_subscription("acct_01", "hookstorm-control-plane")
+        self.assertEqual(stored, original)
+        conflict = self.store._connection.execute(
+            """
+            SELECT event_type, payload_sha256
+            FROM event_conflicts
+            WHERE provider = ? AND event_id = ?
+            """,
+            (original.provider, "evt_type_conflict"),
+        ).fetchone()
+        self.assertEqual(conflict["event_type"], "subscription.deleted")
+        self.assertEqual(conflict["payload_sha256"], "a" * 64)
+
+    def test_event_conflict_remains_ambiguous_after_reopening_store(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "billing.sqlite3"
+            original = subscription()
+            conflicting = ProviderEvent(
+                provider=original.provider,
+                event_id="evt_reopen_conflict",
+                event_type="subscription.updated",
+                subscription=subscription(plan_id="pro"),
+                signature_verified=True,
+                received_at=NOW,
+                payload_sha256="b" * 64,
+            )
+
+            with SQLiteSubscriptionStore(database) as store:
+                first = store.apply_provider_event(
+                    event("evt_reopen_conflict", original)
+                )
+                conflict = store.apply_provider_event(conflicting)
+                self.assertEqual(first.status, ApplyStatus.APPLIED)
+                self.assertEqual(conflict.status, ApplyStatus.AMBIGUOUS)
+
+            with SQLiteSubscriptionStore(database) as reopened:
+                original_replay = reopened.apply_provider_event(
+                    event("evt_reopen_conflict", original)
+                )
+                conflict_replay = reopened.apply_provider_event(conflicting)
+
+                self.assertEqual(original_replay.status, ApplyStatus.AMBIGUOUS)
+                self.assertEqual(conflict_replay.status, ApplyStatus.AMBIGUOUS)
+                self.assertEqual(
+                    reopened.get_subscription("acct_01", "hookstorm-control-plane"),
+                    original,
+                )
+                conflict_count = reopened._connection.execute(
+                    """
+                    SELECT COUNT(*) AS count
+                    FROM event_conflicts
+                    WHERE provider = ? AND event_id = ?
+                    """,
+                    (original.provider, "evt_reopen_conflict"),
+                ).fetchone()
+                self.assertEqual(conflict_count["count"], 2)
+
     def test_duplicate_provider_event_is_idempotent(self) -> None:
         first = self.store.apply_provider_event(event("evt_duplicate", subscription()))
         second = self.store.apply_provider_event(event("evt_duplicate", subscription()))
@@ -271,6 +515,14 @@ class SubscriptionStoreTests(unittest.TestCase):
                 self.assertNotIn("payload", columns)
                 self.assertNotIn("raw_body", columns)
                 self.assertIn("payload_sha256", columns)
+
+                conflict_columns = {
+                    row[1] for row in connection.execute("PRAGMA table_info(event_conflicts)")
+                }
+                self.assertIn("event_type", conflict_columns)
+                self.assertIn("payload_sha256", conflict_columns)
+                self.assertNotIn("payload", conflict_columns)
+                self.assertNotIn("raw_body", conflict_columns)
             finally:
                 connection.close()
 

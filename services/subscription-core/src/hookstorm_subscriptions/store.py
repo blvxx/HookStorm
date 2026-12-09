@@ -41,6 +41,19 @@ CREATE TABLE IF NOT EXISTS processed_events (
     processed_at TEXT NOT NULL,
     PRIMARY KEY (provider, event_id)
 );
+
+CREATE TABLE IF NOT EXISTS event_conflicts (
+    conflict_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    provider TEXT NOT NULL,
+    event_id TEXT NOT NULL,
+    event_type TEXT NOT NULL,
+    received_at TEXT NOT NULL,
+    payload_sha256 TEXT,
+    recorded_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_event_conflicts_provider_event
+    ON event_conflicts (provider, event_id);
 """
 
 
@@ -118,8 +131,73 @@ class SQLiteSubscriptionStore:
                 ).rowcount
 
                 if inserted == 0:
+                    existing_event = self._connection.execute(
+                        """
+                        SELECT event_type, payload_sha256, outcome
+                        FROM processed_events
+                        WHERE provider = ? AND event_id = ?
+                        """,
+                        (event.provider, event.event_id),
+                    ).fetchone()
+                    if existing_event is None:
+                        raise RuntimeError("duplicate event receipt disappeared inside transaction")
+
+                    same_fingerprint = (
+                        existing_event["payload_sha256"] is not None
+                        and event.payload_sha256 is not None
+                        and existing_event["payload_sha256"] == event.payload_sha256
+                    )
+                    same_metadata = (
+                        existing_event["event_type"] == event.event_type
+                        and same_fingerprint
+                    )
+                    if not same_metadata:
+                        self._connection.execute(
+                            """
+                            INSERT INTO event_conflicts (
+                                provider, event_id, event_type, received_at,
+                                payload_sha256, recorded_at
+                            ) VALUES (?, ?, ?, ?, ?, ?)
+                            """,
+                            (
+                                event.provider,
+                                event.event_id,
+                                event.event_type,
+                                _dump_datetime(event.received_at),
+                                event.payload_sha256,
+                                datetime.now(UTC).isoformat(),
+                            ),
+                        )
+                        self._connection.execute(
+                            """
+                            UPDATE processed_events
+                            SET outcome = ?, processed_at = ?
+                            WHERE provider = ? AND event_id = ?
+                            """,
+                            (
+                                "ambiguous",
+                                datetime.now(UTC).isoformat(),
+                                event.provider,
+                                event.event_id,
+                            ),
+                        )
+                        self._connection.execute("COMMIT")
+                        return _result(
+                            event,
+                            ApplyStatus.AMBIGUOUS,
+                            "Event ID was already recorded with different metadata or payload fingerprint; snapshot was not changed.",
+                        )
+
+                    if existing_event["outcome"] == "ambiguous":
+                        self._connection.execute("COMMIT")
+                        return _result(
+                            event,
+                            ApplyStatus.AMBIGUOUS,
+                            "Event ID has a recorded conflict and remains ambiguous until upstream reconciliation.",
+                        )
+
                     self._connection.execute("COMMIT")
-                    return _result(event, ApplyStatus.DUPLICATE, "Event was already processed.")
+                    return _result(event, ApplyStatus.DUPLICATE, "Matching event was already processed.")
 
                 current_row = self._connection.execute(
                     """

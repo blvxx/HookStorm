@@ -29,7 +29,8 @@ The first domain increment is intentionally local-only and provider-neutral:
 - Proposed Pro / Team / Enterprise plan-to-feature map, with no prices or provider IDs.
 - Server-side entitlement evaluation; unknown plans/features, missing billing-period start/end boundaries and future-dated period starts fail closed.
 - SQLite subscription snapshots and provider event receipts.
-- Deduplication key: provider + event ID.
+- Deduplication key: provider + event ID. A repeat with matching event type and a non-null, matching payload fingerprint is a duplicate; a conflicting event type/fingerprint or missing fingerprint is ambiguous.
+- Conflicting duplicate deliveries are retained in a separate metadata-only `event_conflicts` receipt table; raw webhook bodies are never stored, and the conflicting snapshot is not applied. A duplicate cannot be confirmed without a non-null fingerprint. Once an event ID is ambiguous, every replay remains ambiguous until a separate upstream reconciliation workflow resolves the conflict.
 - Stale provider snapshots cannot overwrite newer subscription state.
 - Different snapshots with the same provider timestamp are marked ambiguous rather than guessed.
 - Only allowlisted identifiers and event metadata are persisted; raw webhook bodies are not accepted.
@@ -123,7 +124,7 @@ The integration sequence must be:
 3. Verify the provider signature and timestamp using the provider's recommended SDK or a reviewed implementation.
 4. Extract a provider event ID and a normalized subscription snapshot; do not persist the raw event body.
 5. Authenticate/map the provider customer or checkout reference to an existing internal account. Do not trust a client-supplied account ID.
-6. Store the event ID and normalized snapshot atomically. Duplicate events are no-ops.
+6. Store the event ID and normalized snapshot atomically. Matching duplicates are no-ops; an event ID previously marked ambiguous must remain ambiguous on replay until explicit upstream reconciliation.
 7. Ignore provably stale snapshots. If equal timestamps contain conflicting states, fetch/reconcile the provider's latest state rather than guessing.
 8. Return an acknowledgement promptly after durable acceptance; perform any expensive downstream work asynchronously.
 9. Reconcile subscriptions periodically against the provider API once a real adapter and operational process exist.
@@ -203,7 +204,7 @@ Before a sandbox or production provider adapter can be released:
 - dedicated webhook secret storage and rotation;
 - signature verification against raw bytes and timestamp/replay protection;
 - request-size and content-type limits;
-- idempotent event inbox with durable acceptance;
+- idempotent event inbox with durable acceptance; same-ID deliveries with conflicting event type or payload fingerprints must be marked ambiguous and must not apply a second snapshot;
 - stale-event and ambiguous-event reconciliation;
 - provider API timeouts, retry/backoff and rate limits;
 - secret redaction, no payment-card data storage, no raw webhook retention by default;
