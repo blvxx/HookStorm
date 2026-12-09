@@ -57,7 +57,6 @@ def _distribution_paths(
     return [distribution]
 
 
-
 def _smoke_commit_then_drop(
     cli: Path,
     project_root: Path,
@@ -202,6 +201,7 @@ def _smoke_commit_then_drop(
         server.server_close()
         thread.join(timeout=3)
         receiver["BUSINESS_DB"].close()
+
 
 def _smoke_distribution(distribution: Path) -> None:
     with tempfile.TemporaryDirectory(prefix="hookstorm-package-smoke-") as temporary:
