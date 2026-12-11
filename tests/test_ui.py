@@ -2285,6 +2285,7 @@ def test_local_ui_has_beginner_guide_faq_and_responsive_run_layout(ui_server) ->
     assert '"Frequently asked questions": "Частые вопросы"' in html
     assert '"Run safe demo": "Запустить безопасное демо"' in html
 
+
 def test_local_ui_typography_and_responsive_app_layout_are_preserved(ui_server) -> None:
     _, base_url = ui_server
     with urlopen(base_url + "/", timeout=5) as response:
