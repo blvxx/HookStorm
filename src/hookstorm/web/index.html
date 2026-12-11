@@ -3982,7 +3982,17 @@ $("scenario-create-form").addEventListener("submit", async (event) => {
           headers: {"Content-Type": "application/json", "X-HookStorm-Request": "1"},
           body: JSON.stringify(body)
         });
-        scenarioCreateStatus("Saved " + created.scenario.events + " event(s) to " + created.scenario.file + ". The scenario is ready to run against your local receiver.", "success");
+        if (created.scenario.name_adjusted) {
+          $("scenario-builder-name").value = created.scenario.name;
+          scenarioCreateStatus(
+            activeLanguage === "ru"
+              ? "Сценарий с таким названием уже существует. Новая копия сохранена под именем «" + created.scenario.name + "»."
+              : "A scenario with that name already exists. This copy was saved as \"" + created.scenario.name + "\".",
+            "success"
+          );
+        } else {
+          scenarioCreateStatus("Saved " + created.scenario.events + " event(s) to " + created.scenario.file + ". The scenario is ready to run against your local receiver.", "success");
+        }
         await refreshAll();
         scenarioSelect.value = created.scenario.file;
         updateRunButton();

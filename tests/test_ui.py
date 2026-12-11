@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import shutil
 import socket
+import socket
 import subprocess
 import threading
 import time
@@ -642,10 +643,27 @@ def test_local_ui_creates_valid_scenario_and_prevents_overwrite(ui_server, tmp_p
     assert scenario["retry"]["max_attempts"] == 2
     assert scenario["retry"]["backoff_ms"] == 25
 
-    with pytest.raises(HTTPError) as error:
-        urlopen(request(), timeout=5)
-    assert error.value.code == 409
-    assert len(list(tmp_path.glob("*.yaml"))) == 1
+    original_path = tmp_path / "generated-order-scenario.yaml"
+    original_bytes = original_path.read_bytes()
+    with urlopen(request(), timeout=5) as response:
+        assert response.status == 201
+        second_created = json.loads(response.read().decode("utf-8"))["scenario"]
+
+    assert second_created["valid"] is True
+    assert second_created["name_adjusted"] is True
+    assert second_created["name"] == "Generated order scenario (copy 2)"
+    assert second_created["file"] == "generated-order-scenario-copy-2.yaml"
+    assert original_path.read_bytes() == original_bytes
+    second_scenario = load_scenario(tmp_path / second_created["file"])
+    assert second_scenario["name"] == "Generated order scenario (copy 2)"
+    assert len(list(tmp_path.glob("*.yaml"))) == 2
+
+    with urlopen(request(), timeout=5) as response:
+        third_created = json.loads(response.read().decode("utf-8"))["scenario"]
+    assert third_created["name"] == "Generated order scenario (copy 3)"
+    assert third_created["file"] == "generated-order-scenario-copy-3.yaml"
+    assert original_path.read_bytes() == original_bytes
+    assert len(list(tmp_path.glob("*.yaml"))) == 3
 
 
 def test_local_ui_creates_signature_and_business_state_verification_scenario(ui_server, tmp_path) -> None:

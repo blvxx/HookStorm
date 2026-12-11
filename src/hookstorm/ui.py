@@ -871,18 +871,49 @@ def create_server(
                         "yaml": serialized,
                     })
                     return
+                original_name = validated["name"]
                 created_file = False
-                try:
-                    with scenario_file.open("x", encoding="utf-8", newline="\n") as stream:
-                        created_file = True
-                        stream.write(serialized)
-                except FileExistsError:
-                    self._json(409, {"error": "A scenario with this name already exists. Choose a different name."})
-                    return
-                except OSError:
-                    if created_file:
-                        scenario_file.unlink(missing_ok=True)
-                    self._json(500, {"error": "HookStorm could not write the scenario file in the configured directory."})
+                saved = None
+                for copy_number in range(1, 10_002):
+                    if copy_number == 1:
+                        candidate_name = original_name
+                        candidate_slug = slug
+                    else:
+                        name_suffix = f" (copy {copy_number})"
+                        candidate_name = (
+                            original_name[: 120 - len(name_suffix)].rstrip() + name_suffix
+                        )
+                        slug_suffix = f"-copy-{copy_number}"
+                        candidate_slug = (
+                            slug[: 48 - len(slug_suffix)].rstrip("-") + slug_suffix
+                        )
+                    candidate_document = dict(validated)
+                    candidate_document["name"] = candidate_name
+                    try:
+                        candidate_validated = validate_scenario(candidate_document)
+                        candidate_yaml = yaml.safe_dump(
+                            candidate_validated,
+                            allow_unicode=True,
+                            sort_keys=False,
+                            default_flow_style=False,
+                        )
+                        candidate_file = scenario_root / f"{candidate_slug}.yaml"
+                        with candidate_file.open("x", encoding="utf-8", newline="\n") as stream:
+                            created_file = True
+                            stream.write(candidate_yaml)
+                        scenario_file = candidate_file
+                        serialized = candidate_yaml
+                        saved = candidate_validated
+                        break
+                    except FileExistsError:
+                        continue
+                    except OSError:
+                        if created_file:
+                            candidate_file.unlink(missing_ok=True)
+                        self._json(500, {"error": "HookStorm could not write the scenario file in the configured directory."})
+                        return
+                else:
+                    self._json(409, {"error": "Could not allocate a unique scenario name after 10000 attempts."})
                     return
                 try:
                     saved = load_scenario(scenario_file)
@@ -895,6 +926,7 @@ def create_server(
                     "scenario": {
                         "file": scenario_file.name,
                         "name": saved["name"],
+                        "name_adjusted": saved["name"] != original_name,
                         "events": len(saved["events"]),
                         "valid": True,
                     }
