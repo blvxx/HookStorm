@@ -1,11 +1,14 @@
 """Tests for the optional desktop shell's platform data paths."""
 
+import json
 import re
 import threading
 import tomllib
 from pathlib import Path
+from urllib.request import urlopen
 
 from hookstorm.desktop import _LocalServerThread, _safe_download_filename, user_data_directory
+from hookstorm.ui import create_server
 
 
 def test_windows_installer_fallback_version_matches_project_version() -> None:
@@ -225,3 +228,35 @@ def test_local_server_thread_cannot_restart_after_shutdown() -> None:
     assert not managed.ensure_running()
     assert not managed.is_running
     assert server.close_calls == 1
+
+
+def test_local_server_supervisor_recovers_same_loopback_listener(tmp_path: Path) -> None:
+    server = create_server(
+        scenarios_dir=tmp_path,
+        history_db=tmp_path / "history.sqlite3",
+        evidence_dir=tmp_path,
+        port=0,
+    )
+    managed = _LocalServerThread(server, join_timeout=2)
+    health_url = f"http://127.0.0.1:{server.server_port}/api/health"
+
+    try:
+        managed.start()
+        with urlopen(health_url, timeout=2) as response:
+            first_health = json.loads(response.read())
+        assert first_health["ok"] is True
+
+        first_thread = managed._thread
+        assert first_thread is not None
+        server.shutdown()
+        first_thread.join(timeout=2)
+        assert not first_thread.is_alive()
+
+        assert managed.ensure_running()
+        with urlopen(health_url, timeout=2) as response:
+            recovered_health = json.loads(response.read())
+        assert recovered_health["ok"] is True
+        assert recovered_health["loopback_only"] is True
+        assert managed.is_running
+    finally:
+        managed.stop()
