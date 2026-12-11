@@ -166,7 +166,13 @@ def run_desktop(*, smoke_test: bool = False) -> int:
         from PySide6.QtCore import QStandardPaths, QTimer, QUrl
         from PySide6.QtWebEngineCore import QWebEngineDownloadRequest
         from PySide6.QtWebEngineWidgets import QWebEngineView
-        from PySide6.QtWidgets import QApplication, QFileDialog, QMainWindow, QPushButton, QStatusBar
+        from PySide6.QtWidgets import (
+            QApplication,
+            QFileDialog,
+            QMainWindow,
+            QPushButton,
+            QStatusBar,
+        )
     except ImportError:
         print(
             'The desktop interface requires the optional dependency. '
