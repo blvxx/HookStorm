@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-import dev_check
 from pathlib import Path
 from types import SimpleNamespace
+
+import dev_check
 
 
 def test_run_pipeline_executes_all_stages_in_order(monkeypatch, tmp_path: Path) -> None:
