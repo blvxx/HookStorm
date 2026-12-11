@@ -18,12 +18,13 @@ source .venv/bin/activate
 python -m pip install -e '.[dev]'
 ~~~
 
-Before submitting a pull request:
+Before submitting a pull request, run the same local quality gate used by CI:
 
 ~~~bash
-ruff check .
-pytest
+python dev_check.py
 ~~~
+
+The command runs Ruff, the full pytest suite, wheel and source-distribution builds, Twine metadata validation, and installed-artifact smoke tests. It stops at the first failed stage.
 
 ## Pull requests
 

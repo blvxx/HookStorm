@@ -33,6 +33,14 @@ hookstorm ui --scenarios-dir examples --port 9000 --open-browser
 
 Stop the server with Ctrl+C.
 
+## Built-in safe demo and help
+
+The start page's **Run safe demo** control does not use the receiver URL from the form. It runs a fixed synthetic scenario against a short-lived receiver bound to `127.0.0.1` on an ephemeral port. The demo receiver deliberately returns HTTP 503 on the first attempt for each delivery, then accepts the retry. It is stopped in a `finally` cleanup path after the scenario finishes. The saved result appears in the ordinary local run history and uses the same HTML, JSON, and JUnit report downloads as other runs.
+
+The demo API accepts an empty JSON object only. It does not accept a caller-supplied target, payload, provider, or secret. The existing loopback Host/Origin checks and request marker remain required. This is a product walkthrough, not evidence that a user's receiver or business logic is correct.
+
+The **Help** page includes a five-step beginner guide and FAQ. The guide separates the no-setup demo from testing a user's own receiver, explains the meaning of retries and duplicates, and calls out that MCP is optional for ordinary scenario execution.
+
 ## What the first version includes
 
 - A list of valid YAML scenarios from one configured directory.
