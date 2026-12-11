@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import socket
 import subprocess
 import threading
 import time
@@ -641,10 +642,27 @@ def test_local_ui_creates_valid_scenario_and_prevents_overwrite(ui_server, tmp_p
     assert scenario["retry"]["max_attempts"] == 2
     assert scenario["retry"]["backoff_ms"] == 25
 
-    with pytest.raises(HTTPError) as error:
-        urlopen(request(), timeout=5)
-    assert error.value.code == 409
-    assert len(list(tmp_path.glob("*.yaml"))) == 1
+    original_path = tmp_path / "generated-order-scenario.yaml"
+    original_bytes = original_path.read_bytes()
+    with urlopen(request(), timeout=5) as response:
+        assert response.status == 201
+        second_created = json.loads(response.read().decode("utf-8"))["scenario"]
+
+    assert second_created["valid"] is True
+    assert second_created["name_adjusted"] is True
+    assert second_created["name"] == "Generated order scenario (copy 2)"
+    assert second_created["file"] == "generated-order-scenario-copy-2.yaml"
+    assert original_path.read_bytes() == original_bytes
+    second_scenario = load_scenario(tmp_path / second_created["file"])
+    assert second_scenario["name"] == "Generated order scenario (copy 2)"
+    assert len(list(tmp_path.glob("*.yaml"))) == 2
+
+    with urlopen(request(), timeout=5) as response:
+        third_created = json.loads(response.read().decode("utf-8"))["scenario"]
+    assert third_created["name"] == "Generated order scenario (copy 3)"
+    assert third_created["file"] == "generated-order-scenario-copy-3.yaml"
+    assert original_path.read_bytes() == original_bytes
+    assert len(list(tmp_path.glob("*.yaml"))) == 3
 
 
 def test_local_ui_creates_signature_and_business_state_verification_scenario(ui_server, tmp_path) -> None:
@@ -1151,6 +1169,85 @@ def test_local_ui_exposes_live_attempt_progress_during_retry(ui_server, tmp_path
     assert final_progress["state"] == "completed"
     assert final_progress["attempt_count"] == 2
     assert final_progress["completed_deliveries"] == 1
+
+
+def test_managed_demo_receiver_starts_runs_and_stops_with_the_local_ui(ui_server, tmp_path):
+    _write_scenario(tmp_path)
+    server, base_url = ui_server
+    origin = f"http://127.0.0.1:{server.server_port}"
+
+    with urlopen(base_url + "/api/demo-receiver", timeout=5) as response:
+        assert json.loads(response.read().decode("utf-8")) == {"running": False}
+
+    with urlopen(
+        _scenario_request(base_url, origin, "/api/demo-receiver/start", {}),
+        timeout=5,
+    ) as response:
+        started = json.loads(response.read().decode("utf-8"))
+    assert started["running"] is True
+    assert started["host"] == "127.0.0.1"
+    assert started["port"] > 0
+    assert started["target"] == f"http://127.0.0.1:{started['port']}/webhook"
+
+    with urlopen(
+        _scenario_request(
+            base_url,
+            origin,
+            "/api/preflight",
+            {"scenario": "local.yaml", "target": started["target"]},
+        ),
+        timeout=5,
+    ) as response:
+        preflight = json.loads(response.read().decode("utf-8"))
+    assert preflight["ready"] is True
+    assert preflight["reachable"] is True
+
+    with urlopen(
+        _scenario_request(
+            base_url,
+            origin,
+            "/api/runs",
+            {"scenario": "local.yaml", "target": started["target"]},
+        ),
+        timeout=10,
+    ) as response:
+        run = json.loads(response.read().decode("utf-8"))["run"]
+    assert run["summary"]["success"] is True
+
+    state_request = Request(
+        started["target"].rsplit("/webhook", 1)[0] + "/__hookstorm/state",
+        headers={"X-HookStorm-Run": run["run_id"]},
+    )
+    with urlopen(state_request, timeout=5) as response:
+        state = json.loads(response.read().decode("utf-8"))
+    assert state["processed_events"] == 1
+
+    with urlopen(
+        _scenario_request(base_url, origin, "/api/demo-receiver/stop", {}),
+        timeout=5,
+    ) as response:
+        assert json.loads(response.read().decode("utf-8")) == {"running": False}
+    with urlopen(base_url + "/api/demo-receiver", timeout=5) as response:
+        assert json.loads(response.read().decode("utf-8")) == {"running": False}
+    with pytest.raises(OSError):
+        socket.create_connection(("127.0.0.1", started["port"]), timeout=0.25)
+
+
+def test_managed_demo_receiver_is_stopped_when_the_local_ui_server_closes(ui_server):
+    server, base_url = ui_server
+    origin = f"http://127.0.0.1:{server.server_port}"
+    with urlopen(
+        _scenario_request(base_url, origin, "/api/demo-receiver/start", {}),
+        timeout=5,
+    ) as response:
+        started = json.loads(response.read().decode("utf-8"))
+    port = started["port"]
+
+    server.shutdown()
+    server.server_close()
+
+    with pytest.raises(OSError):
+        socket.create_connection(("127.0.0.1", port), timeout=0.25)
 
 
 def test_local_ui_preflight_confirms_a_listening_loopback_receiver(ui_server, receiver):
