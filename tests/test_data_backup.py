@@ -87,7 +87,7 @@ def test_verify_rejects_changed_archive_content(tmp_path: Path) -> None:
         for name in source.namelist():
             payload = source.read(name)
             if name == "data/scenario.yaml":
-                payload = b"name: modified\n"
+                payload = payload.replace(b"original", b"modified")
             target.writestr(name, payload)
 
     with pytest.raises(BackupError, match="checksum mismatch"):

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import closing
 import hashlib
 import json
 import os
@@ -291,7 +292,7 @@ def verify_backup(archive_path: str | Path) -> dict[str, Any]:
                     with archive.open("data/history.sqlite3") as source, database.open("wb") as target:
                         shutil.copyfileobj(source, target, _COPY_CHUNK)
                     try:
-                        with sqlite3.connect(f"file:{database.as_posix()}?mode=ro", uri=True) as connection:
+                        with closing(sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True)) as connection:
                             result = connection.execute("PRAGMA integrity_check").fetchone()
                     except sqlite3.Error as exc:
                         raise BackupError("Backup history database is not a valid SQLite database.") from exc
@@ -363,7 +364,8 @@ def restore_backup(
                     os.chmod(destination, 0o600 if relative.name == "history.sqlite3" else 0o600)
 
         if (staged_data / "history.sqlite3").is_file():
-            with sqlite3.connect(f"file:{(staged_data / 'history.sqlite3').as_posix()}?mode=ro", uri=True) as connection:
+            history_snapshot = staged_data / "history.sqlite3"
+            with closing(sqlite3.connect(f"{history_snapshot.as_uri()}?mode=ro", uri=True)) as connection:
                 result = connection.execute("PRAGMA integrity_check").fetchone()
             if result is None or result[0] != "ok":
                 raise BackupError("Restored history database failed SQLite integrity_check.")
