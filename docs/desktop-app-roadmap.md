@@ -63,6 +63,14 @@ This is a technology spike, not a final framework commitment. PySide6/Qt WebEngi
 
 The `hookstorm-data` command uses the same per-user data directory as Desktop. It is included in the Python package and does not require the optional Qt dependencies.
 
+In the native Desktop window, open **Data** in the menu bar:
+
+- **Create backup…** — choose where to save a ZIP archive.
+- **Verify backup…** — select an archive and check its contents and SQLite integrity.
+- **Restore backup…** — select an archive and confirm the replacement. The local engine is stopped while the archive is validated and restored, then restarted automatically. Close any other HookStorm windows first.
+
+These operations run in the background so the window remains responsive. The menu is disabled while an operation is running, and the app cannot be closed until it finishes.
+
 ```powershell
 # Create a backup outside the live data directory
 hookstorm-data backup "D:\HookStorm-backups\hookstorm-2026-12-11.zip"
