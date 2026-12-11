@@ -57,7 +57,26 @@ This is a technology spike, not a final framework commitment. PySide6/Qt WebEngi
 ## Windows demo build: current limits
 
 - The installer is per-user and does not require administrator rights. It installs the program under `%LOCALAPPDATA%\Programs\HookStorm`.
-- The application stores scenarios, evidence files, and `history.sqlite3` under `%LOCALAPPDATA%\HookStorm`. There is no built-in backup/restore workflow yet; close HookStorm before copying this folder for a manual backup.
+- The application stores scenarios, evidence files, and `history.sqlite3` under `%LOCALAPPDATA%\\HookStorm`. Use the `hookstorm-data` command to create, verify, and restore portable backups. Close HookStorm Desktop before restoring data.
+
+### Local data backup and restore
+
+The `hookstorm-data` command uses the same per-user data directory as Desktop. It is included in the Python package and does not require the optional Qt dependencies.
+
+```powershell
+# Create a backup outside the live data directory
+hookstorm-data backup "D:\HookStorm-backups\hookstorm-2026-12-11.zip"
+
+# Verify its manifest, file hashes, and SQLite integrity
+hookstorm-data verify "D:\HookStorm-backups\hookstorm-2026-12-11.zip"
+
+# Close HookStorm Desktop first, then explicitly confirm replacement
+hookstorm-data restore "D:\HookStorm-backups\hookstorm-2026-12-11.zip" --yes
+```
+
+The archive contains scenario files, local evidence files, and a consistent SQLite history snapshot made with SQLite's backup API. Restore validates every listed path and SHA-256 checksum, rejects unsafe ZIP paths and symbolic links, stages the complete data set beside the destination, and swaps it into place with rollback if the replacement fails.
+
+Backups are **not encrypted**. They may contain private evidence and operational metadata; store them on a protected local or removable drive and do not share them casually. Restore replaces the selected data directory, so close HookStorm first and verify the archive before restoring.
 - The data directory is outside the install directory, so uninstalling the app is expected to leave user data in place. Verify that behavior on a clean Windows profile before promising it to users.
 - The Windows installer is currently unsigned. Windows may show a security prompt; do not describe the CI artifact as a public installer.
 - The current workflow artifact is temporary and expires after 14 days. Rebuild a fresh artifact for each demo; do not link an expired run or present it as a supported release.
