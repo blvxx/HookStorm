@@ -97,9 +97,16 @@ class _LocalServerThread:
         self._thread: threading.Thread | None = None
         self._stopped = False
 
+    @property
+    def is_running(self) -> bool:
+        """Whether the managed local UI server thread is currently serving."""
+        return self._thread is not None and self._thread.is_alive() and not self._stopped
+
     def start(self) -> None:
-        if self._thread is not None or self._stopped:
-            raise RuntimeError("The local HookStorm server thread cannot be started twice.")
+        if self._stopped:
+            raise RuntimeError("The local HookStorm server has already been stopped.")
+        if self.is_running:
+            raise RuntimeError("The local HookStorm server is already running.")
 
         thread = threading.Thread(
             target=self._server.serve_forever,
@@ -114,6 +121,20 @@ class _LocalServerThread:
             self._server.server_close()
             self._stopped = True
             raise
+
+    def ensure_running(self) -> bool:
+        """Restart the serving thread if it exited unexpectedly."""
+        if self._stopped:
+            return False
+        if self.is_running:
+            return True
+
+        self._thread = None
+        try:
+            self.start()
+        except RuntimeError:
+            return False
+        return True
 
     def stop(self) -> None:
         if self._stopped:
@@ -145,7 +166,7 @@ def run_desktop(*, smoke_test: bool = False) -> int:
         from PySide6.QtCore import QStandardPaths, QTimer, QUrl
         from PySide6.QtWebEngineCore import QWebEngineDownloadRequest
         from PySide6.QtWebEngineWidgets import QWebEngineView
-        from PySide6.QtWidgets import QApplication, QFileDialog, QMainWindow, QStatusBar
+        from PySide6.QtWidgets import QApplication, QFileDialog, QMainWindow, QPushButton, QStatusBar
     except ImportError:
         print(
             'The desktop interface requires the optional dependency. '
@@ -210,6 +231,59 @@ def run_desktop(*, smoke_test: bool = False) -> int:
             status = QStatusBar(self)
             status.showMessage("Local-only mode · data stays on this device")
             self.setStatusBar(status)
+
+            reconnect = QPushButton("Reconnect", self)
+            reconnect.setToolTip("Reconnect to the local HookStorm engine")
+            reconnect.clicked.connect(self._reconnect_engine)
+            status.addPermanentWidget(reconnect)
+            self._reconnect_button = reconnect
+
+            self._engine_monitor = QTimer(self)
+            self._engine_monitor.setInterval(2000)
+            self._engine_monitor.timeout.connect(self._monitor_engine)
+            self._engine_monitor.start()
+
+            if not smoke_test:
+                view.loadFinished.connect(self._report_load_state)
+
+        def _report_load_state(self, ok: bool) -> None:
+            if ok:
+                self.statusBar().showMessage(
+                    "Connected to the local HookStorm engine · data stays on this device",
+                    6000,
+                )
+                self._reconnect_button.setEnabled(True)
+            else:
+                self.statusBar().showMessage(
+                    "The local engine is unavailable. Select Reconnect to try again.",
+                    12000,
+                )
+                self._reconnect_button.setEnabled(True)
+
+        def _reconnect_engine(self) -> None:
+            if not local_server.ensure_running():
+                self.statusBar().showMessage(
+                    "The local engine could not be restarted. Close HookStorm and try again.",
+                    15000,
+                )
+                return
+            self.statusBar().showMessage("Reconnecting to the local engine…", 8000)
+            self._view.reload()
+
+        def _monitor_engine(self) -> None:
+            if local_server.is_running:
+                return
+            if local_server.ensure_running():
+                self.statusBar().showMessage(
+                    "The local engine restarted. Reconnecting…",
+                    10000,
+                )
+                self._view.reload()
+            else:
+                self.statusBar().showMessage(
+                    "The local engine stopped and could not restart. Try Reconnect or close the app.",
+                    15000,
+                )
 
         def _handle_download(self, download) -> None:
             filename = _safe_download_filename(

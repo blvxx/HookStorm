@@ -159,3 +159,69 @@ def test_local_server_thread_can_close_server_before_start() -> None:
 
     assert server.shutdown_calls == 0
     assert server.close_calls == 1
+
+
+class _RestartableFakeServer:
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._runs: list[threading.Event] = []
+        self.started = [threading.Event(), threading.Event()]
+        self.shutdown_calls = 0
+        self.close_calls = 0
+
+    def serve_forever(self, *, poll_interval: float) -> None:
+        with self._lock:
+            index = len(self._runs)
+            release = threading.Event()
+            self._runs.append(release)
+            if index < len(self.started):
+                self.started[index].set()
+        release.wait()
+
+    def release_current(self) -> None:
+        with self._lock:
+            release = self._runs[-1]
+        release.set()
+
+    def shutdown(self) -> None:
+        self.shutdown_calls += 1
+        self.release_current()
+
+    def server_close(self) -> None:
+        self.close_calls += 1
+
+
+def test_local_server_thread_restarts_after_unexpected_exit() -> None:
+    server = _RestartableFakeServer()
+    managed = _LocalServerThread(server, join_timeout=1)
+
+    managed.start()
+    assert server.started[0].wait(timeout=1)
+    assert managed.is_running
+
+    previous_thread = managed._thread
+    server.release_current()
+    assert previous_thread is not None
+    previous_thread.join(timeout=1)
+    assert not managed.is_running
+
+    assert managed.ensure_running()
+    assert server.started[1].wait(timeout=1)
+    assert managed.is_running
+
+    managed.stop()
+    assert not managed.is_running
+    assert server.shutdown_calls == 1
+    assert server.close_calls == 1
+
+
+def test_local_server_thread_cannot_restart_after_shutdown() -> None:
+    server = _FakeLocalServer()
+    managed = _LocalServerThread(server, join_timeout=1)
+
+    managed.start()
+    managed.stop()
+
+    assert not managed.ensure_running()
+    assert not managed.is_running
+    assert server.close_calls == 1
