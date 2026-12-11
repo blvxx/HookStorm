@@ -24,6 +24,7 @@ from hookstorm.config import (
     scenario_fingerprint,
     validate_scenario,
 )
+from hookstorm.demo import create_demo_receiver_server
 from hookstorm.doctor import build_preflight_document, run_preflight
 from hookstorm.history import (
     HistoryError,
@@ -94,6 +95,91 @@ def _history_record_not_found(error: HistoryError) -> bool:
 
 
 
+
+
+class _ManagedDemoReceiver:
+    """Own a loopback-only demo receiver for the lifetime of the local UI."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._server: ThreadingHTTPServer | None = None
+        self._thread: threading.Thread | None = None
+
+    def _status_unlocked(self) -> dict[str, Any]:
+        running = (
+            self._server is not None
+            and self._thread is not None
+            and self._thread.is_alive()
+        )
+        if not running:
+            return {"running": False}
+        assert self._server is not None
+        return {
+            "running": True,
+            "host": "127.0.0.1",
+            "port": self._server.server_port,
+            "target": f"http://127.0.0.1:{self._server.server_port}/webhook",
+        }
+
+    def status(self) -> dict[str, Any]:
+        with self._lock:
+            return self._status_unlocked()
+
+    def start(self) -> dict[str, Any]:
+        with self._lock:
+            if self._status_unlocked()["running"]:
+                return self._status_unlocked()
+            if self._server is not None:
+                self._server.server_close()
+                self._server = None
+                self._thread = None
+            server = create_demo_receiver_server(retry_first_attempt=False)
+            thread = threading.Thread(
+                target=server.serve_forever,
+                kwargs={"poll_interval": 0.25},
+                name="hookstorm-managed-demo-receiver",
+                daemon=True,
+            )
+            try:
+                thread.start()
+            except RuntimeError:
+                server.server_close()
+                raise
+            self._server = server
+            self._thread = thread
+            return self._status_unlocked()
+
+    def stop(self) -> dict[str, Any]:
+        with self._lock:
+            server = self._server
+            thread = self._thread
+            if server is None:
+                return {"running": False}
+            if thread is not None and thread.is_alive():
+                server.shutdown()
+            server.server_close()
+            if thread is not None:
+                thread.join(timeout=3.0)
+                if thread.is_alive():
+                    raise RuntimeError("The built-in demo receiver did not stop cleanly.")
+            self._server = None
+            self._thread = None
+            return {"running": False}
+
+
+class _HookStormUIServer(ThreadingHTTPServer):
+    """Stop the managed receiver whenever the local UI server is closed."""
+
+    def server_close(self) -> None:
+        receiver = getattr(self, "demo_receiver", None)
+        if receiver is not None:
+            try:
+                receiver.stop()
+            except Exception:
+                logging.getLogger(__name__).exception(
+                    "Could not stop the managed local demo receiver cleanly"
+                )
+        super().server_close()
 
 
 def create_server(
@@ -194,6 +280,9 @@ def create_server(
                 return
             if path == "/api/health":
                 self._json(200, {"ok": True, "version": __version__, "loopback_only": True})
+                return
+            if path == "/api/demo-receiver":
+                self._json(200, self.server.demo_receiver.status())
                 return
             if path == "/api/run-progress":
                 with self.server.run_progress_lock:
@@ -553,7 +642,18 @@ def create_server(
                 self._json(403, {"error": "Request origin was not accepted."})
                 return
             request_path = urlsplit(self.path).path
-            if request_path not in {"/api/runs", "/api/scenarios", "/api/scenarios/preview", "/api/scenarios/import/preview", "/api/scenarios/import", "/api/investigations", "/api/investigations/compare", "/api/preflight"}:
+            if request_path not in {
+                "/api/runs",
+                "/api/scenarios",
+                "/api/scenarios/preview",
+                "/api/scenarios/import/preview",
+                "/api/scenarios/import",
+                "/api/investigations",
+                "/api/investigations/compare",
+                "/api/preflight",
+                "/api/demo-receiver/start",
+                "/api/demo-receiver/stop",
+            }:
                 self._json(404, {"error": "Not found."})
                 return
             media_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
@@ -576,6 +676,38 @@ def create_server(
                 return
             if not isinstance(payload, dict):
                 self._json(400, {"error": "Request body must be a JSON object."})
+                return
+
+            if request_path == "/api/demo-receiver/start":
+                try:
+                    self._json(200, self.server.demo_receiver.start())
+                except (OSError, RuntimeError):
+                    logging.getLogger(__name__).exception(
+                        "Could not start the managed local demo receiver"
+                    )
+                    self._json(
+                        503,
+                        {"error": "Could not start the built-in demo receiver. Check the local application logs."},
+                    )
+                return
+
+            if request_path == "/api/demo-receiver/stop":
+                if self.server.run_lock.locked():
+                    self._json(
+                        409,
+                        {"error": "Stop the current HookStorm run before stopping the demo receiver."},
+                    )
+                    return
+                try:
+                    self._json(200, self.server.demo_receiver.stop())
+                except RuntimeError:
+                    logging.getLogger(__name__).exception(
+                        "Could not stop the managed local demo receiver"
+                    )
+                    self._json(
+                        503,
+                        {"error": "Could not stop the built-in demo receiver safely."},
+                    )
                 return
 
             if request_path in {"/api/scenarios/import/preview", "/api/scenarios/import"}:
@@ -954,8 +1086,9 @@ def create_server(
             finally:
                 self.server.run_lock.release()
 
-    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    server = _HookStormUIServer(("127.0.0.1", port), Handler)
     server.daemon_threads = True
+    server.demo_receiver = _ManagedDemoReceiver()
     server.scenario_root = scenario_root
     server.history_db = history_db
     server.mcp_scenario_root = mcp_scenario_root

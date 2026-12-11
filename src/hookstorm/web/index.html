@@ -528,6 +528,7 @@
     .setup-step[data-state="failed"] .setup-step-number{border-color:var(--app-danger);color:var(--app-danger)}
     .setup-step[data-state="failed"] .setup-step-copy span{color:var(--app-danger)}
     .setup-step .secondary,.setup-run-button{width:auto;margin:0;white-space:nowrap}
+    .setup-step-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
     .setup-run-button{padding:9px 13px;font-size:11px}
     .setup-checks{margin-top:13px;color:var(--app-muted);font-size:11px;line-height:1.6}
     .setup-checks[data-state="ready"]{color:var(--app-success)}
@@ -544,7 +545,7 @@
     .preflight-next-step p{margin:4px 0 0;color:var(--app-muted);font-size:10px;line-height:1.55;overflow-wrap:anywhere;}
     .setup-note{margin:10px 0 0;color:var(--app-subtle);font-size:10px;line-height:1.55}
     .setup-note code{color:var(--app-accent)}
-    @media(max-width:620px){.setup-panel{padding:19px}.setup-heading{gap:10px}.setup-step{grid-template-columns:27px minmax(0,1fr);gap:10px}.setup-step .secondary,.setup-run-button{grid-column:2;justify-self:start;margin-top:2px}.setup-progress{width:40px;height:40px;flex-basis:40px}}
+    @media(max-width:620px){.setup-panel{padding:19px}.setup-heading{gap:10px}.setup-step{grid-template-columns:27px minmax(0,1fr);gap:10px}.setup-step .secondary,.setup-run-button{grid-column:2;justify-self:start;margin-top:2px}.setup-step-actions{grid-column:2;justify-content:flex-start}.setup-progress{width:40px;height:40px;flex-basis:40px}}
 
       /* Keyboard access and narrow-screen resilience */
     :focus-visible {
@@ -652,7 +653,10 @@
         <div class="setup-step" id="setup-step-receiver" data-state="pending">
           <span class="setup-step-number">2</span>
           <div class="setup-step-copy"><strong>Start your local receiver</strong><span id="setup-receiver-state">Not checked yet</span></div>
-          <button class="secondary" id="setup-preflight" type="button">Check setup</button>
+          <div class="setup-step-actions">
+            <button class="secondary" id="setup-start-receiver" type="button" aria-pressed="false">Start demo receiver</button>
+            <button class="secondary" id="setup-preflight" type="button">Check setup</button>
+          </div>
         </div>
         <div class="setup-step" id="setup-step-run" data-state="pending">
           <span class="setup-step-number">3</span>
@@ -663,7 +667,7 @@
       <div class="setup-checks" id="setup-preflight-state" role="status" aria-live="polite">Setup checks have not been run yet.</div>
       <div class="preflight-results" id="setup-preflight-results" hidden aria-live="polite"></div>
       <p class="setup-note">The setup check only validates configuration and opens a local TCP connection. It does not send a webhook.</p>
-      <p class="setup-note">Need a receiver? From the project folder run <code>python examples/receiver.py</code>.</p>
+      <p class="setup-note">Need a receiver? Start the built-in demo receiver here or from the Tests page. It runs only on this computer.</p>
     </section>
     <details class="quickstart" aria-label="First run guide">
       <summary>First time here? <span>Open the 3-step quickstart</span></summary>
@@ -802,8 +806,11 @@
         <label for="target">Local receiver URL</label>
         <input id="target" type="url" spellcheck="false" value="http://127.0.0.1:8000/webhook" autocomplete="off">
         <div class="help">Only loopback targets are accepted in this UI. Remote hosts are rejected by HookStorm's existing target-safety checks.</div>
-        <button class="secondary" id="check-receiver" type="button" style="margin-top:10px">Check receiver connection</button>
-        <div class="help">This checks whether a process is listening on the selected host and port. It does not send a webhook or verify the route, payload, or expected response.</div>
+        <div class="button-row" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
+          <button class="secondary" id="start-demo-receiver" type="button" aria-pressed="false">Start demo receiver</button>
+          <button class="secondary" id="check-receiver" type="button">Check receiver connection</button>
+        </div>
+        <div class="help">The built-in receiver uses a free local port, accepts synthetic webhook requests and exposes read-only run state. It does not verify provider signatures.</div>
 
         <button class="primary" id="run" type="button" disabled>Run scenario</button>
         <div class="status" id="status" role="status" aria-live="polite"></div>
@@ -1138,6 +1145,12 @@
       "Choose a scenario, check your local receiver, then send one test event.":"Выберите сценарий, проверьте локальный приёмник и отправьте тестовое событие.",
       "Choose a scenario":"Выберите сценарий","No scenario selected yet":"Сценарий ещё не выбран","Choose":"Выбрать",
       "Start your local receiver":"Запустите локальный приёмник","Not checked yet":"Ещё не проверено","Check setup":"Проверить настройки",
+      "Start demo receiver":"Запустить тестовый приёмник","Stop demo receiver":"Остановить тестовый приёмник",
+      "Built-in demo receiver is running":"Встроенный тестовый приёмник запущен","Built-in demo receiver stopped":"Встроенный тестовый приёмник остановлен",
+      "Need a receiver? Start the built-in demo receiver here or from the Tests page. It runs only on this computer.":"Нужен приёмник? Запустите встроенный тестовый приёмник здесь или на странице «Тесты». Он работает только на этом компьютере.",
+      "The built-in receiver uses a free local port, accepts synthetic webhook requests and exposes read-only run state. It does not verify provider signatures.":"Встроенный приёмник использует свободный локальный порт, принимает тестовые вебхуки и показывает состояние запусков только для чтения. Проверку подписей провайдеров он не выполняет.",
+      "Could not start the built-in demo receiver. Check the local application logs.":"Не удалось запустить встроенный тестовый приёмник. Проверьте журналы приложения.",
+      "Could not stop the built-in demo receiver safely.":"Не удалось безопасно остановить встроенный тестовый приёмник.",
       "Run your first test":"Запустите первый тест","No successful run yet":"Успешных запусков пока нет","Run first test":"Запустить первый тест",
       "Setup checks have not been run yet.":"Проверка настроек ещё не выполнялась.",
       "The setup check only validates configuration and opens a local TCP connection. It does not send a webhook.":"Проверка настроек только проверяет конфигурацию и открывает локальное TCP-соединение. Вебхук не отправляется.",
@@ -3583,6 +3596,89 @@
       }
     }
 
+    function setDemoReceiverButtons(running) {
+      for (const id of ["setup-start-receiver", "start-demo-receiver"]) {
+        const button = $(id);
+        if (!button) continue;
+        button.dataset.running = running ? "true" : "false";
+        button.setAttribute("aria-pressed", String(running));
+        setLocalizedText(button, running ? "Stop demo receiver" : "Start demo receiver");
+      }
+    }
+
+    async function refreshManagedDemoReceiver() {
+      try {
+        const state = await api("/api/demo-receiver");
+        setDemoReceiverButtons(!!state.running);
+        if (state.running) {
+          const defaultTarget = "http://127.0.0.1:8000/webhook";
+          if (!targetInput.value.trim() || targetInput.value.trim() === defaultTarget) {
+            targetInput.value = state.target;
+          }
+          lastReceiverReachable = true;
+          setReceiverStatus("online", "Receiver is reachable");
+          updateRunButton();
+          updateSetupChecklist();
+        }
+      } catch (_error) {
+        setDemoReceiverButtons(false);
+      }
+    }
+
+    async function startManagedDemoReceiver() {
+      const state = await api("/api/demo-receiver/start", {
+        method: "POST",
+        headers: {"Content-Type": "application/json", "X-HookStorm-Request": "1"},
+        body: JSON.stringify({})
+      });
+      targetInput.value = state.target;
+      setDemoReceiverButtons(true);
+      lastReceiverReachable = true;
+      setReceiverStatus("online", "Receiver is reachable");
+      updateRunButton();
+      updateSetupChecklist();
+      return state;
+    }
+
+    async function stopManagedDemoReceiver() {
+      await api("/api/demo-receiver/stop", {
+        method: "POST",
+        headers: {"Content-Type": "application/json", "X-HookStorm-Request": "1"},
+        body: JSON.stringify({})
+      });
+      setDemoReceiverButtons(false);
+      lastReceiverReachable = null;
+      setReceiverStatus("unknown", "Receiver not checked");
+      updateSetupChecklist();
+    }
+
+    async function handleDemoReceiverButton(buttonId, includeScenario) {
+      const button = $(buttonId);
+      if (includeScenario && !scenarioSelect.value) {
+        showToast("Choose a scenario first", "info");
+        navigateToPage("tests");
+        scenarioSelect.focus();
+        return;
+      }
+      button.disabled = true;
+      try {
+        if (button.dataset.running === "true") {
+          await stopManagedDemoReceiver();
+          showStatus("Built-in demo receiver stopped", "info");
+        } else {
+          await startManagedDemoReceiver();
+          if (includeScenario) await checkLocalReceiver(true);
+          else await checkLocalReceiver(false);
+        }
+      } catch (error) {
+        showStatus(error.message, "error");
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    $("start-demo-receiver").addEventListener("click", () => handleDemoReceiverButton("start-demo-receiver", false));
+    $("setup-start-receiver").addEventListener("click", () => handleDemoReceiverButton("setup-start-receiver", true));
     $("check-receiver").addEventListener("click", (event) => checkLocalReceiver(false, event));
     $("setup-preflight").addEventListener("click", (event) => checkLocalReceiver(true, event));
     $("setup-choose-scenario").addEventListener("click", () => {
@@ -3943,6 +4039,7 @@ $("scenario-create-form").addEventListener("submit", async (event) => {
     configureInvestigationSourceChecks();
     renderCommandResults("");
     refreshAll();
+    refreshManagedDemoReceiver();
   </script>
 </body>
 </html>
