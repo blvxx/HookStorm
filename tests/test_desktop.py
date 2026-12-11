@@ -1,10 +1,11 @@
 """Tests for the optional desktop shell's platform data paths."""
 
 import re
+import threading
 import tomllib
 from pathlib import Path
 
-from hookstorm.desktop import _safe_download_filename, user_data_directory
+from hookstorm.desktop import _LocalServerThread, _safe_download_filename, user_data_directory
 
 
 def test_windows_installer_fallback_version_matches_project_version() -> None:
@@ -92,3 +93,69 @@ def test_desktop_download_filename_handles_empty_and_reserved_names() -> None:
     assert _safe_download_filename("CON") == "_CON"
     assert len(_safe_download_filename("a" * 220 + ".json")) <= 180
 
+
+
+class _FakeLocalServer:
+    def __init__(self, *, release_on_shutdown: bool = True) -> None:
+        self.release = threading.Event()
+        self.release_on_shutdown = release_on_shutdown
+        self.shutdown_calls = 0
+        self.close_calls = 0
+
+    def serve_forever(self, *, poll_interval: float) -> None:
+        self.release.wait()
+
+    def shutdown(self) -> None:
+        self.shutdown_calls += 1
+        if self.release_on_shutdown:
+            self.release.set()
+
+    def server_close(self) -> None:
+        self.close_calls += 1
+
+
+def test_local_server_thread_stops_and_closes_exactly_once() -> None:
+    server = _FakeLocalServer()
+    managed = _LocalServerThread(server, join_timeout=1)
+
+    managed.start()
+    managed.stop()
+    managed.stop()
+
+    assert server.shutdown_calls == 1
+    assert server.close_calls == 1
+    assert managed._thread is not None
+    assert not managed._thread.is_alive()
+
+
+def test_local_server_thread_does_not_close_socket_while_thread_is_alive() -> None:
+    server = _FakeLocalServer(release_on_shutdown=False)
+    managed = _LocalServerThread(server, join_timeout=0.01)
+
+    managed.start()
+    try:
+        try:
+            managed.stop()
+        except RuntimeError as exc:
+            assert "did not stop within" in str(exc)
+        else:
+            raise AssertionError("A stuck local server thread must fail shutdown.")
+        assert server.close_calls == 0
+    finally:
+        server.release.set()
+        managed.stop()
+
+    assert server.close_calls == 1
+    assert managed._thread is not None
+    assert not managed._thread.is_alive()
+
+
+def test_local_server_thread_can_close_server_before_start() -> None:
+    server = _FakeLocalServer()
+    managed = _LocalServerThread(server)
+
+    managed.stop()
+    managed.stop()
+
+    assert server.shutdown_calls == 0
+    assert server.close_calls == 1

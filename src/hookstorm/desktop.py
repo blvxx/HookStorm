@@ -88,6 +88,57 @@ def _run_tls_backend_smoke_test() -> int:
     return 0
 
 
+class _LocalServerThread:
+    """Own the local UI server thread and verify it has stopped before closing it."""
+
+    def __init__(self, server, *, join_timeout: float = 3.0) -> None:
+        self._server = server
+        self._join_timeout = join_timeout
+        self._thread: threading.Thread | None = None
+        self._stopped = False
+
+    def start(self) -> None:
+        if self._thread is not None or self._stopped:
+            raise RuntimeError("The local HookStorm server thread cannot be started twice.")
+
+        thread = threading.Thread(
+            target=self._server.serve_forever,
+            kwargs={"poll_interval": 0.25},
+            name="hookstorm-local-engine",
+            daemon=True,
+        )
+        self._thread = thread
+        try:
+            thread.start()
+        except RuntimeError:
+            self._server.server_close()
+            self._stopped = True
+            raise
+
+    def stop(self) -> None:
+        if self._stopped:
+            return
+
+        thread = self._thread
+        if thread is None:
+            self._server.server_close()
+            self._stopped = True
+            return
+
+        if thread.is_alive():
+            self._server.shutdown()
+
+        thread.join(timeout=self._join_timeout)
+        if thread.is_alive():
+            raise RuntimeError(
+                "The local HookStorm server did not stop within "
+                f"{self._join_timeout:.1f} seconds; its listening socket remains open."
+            )
+
+        self._server.server_close()
+        self._stopped = True
+
+
 def run_desktop(*, smoke_test: bool = False) -> int:
     """Start the local engine and display it in a native Qt WebEngine window."""
     try:
@@ -103,46 +154,41 @@ def run_desktop(*, smoke_test: bool = False) -> int:
         )
         return 2
 
-    data_dir = user_data_directory()
-    scenarios_dir = data_dir / "scenarios"
-    scenarios_dir.mkdir(parents=True, exist_ok=True)
-    data_dir.mkdir(parents=True, exist_ok=True)
-    smoke_downloads = tempfile.TemporaryDirectory(prefix="hookstorm-desktop-download-") if smoke_test else None
+    app = QApplication.instance() or QApplication(sys.argv)
+    app.setApplicationName("HookStorm")
+    app.setApplicationVersion(__version__)
 
+    smoke_downloads = (
+        tempfile.TemporaryDirectory(prefix="hookstorm-desktop-download-")
+        if smoke_test
+        else None
+    )
     try:
+        data_dir = user_data_directory()
+        scenarios_dir = data_dir / "scenarios"
+        scenarios_dir.mkdir(parents=True, exist_ok=True)
+        data_dir.mkdir(parents=True, exist_ok=True)
         server = create_server(
             scenarios_dir=scenarios_dir,
             history_db=data_dir / "history.sqlite3",
             evidence_dir=data_dir,
             port=0,
         )
-    except (OSError, ValueError) as exc:
+        local_server = _LocalServerThread(server)
+        local_server.start()
+    except (OSError, RuntimeError, ValueError) as exc:
         if smoke_downloads is not None:
             smoke_downloads.cleanup()
         print(f"HookStorm could not start its local engine: {exc}", file=sys.stderr)
         return 2
 
-    server_thread = threading.Thread(
-        target=server.serve_forever,
-        kwargs={"poll_interval": 0.25},
-        name="hookstorm-local-engine",
-        daemon=True,
-    )
-    server_thread.start()
-    stopped = False
-
-    def stop_server() -> None:
-        nonlocal stopped
-        if stopped:
-            return
-        stopped = True
-        server.shutdown()
-        server.server_close()
-        server_thread.join(timeout=3)
-
-    app = QApplication.instance() or QApplication(sys.argv)
-    app.setApplicationName("HookStorm")
-    app.setApplicationVersion(__version__)
+    def stop_server() -> bool:
+        try:
+            local_server.stop()
+        except RuntimeError as exc:
+            print(f"HookStorm local engine shutdown failed: {exc}", file=sys.stderr)
+            return False
+        return True
 
     class MainWindow(QMainWindow):
         def __init__(self) -> None:
@@ -252,8 +298,14 @@ def run_desktop(*, smoke_test: bool = False) -> int:
             return self._smoke_downloaded
 
         def closeEvent(self, event) -> None:  # noqa: N802 - Qt API
-            stop_server()
-            event.accept()
+            if stop_server():
+                event.accept()
+            else:
+                self.statusBar().showMessage(
+                    "The local engine is still stopping. Please try closing HookStorm again.",
+                    12000,
+                )
+                event.ignore()
 
     window = MainWindow()
     window.show()
@@ -261,11 +313,17 @@ def run_desktop(*, smoke_test: bool = False) -> int:
         QTimer.singleShot(15_000, app.quit)
     try:
         app.exec()
-        return 0 if not smoke_test or (window.smoke_loaded() and window.smoke_downloaded()) else 3
+        exit_code = (
+            0
+            if not smoke_test or (window.smoke_loaded() and window.smoke_downloaded())
+            else 3
+        )
     finally:
-        stop_server()
+        stopped = stop_server()
         if smoke_downloads is not None:
             smoke_downloads.cleanup()
+
+    return exit_code if stopped else 4
 
 
 def main() -> int:
