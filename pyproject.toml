@@ -38,6 +38,7 @@ hookstorm = "hookstorm.pytest_plugin"
 [project.scripts]
 hookstorm = "hookstorm.cli:main"
 hookstorm-mcp = "hookstorm.mcp_server:main"
+hookstorm-data = "hookstorm.data_backup:main"
 
 [project.gui-scripts]
 hookstorm-desktop = "hookstorm.desktop:main"

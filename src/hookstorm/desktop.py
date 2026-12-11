@@ -8,6 +8,7 @@ desktop entry point is launched.
 from __future__ import annotations
 
 import os
+import queue
 import re
 import sys
 import tempfile
@@ -16,6 +17,7 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from hookstorm import __version__
+from hookstorm.data_backup import create_backup, restore_backup, verify_backup
 from hookstorm.ui import create_server
 
 
@@ -164,12 +166,14 @@ def run_desktop(*, smoke_test: bool = False) -> int:
     """Start the local engine and display it in a native Qt WebEngine window."""
     try:
         from PySide6.QtCore import QStandardPaths, QTimer, QUrl
+        from PySide6.QtGui import QAction
         from PySide6.QtWebEngineCore import QWebEngineDownloadRequest
         from PySide6.QtWebEngineWidgets import QWebEngineView
         from PySide6.QtWidgets import (
             QApplication,
             QFileDialog,
             QMainWindow,
+            QMessageBox,
             QPushButton,
             QStatusBar,
         )
@@ -195,14 +199,19 @@ def run_desktop(*, smoke_test: bool = False) -> int:
         scenarios_dir = data_dir / "scenarios"
         scenarios_dir.mkdir(parents=True, exist_ok=True)
         data_dir.mkdir(parents=True, exist_ok=True)
-        server = create_server(
-            scenarios_dir=scenarios_dir,
-            history_db=data_dir / "history.sqlite3",
-            evidence_dir=data_dir,
-            port=0,
-        )
-        local_server = _LocalServerThread(server)
-        local_server.start()
+
+        def start_local_engine():
+            engine = create_server(
+                scenarios_dir=scenarios_dir,
+                history_db=data_dir / "history.sqlite3",
+                evidence_dir=data_dir,
+                port=0,
+            )
+            supervisor = _LocalServerThread(engine)
+            supervisor.start()
+            return engine, supervisor
+
+        server, local_server = start_local_engine()
     except (OSError, RuntimeError, ValueError) as exc:
         if smoke_downloads is not None:
             smoke_downloads.cleanup()
@@ -238,6 +247,30 @@ def run_desktop(*, smoke_test: bool = False) -> int:
             status.showMessage("Local-only mode · data stays on this device")
             self.setStatusBar(status)
 
+            data_menu = self.menuBar().addMenu("Data")
+            self._backup_action = QAction("Create backup…", self)
+            self._verify_action = QAction("Verify backup…", self)
+            self._restore_action = QAction("Restore backup…", self)
+            data_menu.addAction(self._backup_action)
+            data_menu.addAction(self._verify_action)
+            data_menu.addSeparator()
+            data_menu.addAction(self._restore_action)
+            self._backup_action.triggered.connect(self._create_backup)
+            self._verify_action.triggered.connect(self._verify_backup)
+            self._restore_action.triggered.connect(self._restore_backup)
+            self._data_actions = (
+                self._backup_action,
+                self._verify_action,
+                self._restore_action,
+            )
+            self._data_results = queue.Queue()
+            self._data_thread = None
+            self._data_busy = False
+            self._restore_pending = False
+            self._data_timer = QTimer(self)
+            self._data_timer.setInterval(150)
+            self._data_timer.timeout.connect(self._poll_data_task)
+
             reconnect = QPushButton("Reconnect", self)
             reconnect.setToolTip("Reconnect to the local HookStorm engine")
             reconnect.clicked.connect(self._reconnect_engine)
@@ -251,6 +284,167 @@ def run_desktop(*, smoke_test: bool = False) -> int:
 
             if not smoke_test:
                 view.loadFinished.connect(self._report_load_state)
+
+        def _set_data_actions_enabled(self, enabled: bool) -> None:
+            for action in self._data_actions:
+                action.setEnabled(enabled)
+
+        def _launch_data_task(self, label: str, operation, *, restore: bool = False) -> None:
+            if self._data_busy:
+                return
+            if restore:
+                self._view.setUrl(QUrl("about:blank"))
+                app.processEvents()
+                if not stop_server():
+                    QMessageBox.warning(
+                        self,
+                        "HookStorm engine is busy",
+                        "The local engine could not stop safely. No data was restored. Try again after reconnecting.",
+                    )
+                    self._view.setUrl(QUrl(f"http://127.0.0.1:{server.server_port}/"))
+                    return
+
+            self._data_busy = True
+            self._restore_pending = restore
+            self._set_data_actions_enabled(False)
+            self.statusBar().showMessage(label)
+            self._data_results = queue.Queue()
+
+            def run_operation() -> None:
+                try:
+                    self._data_results.put((True, operation()))
+                except Exception as exc:  # surfaced in the GUI without a traceback
+                    self._data_results.put((False, str(exc)))
+
+            self._data_thread = threading.Thread(
+                target=run_operation,
+                name="hookstorm-data-operation",
+                daemon=True,
+            )
+            self._data_thread.start()
+            self._data_timer.start()
+
+        def _create_backup(self) -> None:
+            download_location = QStandardPaths.writableLocation(
+                QStandardPaths.StandardLocation.DownloadLocation
+            )
+            if not download_location or not Path(download_location).is_dir():
+                download_location = str(Path.home())
+            suggested = Path(download_location) / "hookstorm-backup.zip"
+            selected, _ = QFileDialog.getSaveFileName(
+                self,
+                "Create HookStorm backup",
+                str(suggested),
+                "HookStorm backup (*.zip)",
+            )
+            if not selected:
+                return
+            destination = Path(selected)
+            if destination.suffix.lower() != ".zip":
+                destination = destination.with_suffix(".zip")
+            self._launch_data_task(
+                "Creating a local backup…",
+                lambda: create_backup(data_dir, destination),
+            )
+
+        def _verify_backup(self) -> None:
+            selected, _ = QFileDialog.getOpenFileName(
+                self,
+                "Verify HookStorm backup",
+                str(Path.home()),
+                "HookStorm backup (*.zip);;All files (*)",
+            )
+            if not selected:
+                return
+            archive = Path(selected)
+            self._launch_data_task(
+                "Checking backup integrity…",
+                lambda: verify_backup(archive),
+            )
+
+        def _restore_backup(self) -> None:
+            selected, _ = QFileDialog.getOpenFileName(
+                self,
+                "Restore HookStorm backup",
+                str(Path.home()),
+                "HookStorm backup (*.zip);;All files (*)",
+            )
+            if not selected:
+                return
+            archive = Path(selected)
+            answer = QMessageBox.warning(
+                self,
+                "Replace local HookStorm data?",
+                "Restoring this backup replaces the current scenarios, run history, and local evidence files. "
+                "The archive will be checked before anything is replaced.\n\n"
+                "Close any other HookStorm windows before continuing. This action cannot be undone from the app.",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
+                QMessageBox.StandardButton.Cancel,
+            )
+            if answer != QMessageBox.StandardButton.Yes:
+                return
+            self._launch_data_task(
+                "Verifying the archive and restoring local data…",
+                lambda: restore_backup(archive, data_dir),
+                restore=True,
+            )
+
+        def _restart_local_engine(self) -> bool:
+            nonlocal server, local_server
+            try:
+                server, local_server = start_local_engine()
+            except (OSError, RuntimeError, ValueError) as exc:
+                self.statusBar().showMessage(
+                    f"Local engine could not restart after the data operation: {exc}",
+                    15000,
+                )
+                QMessageBox.critical(
+                    self,
+                    "HookStorm could not reconnect",
+                    "The data operation has finished, but the local engine could not restart. "
+                    "Close and reopen HookStorm. Your restored files remain on this device.",
+                )
+                return False
+            self._view.setUrl(QUrl(f"http://127.0.0.1:{server.server_port}/"))
+            return True
+
+        def _poll_data_task(self) -> None:
+            try:
+                succeeded, result = self._data_results.get_nowait()
+            except queue.Empty:
+                return
+            self._data_timer.stop()
+            if self._data_thread is not None:
+                self._data_thread.join(timeout=0)
+            self._data_thread = None
+            self._data_busy = False
+            self._set_data_actions_enabled(True)
+
+            if self._restore_pending:
+                self._restore_pending = False
+                self._restart_local_engine()
+
+            if not succeeded:
+                self.statusBar().showMessage("Data operation failed.", 10000)
+                QMessageBox.warning(self, "HookStorm data operation failed", str(result))
+                return
+
+            if isinstance(result, dict):
+                if "path" in result:
+                    details = f"File: {result['path']}\nFiles: {result.get('files', 0)}"
+                    if "bytes" in result:
+                        details += f"\nArchive size: {result['bytes']:,} bytes"
+                    elif "uncompressed_bytes" in result:
+                        details += f"\nUncompressed data: {result['uncompressed_bytes']:,} bytes"
+                else:
+                    details = (
+                        f"Backup is valid.\nCreated: {result.get('created_at', 'unknown')}\n"
+                        f"Files: {result.get('files', 0)}"
+                    )
+            else:
+                details = str(result)
+            self.statusBar().showMessage("Data operation completed successfully.", 10000)
+            QMessageBox.information(self, "HookStorm data operation complete", details)
 
         def _report_load_state(self, ok: bool) -> None:
             if ok:
@@ -277,6 +471,8 @@ def run_desktop(*, smoke_test: bool = False) -> int:
             self._view.reload()
 
         def _monitor_engine(self) -> None:
+            if self._data_busy:
+                return
             if local_server.is_running:
                 return
             if local_server.ensure_running():
@@ -378,6 +574,14 @@ def run_desktop(*, smoke_test: bool = False) -> int:
             return self._smoke_downloaded
 
         def closeEvent(self, event) -> None:  # noqa: N802 - Qt API
+            if self._data_busy:
+                QMessageBox.information(
+                    self,
+                    "HookStorm is working",
+                    "Wait for the backup, verification, or restore operation to finish before closing the app.",
+                )
+                event.ignore()
+                return
             if stop_server():
                 event.accept()
             else:
