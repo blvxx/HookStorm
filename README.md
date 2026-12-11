@@ -317,3 +317,14 @@ CI tests Python 3.11–3.14 on Ubuntu, plus Python 3.12 on Windows and macOS. Ea
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## Development checks
+
+Install the development dependencies and run the complete local quality gate:
+
+```bash
+python -m pip install -e ".[dev]"
+python dev_check.py
+```
+
+The check command mirrors the repository CI sequence: Ruff, pytest, wheel/source build, Twine metadata validation, and smoke tests against both built distributions. It stops on the first failure and removes only stale HookStorm build artifacts before rebuilding.

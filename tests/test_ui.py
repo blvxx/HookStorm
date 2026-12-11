@@ -2284,3 +2284,16 @@ def test_local_ui_has_beginner_guide_faq_and_responsive_run_layout(ui_server) ->
     assert '"Beginner guide · your first five minutes": "Руководство для новичков · первые пять минут"' in html
     assert '"Frequently asked questions": "Частые вопросы"' in html
     assert '"Run safe demo": "Запустить безопасное демо"' in html
+
+def test_local_ui_typography_and_responsive_app_layout_are_preserved(ui_server) -> None:
+    _, base_url = ui_server
+    with urlopen(base_url + "/", timeout=5) as response:
+        html = response.read().decode("utf-8")
+        assert response.status == 200
+
+    assert '--app-ui-font: "Segoe UI Variable", "Segoe UI"' in html
+    assert "font-kerning: normal" in html
+    assert "body[data-appearance] .stat-value { letter-spacing: -.25px" in html
+    assert "@media(min-width:901px){body[data-appearance] .app-layout{grid-template-columns:minmax(0,244px) minmax(0,1fr)}}" in html
+    assert "@media(max-width:900px){body[data-appearance] .app-layout{grid-template-columns:minmax(0,1fr)}}" in html
+
