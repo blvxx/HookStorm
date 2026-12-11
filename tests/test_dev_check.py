@@ -35,3 +35,26 @@ def test_run_pipeline_stops_after_first_failed_stage(monkeypatch, tmp_path: Path
     monkeypatch.setattr(dev_check, "ROOT", tmp_path)
     assert dev_check.run_pipeline(runner=fake_run) == 1
     assert len(calls) == 1
+
+
+def test_run_pipeline_removes_only_stale_hookstorm_artifacts(monkeypatch, tmp_path: Path) -> None:
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    stale_wheel = dist / "hookstorm-old.whl"
+    stale_sdist = dist / "hookstorm-old.tar.gz"
+    unrelated = dist / "another-project.whl"
+    for artifact in (stale_wheel, stale_sdist, unrelated):
+        artifact.write_bytes(b"old")
+
+    def fake_run(command, *, cwd, check):
+        if "-m" in command and "build" in command:
+            output = Path(cwd) / "dist"
+            (output / "hookstorm-0.1.0-py3-none-any.whl").write_bytes(b"wheel")
+            (output / "hookstorm-0.1.0.tar.gz").write_bytes(b"sdist")
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(dev_check, "ROOT", tmp_path)
+    assert dev_check.run_pipeline(runner=fake_run) == 0
+    assert not stale_wheel.exists()
+    assert not stale_sdist.exists()
+    assert unrelated.read_bytes() == b"old"
