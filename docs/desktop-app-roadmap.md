@@ -40,6 +40,8 @@ python -m pip install -e ".[desktop]"
 hookstorm-desktop
 ~~~
 
+The desktop lifecycle now uses a small server-thread supervisor: shutdown is idempotent, the listener is closed only after the serving thread exits, and a timed-out stop is reported rather than silently leaving a daemon thread behind. The Qt application object is initialized before the local server is started, so a GUI startup failure cannot strand the listener. Unit tests cover normal stop, repeated stop, pre-start cleanup, and a delayed thread exit. This is automated lifecycle coverage; it does not replace clean-profile Windows acceptance. The desktop window also monitors that thread, automatically restarts it if the serving loop exits unexpectedly, and offers a visible Reconnect action when the embedded page cannot load. This is local-process recovery only; it does not retry or replay webhook deliveries.
+
 The prototype:
 
 - Starts the existing UI server on an ephemeral port bound to IPv4 loopback.
