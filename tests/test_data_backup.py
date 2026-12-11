@@ -135,3 +135,60 @@ def test_restore_rejects_invalid_archive_without_touching_existing_data(tmp_path
         restore_backup(invalid, current)
 
     assert sentinel.read_text(encoding="utf-8") == "keep"
+
+
+
+def test_backup_captures_committed_wal_data_while_database_is_open(tmp_path: Path) -> None:
+    data = tmp_path / "HookStorm"
+    data.mkdir()
+    database = data / "history.sqlite3"
+    connection = sqlite3.connect(database)
+    try:
+        connection.execute("PRAGMA journal_mode=WAL")
+        connection.execute("CREATE TABLE runs (run_id TEXT PRIMARY KEY)")
+        connection.execute("INSERT INTO runs VALUES ('committed-in-wal')")
+        connection.commit()
+
+        archive = tmp_path / "wal-backup.zip"
+        create_backup(data, archive)
+
+        with zipfile.ZipFile(archive) as zipped:
+            snapshot = tmp_path / "snapshot.sqlite3"
+            snapshot.write_bytes(zipped.read("data/history.sqlite3"))
+        with sqlite3.connect(snapshot) as restored:
+            row = restored.execute("SELECT run_id FROM runs").fetchone()
+        assert row == ("committed-in-wal",)
+    finally:
+        connection.close()
+
+
+def test_restore_rolls_back_if_directory_swap_fails(tmp_path: Path, monkeypatch) -> None:
+    import hookstorm.data_backup as data_backup
+
+    original = tmp_path / "original"
+    original.mkdir()
+    (original / "new.txt").write_text("new", encoding="utf-8")
+    archive = tmp_path / "hookstorm.zip"
+    create_backup(original, archive)
+
+    current = tmp_path / "HookStorm"
+    current.mkdir()
+    sentinel = current / "keep.txt"
+    sentinel.write_text("keep", encoding="utf-8")
+    real_replace = data_backup.os.replace
+    calls = 0
+
+    def fail_second_replace(source, destination):
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise OSError("simulated directory swap failure")
+        return real_replace(source, destination)
+
+    monkeypatch.setattr(data_backup.os, "replace", fail_second_replace)
+
+    with pytest.raises(BackupError, match="Could not restore"):
+        restore_backup(archive, current)
+
+    assert sentinel.read_text(encoding="utf-8") == "keep"
+    assert not (current / "new.txt").exists()
