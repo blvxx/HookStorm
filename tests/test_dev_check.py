@@ -1,9 +1,14 @@
 from __future__ import annotations
 
+import importlib.util
 from pathlib import Path
 from types import SimpleNamespace
 
-import dev_check
+_MODULE_PATH = Path(__file__).resolve().parents[1] / "dev_check.py"
+_SPEC = importlib.util.spec_from_file_location("hookstorm_dev_check", _MODULE_PATH)
+assert _SPEC is not None and _SPEC.loader is not None
+dev_check = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(dev_check)
 
 
 def test_run_pipeline_executes_all_stages_in_order(monkeypatch, tmp_path: Path) -> None:

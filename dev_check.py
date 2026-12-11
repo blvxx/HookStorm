@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import subprocess
 import sys
-from collections.abc import Callable, Sequence
 from pathlib import Path
+from collections.abc import Callable, Sequence
 
 ROOT = Path(__file__).resolve().parent
 Runner = Callable[..., subprocess.CompletedProcess]
