@@ -2019,6 +2019,28 @@ def test_local_ui_dynamic_status_regions_are_announced(ui_server) -> None:
     assert 'aria-relevant="additions"' in html
 
 
+def test_browser_report_download_uses_user_activated_save_picker_with_fallback(ui_server) -> None:
+    _, base_url = ui_server
+    with urlopen(base_url + "/", timeout=5) as response:
+        html = response.read().decode("utf-8")
+
+    picker = html.index("window.showSaveFilePicker")
+    fetch = html.index("const response = await fetch", picker)
+    assert picker < fetch, "The native save picker must be invoked before the first network await."
+    assert 'if (typeof window.showSaveFilePicker === "function" && reportType)' in html
+    assert "suggestedName: filename" in html
+    assert "await fileHandle.createWritable()" in html
+    assert "await writable.write(blob)" in html
+    assert "await writable.close()" in html
+    assert "await writable.abort()" in html
+    assert 'error.name === "AbortError"' in html
+    assert 'setDownloadStatus(statusNode, "Report download cancelled.", "info")' in html
+    assert 'setDownloadStatus(statusNode, "Report saved to the selected location.", "success")' in html
+    assert "downloadLink.click();" in html, "Browsers without the picker must retain the blob-download fallback."
+    assert '"Report download cancelled.": "Сохранение отчёта отменено."' in html
+    assert '"Report saved to the selected location.": "Отчёт сохранён в выбранное место."' in html
+
+
 def test_investigation_render_displays_unknowns_and_contradictions_with_evidence_refs(tmp_path) -> None:
     node = shutil.which("node")
     if node is None:
