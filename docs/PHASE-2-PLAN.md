@@ -357,3 +357,10 @@ Record each execution in the work log using: date; OS/version; browser/version; 
 - Detailed storage exceptions remain in the local terminal log only. Invalid investigation IDs retain the existing not-found response, while genuine storage failures are distinguished and safely redacted.
 - Added Russian translations for the new investigation/report recovery messages. Regression tests cover all three GET routes, both missing-record and storage-failure paths, invalid investigation IDs, and assert that synthetic private filesystem paths do not reach the browser.
 - This improves deterministic recovery feedback but does not replace manual cross-browser download acceptance.
+
+### 17 December 2026 — managed receiver shutdown/run coordination
+
+- The local demo receiver's explicit stop operation and new run admission now share a lifecycle lock. A run cannot be admitted between the stop route's active-run check and receiver shutdown.
+- Added a concurrent HTTP regression test that pauses receiver shutdown, submits a run request, and verifies that the run starts only after shutdown completes.
+- This is automated synchronization coverage. The remaining real-browser keyboard, screen-reader, narrow-screen/touch and report-download acceptance checks remain open.
+
