@@ -2291,3 +2291,103 @@ def test_investigation_markdown_export_excludes_unapproved_raw_fields(tmp_path) 
         check=False,
     )
     assert result.returncode == 0, result.stderr
+
+
+def test_managed_demo_receiver_stop_cannot_overlap_a_new_run(
+    ui_server, tmp_path, monkeypatch
+) -> None:
+    _write_scenario(tmp_path)
+    server, base_url = ui_server
+    origin = f"http://127.0.0.1:{server.server_port}"
+    headers = {
+        "Origin": origin,
+        "Content-Type": "application/json",
+        "X-HookStorm-Request": "1",
+    }
+
+    with urlopen(
+        Request(
+            base_url + "/api/demo-receiver/start",
+            data=b"{}",
+            headers=headers,
+        ),
+        timeout=5,
+    ) as response:
+        started = json.loads(response.read().decode("utf-8"))
+    assert started["running"] is True
+
+    stop_entered = threading.Event()
+    release_stop = threading.Event()
+    stop_finished = threading.Event()
+    run_started = threading.Event()
+    run_started_after_stop: list[bool] = []
+    original_stop = server.demo_receiver.stop
+
+    def blocking_stop() -> dict:
+        stop_entered.set()
+        if not release_stop.wait(timeout=5):
+            raise RuntimeError("Timed out waiting for the test to release receiver shutdown.")
+        result = original_stop()
+        stop_finished.set()
+        return result
+
+    async def fake_run_scenario(*_args, **_kwargs) -> dict:
+        run_started_after_stop.append(stop_finished.is_set())
+        run_started.set()
+        return {"summary": {"success": True}, "deliveries": [], "duration_ms": 1}
+
+    monkeypatch.setattr(server.demo_receiver, "stop", blocking_stop)
+    monkeypatch.setattr("hookstorm.ui.run_scenario", fake_run_scenario)
+    monkeypatch.setattr("hookstorm.ui.save_run", lambda *_args, **_kwargs: "run_receiver_race")
+    monkeypatch.setattr(
+        "hookstorm.ui.get_run",
+        lambda *_args, **_kwargs: {
+            "run_id": "run_receiver_race",
+            "summary": {"success": True},
+        },
+    )
+
+    outcomes: dict[str, object] = {}
+
+    def send(path: str, payload: dict) -> None:
+        request = Request(
+            base_url + path,
+            data=json.dumps(payload).encode("utf-8"),
+            headers=headers,
+        )
+        try:
+            with urlopen(request, timeout=10) as response:
+                outcomes[path] = (response.status, json.loads(response.read().decode("utf-8")))
+        except Exception as exc:  # surfaced in the main test thread
+            outcomes[path] = exc
+
+    stop_thread = threading.Thread(
+        target=send,
+        args=("/api/demo-receiver/stop", {}),
+        daemon=True,
+    )
+    stop_thread.start()
+    assert stop_entered.wait(timeout=5), "Receiver shutdown did not start."
+
+    run_thread = threading.Thread(
+        target=send,
+        args=("/api/runs", {"scenario": "local.yaml", "target": started["target"]}),
+        daemon=True,
+    )
+    run_thread.start()
+    try:
+        # The request is accepted while stop() is deliberately paused. Run admission
+        # must wait for the same lifecycle lock instead of racing the shutdown.
+        assert not run_started.wait(timeout=0.2), "A run started while receiver shutdown was in progress."
+    finally:
+        release_stop.set()
+
+    stop_thread.join(timeout=10)
+    run_thread.join(timeout=10)
+    assert not stop_thread.is_alive()
+    assert not run_thread.is_alive()
+    assert outcomes["/api/demo-receiver/stop"][0] == 200
+    assert outcomes["/api/runs"][0] == 201
+    assert run_started.is_set()
+    assert run_started_after_stop == [True]
+
