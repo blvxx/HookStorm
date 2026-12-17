@@ -357,3 +357,12 @@ Record each execution in the work log using: date; OS/version; browser/version; 
 - Detailed storage exceptions remain in the local terminal log only. Invalid investigation IDs retain the existing not-found response, while genuine storage failures are distinguished and safely redacted.
 - Added Russian translations for the new investigation/report recovery messages. Regression tests cover all three GET routes, both missing-record and storage-failure paths, invalid investigation IDs, and assert that synthetic private filesystem paths do not reach the browser.
 - This improves deterministic recovery feedback but does not replace manual cross-browser download acceptance.
+
+### 17 December 2026 — native browser report-save path (PR branch)
+
+- Added progressive enhancement for browsers that support the File System Access API: the native Save dialog opens from the original user click before any network request is awaited, then the fetched report is written to the selected file.
+- User cancellation is reported without treating it as a download failure. Write errors abort the pending writable stream where possible and remain sanitized in the UI.
+- Kept the existing blob/object-URL download path for browsers and embedded desktop views without the picker API.
+- Added a source-level regression check for picker-before-fetch ordering, write/close/abort handling, cancellation, bilingual messages and the fallback path.
+- This is implemented on the PR branch only. CI and real-browser saved-file verification are pending; screen-reader and touch/device acceptance remain open.
+
