@@ -692,22 +692,25 @@ def create_server(
                 return
 
             if request_path == "/api/demo-receiver/stop":
-                if self.server.run_lock.locked():
-                    self._json(
-                        409,
-                        {"error": "Stop the current HookStorm run before stopping the demo receiver."},
-                    )
-                    return
-                try:
-                    self._json(200, self.server.demo_receiver.stop())
-                except RuntimeError:
-                    logging.getLogger(__name__).exception(
-                        "Could not stop the managed local demo receiver"
-                    )
-                    self._json(
-                        503,
-                        {"error": "Could not stop the built-in demo receiver safely."},
-                    )
+                # Serialize shutdown with run admission so a run cannot start between
+                # the active-run check and receiver shutdown.
+                with self.server.run_receiver_lock:
+                    if self.server.run_lock.locked():
+                        self._json(
+                            409,
+                            {"error": "Stop the current HookStorm run before stopping the demo receiver."},
+                        )
+                        return
+                    try:
+                        self._json(200, self.server.demo_receiver.stop())
+                    except RuntimeError:
+                        logging.getLogger(__name__).exception(
+                            "Could not stop the managed local demo receiver"
+                        )
+                        self._json(
+                            503,
+                            {"error": "Could not stop the built-in demo receiver safely."},
+                        )
                 return
 
             if request_path in {"/api/scenarios/import/preview", "/api/scenarios/import"}:
@@ -1043,9 +1046,12 @@ def create_server(
                 self._json(400, {"error": str(exc)[:400]})
                 return
 
-            if not self.server.run_lock.acquire(blocking=False):
-                self._json(409, {"error": "Another HookStorm UI run is already in progress."})
-                return
+            # Coordinate admission with explicit receiver shutdown. Once run_lock is
+            # acquired, the stop route will observe the active run and return 409.
+            with self.server.run_receiver_lock:
+                if not self.server.run_lock.acquire(blocking=False):
+                    self._json(409, {"error": "Another HookStorm UI run is already in progress."})
+                    return
 
             delivery_config = scenario.get("delivery", {})
             total_deliveries = len(scenario["events"]) * (
@@ -1130,6 +1136,7 @@ def create_server(
     server.investigation_lock = threading.Lock()
     server.investigation_run_lock = threading.Lock()
     server.run_lock = threading.Lock()
+    server.run_receiver_lock = threading.Lock()
     server.run_progress_lock = threading.Lock()
     server.run_progress = None
     return server
