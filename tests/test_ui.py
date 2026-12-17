@@ -2347,6 +2347,27 @@ def test_managed_demo_receiver_stop_cannot_overlap_a_new_run(
         },
     )
 
+    class ObservedLock:
+        """Expose when the second lifecycle operation reaches the shared gate."""
+
+        def __init__(self) -> None:
+            self._lock = threading.Lock()
+            self._guard = threading.Lock()
+            self._entries = 0
+            self.second_entered = threading.Event()
+
+        def __enter__(self):
+            with self._guard:
+                self._entries += 1
+                if self._entries == 2:
+                    self.second_entered.set()
+            self._lock.acquire()
+            return self
+
+        def __exit__(self, _exc_type, _exc, _traceback) -> None:
+            self._lock.release()
+
+    server.run_receiver_lock = ObservedLock()
     outcomes: dict[str, object] = {}
 
     def send(path: str, payload: dict) -> None:
@@ -2376,9 +2397,12 @@ def test_managed_demo_receiver_stop_cannot_overlap_a_new_run(
     )
     run_thread.start()
     try:
-        # The request is accepted while stop() is deliberately paused. Run admission
-        # must wait for the same lifecycle lock instead of racing the shutdown.
-        assert not run_started.wait(timeout=0.2), "A run started while receiver shutdown was in progress."
+        # The second request has reached the shared gate while stop() is deliberately
+        # paused. It must not enter the runner until shutdown releases the gate.
+        assert server.run_receiver_lock.second_entered.wait(timeout=5), (
+            "The run request did not reach the shared receiver lifecycle gate."
+        )
+        assert not run_started.is_set(), "A run started while receiver shutdown was in progress."
     finally:
         release_stop.set()
 
