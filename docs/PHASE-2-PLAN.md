@@ -380,3 +380,12 @@ Record each execution in the work log using: date; OS/version; browser/version; 
 - Tests use the actual packaged local UI server on an ephemeral loopback port with temporary scenario, history and evidence directories. No external receiver, provider, credentials or hosted service is contacted.
 - The automated suite is intentionally not recorded as manual acceptance: screen-reader quality, physical touch behavior and report-download behavior across operating systems remain open.
 - CI status: **CI verified** on exact main SHA `2e1a173dd0248bf944aa344909be9afb881fba7e`: [full CI run 50207066731](https://github.com/blvxx/HookStorm/actions/runs/50207066731) and [Chromium browser run 50207066733](https://github.com/blvxx/HookStorm/actions/runs/50207066733) completed successfully; the browser gate passed all 4 tests. This remains automated coverage only. Manual screen-reader, physical touch and cross-OS download acceptance remain open.
+
+
+### 18 December 2026 — native report-save browser coverage
+
+- Added progressive enhancement for the File System Access API: Chromium-based browsers that support it can save HTML, JSON and JUnit reports through the native Save dialog; browsers and embedded desktop views without it retain the blob/object-URL fallback.
+- The picker is requested synchronously from the original user click, before the report fetch. Cancellation stops the operation without an unnecessary request. The report is reported as saved only after the writable stream closes successfully; failed writes attempt an abort and display a sanitized error.
+- Added deterministic Chromium interaction coverage for transient user activation, picker-before-fetch ordering, filename/MIME filters, complete report bytes, cancellation without fetch, failed-write abort/redaction, and the actual browser download fallback.
+- The browser suite uses a test double for the File System Access API. It does not open a real operating-system Save dialog and does not close manual acceptance for real downloads, embedded Windows Desktop behavior, keyboard-only use, screen readers, physical touch devices or cross-OS acceptance.
+- CI validation for this increment is pending on the updated main branch.
