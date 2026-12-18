@@ -144,7 +144,7 @@ def test_native_report_save_uses_click_activation_and_writes_complete_report(
     page: Page, local_ui: dict
 ):
     page.add_init_script(
-        """() => {
+        """(() => {
             window.__hookStormDownloadEvents = [];
             window.showSaveFilePicker = async (options) => {
                 const active = navigator.userActivation
@@ -184,7 +184,7 @@ def test_native_report_save_uses_click_activation_and_writes_complete_report(
                 });
                 return originalFetch(...args);
             };
-        }"""
+        })();"""
     )
     page.route(
         "**/api/runs/browser-save/report.json",
@@ -218,7 +218,7 @@ def test_native_report_save_uses_click_activation_and_writes_complete_report(
 
 def test_cancelled_native_report_save_does_not_fetch_report(page: Page, local_ui: dict):
     page.add_init_script(
-        """() => {
+        """(() => {
             window.__hookStormDownloadEvents = [];
             window.showSaveFilePicker = async () => {
                 window.__hookStormDownloadEvents.push("picker");
@@ -229,7 +229,7 @@ def test_cancelled_native_report_save_does_not_fetch_report(page: Page, local_ui
                 window.__hookStormDownloadEvents.push("fetch");
                 return originalFetch(...args);
             };
-        }"""
+        })();"""
     )
     page.goto(str(local_ui["url"]), wait_until="domcontentloaded")
     page.evaluate("window.__hookStormDownloadEvents = []")
@@ -244,7 +244,7 @@ def test_cancelled_native_report_save_does_not_fetch_report(page: Page, local_ui
 
 def test_failed_native_report_write_is_aborted_and_redacted(page: Page, local_ui: dict):
     page.add_init_script(
-        """() => {
+        """(() => {
             window.__hookStormDownloadEvents = [];
             window.showSaveFilePicker = async () => {
                 window.__hookStormDownloadEvents.push("picker");
@@ -268,7 +268,7 @@ def test_failed_native_report_write_is_aborted_and_redacted(page: Page, local_ui
                 window.__hookStormDownloadEvents.push("fetch");
                 return originalFetch(...args);
             };
-        }"""
+        })();"""
     )
     page.route(
         "**/api/runs/browser-save/report.json",
