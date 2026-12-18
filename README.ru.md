@@ -314,7 +314,17 @@ python -m build --sdist --wheel --outdir dist
 python scripts/smoke_wheel.py --all
 ```
 
-CI проверяет Python 3.11–3.14 на Ubuntu, а также Python 3.12 на Windows и macOS. В каждой конфигурации запускаются lint и тесты, собираются wheel и source distribution, затем оба артефакта устанавливаются и проверяются в чистом окружении.
+Для реальных браузерных UI-тестов установите отдельную дополнительную зависимость и Chromium:
+
+```bash
+python -m pip install -e ".[browser-test]"
+python -m playwright install chromium
+pytest browser_tests -q
+```
+
+Chromium-набор запускает локальный UI HookStorm на временном loopback-порту и использует только временные сценарии и историю. Проверяются клавиатурная навигация, восстановление через command palette, preview/save сценария и отсутствие горизонтального переполнения на узких экранах. Эти проверки не заменяют ручную проверку скринридера, реального touch-устройства и загрузок отчётов в разных ОС.
+
+Основной CI проверяет Python 3.11–3.14 на Ubuntu, а также Python 3.12 на Windows и macOS. В каждой конфигурации запускаются lint и тесты, собираются wheel и source distribution, затем оба артефакта устанавливаются и проверяются в чистом окружении. Отдельный Chromium workflow запускает браузерные проверки при push в `main`.
 
 ## Лицензия
 

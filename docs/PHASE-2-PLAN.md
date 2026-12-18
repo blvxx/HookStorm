@@ -86,7 +86,21 @@ This is a partial Phase 2 foundation, not a claim that the phase is complete. Ex
 - Existing YAML scenarios continue to load and run; advanced fields are preserved or explicitly protected from lossy edits.
 - The UI displays actionable field errors, a live per-attempt run timeline and a completed run timeline.
 - Local-only security, privacy, history and packaging tests remain green.
+- A separate Chromium CI gate exercises the real local UI for keyboard navigation, command-palette recovery, scenario preview/save and page-level horizontal overflow at narrow widths.
 - The advanced YAML/CLI workflow remains available.
+
+### Automated Chromium interaction gate
+
+The dedicated `.github/workflows/ui-browser.yml` workflow installs the optional `browser-test`
+extra and runs `browser_tests/` in headless Chromium against the actual loopback UI server.
+It covers keyboard-only page navigation and command-palette recovery, accessible navigation /
+form labels, empty-history recovery, template preview without file mutation, scenario save,
+and page-level horizontal overflow at 320–900 CSS px. The browser test server uses an
+ephemeral loopback port and temporary scenario, history and evidence directories.
+
+This is an automated browser regression gate. It does not prove screen-reader announcement
+quality, physical touch behavior, browser download handling on supported operating systems,
+or a complete hands-on first-run session. Keep those manual checklist items open.
 
 ## 6. Manual first-run acceptance (partial; remaining checks open)
 
@@ -357,3 +371,12 @@ Record each execution in the work log using: date; OS/version; browser/version; 
 - Detailed storage exceptions remain in the local terminal log only. Invalid investigation IDs retain the existing not-found response, while genuine storage failures are distinguished and safely redacted.
 - Added Russian translations for the new investigation/report recovery messages. Regression tests cover all three GET routes, both missing-record and storage-failure paths, invalid investigation IDs, and assert that synthetic private filesystem paths do not reach the browser.
 - This improves deterministic recovery feedback but does not replace manual cross-browser download acceptance.
+
+
+### 18 December 2026 — isolated Chromium interaction gate
+
+- Added an optional `browser-test` dependency extra and a separate main-branch Chromium workflow. The normal runtime, development extra and cross-platform package matrix do not acquire a browser binary or Playwright dependency.
+- Added real-browser tests for keyboard navigation, command-palette recovery, language toggle state, accessible navigation/form labels, empty scenario/history recovery, non-mutating template preview, scenario save, and horizontal overflow at 320, 375, 390, 560, 620 and 900 CSS px.
+- Tests use the actual packaged local UI server on an ephemeral loopback port with temporary scenario, history and evidence directories. No external receiver, provider, credentials or hosted service is contacted.
+- The automated suite is intentionally not recorded as manual acceptance: screen-reader quality, physical touch behavior and report-download behavior across operating systems remain open.
+- CI status: pending for the first workflow run on the committed main revision.

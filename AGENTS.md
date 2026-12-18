@@ -92,7 +92,7 @@ python -m build --sdist --wheel
 python scripts/smoke_wheel.py --all
 ```
 
-For MCP changes, install `.[mcp]` and run the relevant MCP/provider tests. For desktop changes, install `.[desktop]` and follow the Windows desktop workflow. Record when a check could not be run.
+For MCP changes, install `.[mcp]` and run the relevant MCP/provider tests. For desktop changes, install `.[desktop]` and follow the Windows desktop workflow. For real-browser UI checks, install `.[browser-test]`, run `python -m playwright install chromium`, then `pytest browser_tests -q`. This Chromium suite is automated interaction coverage only; it does not complete the manual screen-reader, physical touch-device or cross-OS download checks. Record when a check could not be run.
 
 ## How to communicate status
 

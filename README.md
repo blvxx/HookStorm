@@ -312,7 +312,17 @@ python -m build --sdist --wheel --outdir dist
 python scripts/smoke_wheel.py --all
 ```
 
-CI tests Python 3.11–3.14 on Ubuntu, plus Python 3.12 on Windows and macOS. Each matrix job runs lint and tests, builds a wheel and source distribution, and smoke-tests both installed artifacts.
+For real-browser UI interaction tests, install the isolated optional extra and Chromium:
+
+```bash
+python -m pip install -e ".[browser-test]"
+python -m playwright install chromium
+pytest browser_tests -q
+```
+
+The Chromium suite starts HookStorm's local UI on an ephemeral loopback port and uses only temporary scenario/history data. It covers keyboard navigation, command-palette recovery, scenario preview/save and narrow viewport overflow. It does not replace manual screen-reader, real-touch-device or cross-OS report-download acceptance.
+
+CI tests Python 3.11–3.14 on Ubuntu, plus Python 3.12 on Windows and macOS. Each matrix job runs lint and tests, builds a wheel and source distribution, and smoke-tests both installed artifacts. A separate Chromium workflow runs the browser interaction suite on pushes to `main`.
 
 ## License
 

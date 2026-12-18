@@ -423,3 +423,12 @@ A task is done only when the applicable items are satisfied:
 - Russian roadmap sync PR #259 merged as [`bd458797`](https://github.com/blvxx/HookStorm/commit/bd45879746a26ac4006dd93155dd7c32cba858dc), and roadmap evidence PR #256 merged as [`daf07e68`](https://github.com/blvxx/HookStorm/commit/daf07e689ed33e8baebdf460b812eccea75ab238).
 - The post-merge main CI for the new head `c7c6213` is tracked in [run 48376232962](https://github.com/blvxx/HookStorm/actions/runs/48376232962). Do not label this exact main SHA fully CI-verified until all seven jobs, including macOS, finish successfully.
 - Gate 1 remains **NOT PASSED**. The automated synthetic test does not change independent installation, hands-on, application-level validation or repeat-use counts; see [issue #202](https://github.com/blvxx/HookStorm/issues/202).
+
+
+### 18 December 2026 — real-browser UI regression gate
+
+- Added a dedicated headless Chromium workflow and optional `browser-test` extra, kept separate from normal development/runtime dependencies and the cross-platform packaging matrix.
+- The browser suite opens the actual local HookStorm UI on a random loopback port and verifies keyboard navigation, command-palette recovery, bilingual language control state, first-run empty-state recovery, scenario preview/save and responsive page-width behavior across 320–900 CSS px.
+- The server and all generated data stay in temporary local directories; no webhook delivery, provider API, credentials, hosted service or account system is used.
+- Automated Chromium coverage is not a substitute for the Phase 2 manual acceptance gate. Screen-reader announcement quality, physical touch behavior and report downloads across operating systems remain unverified and open.
+- CI status: pending on the initial main-branch workflow run.
