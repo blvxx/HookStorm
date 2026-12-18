@@ -12,7 +12,7 @@
 
 ## Latest source/CI snapshot — 18 December 2026
 
-The verified `main` snapshot is commit [`3274d08bef581962241d6d7488d28a27d2d37345`](https://github.com/blvxx/HookStorm/commit/3274d08bef581962241d6d7488d28a27d2d37345). Package metadata and `src/hookstorm/__init__.py` both report `0.1.0a5`.
+The latest full-CI-verified product-code snapshot is commit [`3274d08bef581962241d6d7488d28a27d2d37345`](https://github.com/blvxx/HookStorm/commit/3274d08bef581962241d6d7488d28a27d2d37345). Package metadata and `src/hookstorm/__init__.py` both report `0.1.0a5`. Subsequent commits advanced current `main` to documentation-only head [`d484e1cc`](https://github.com/blvxx/HookStorm/commit/d484e1cc69295b7a2aafe16adddb0493bd7121d6); no product code, tests, dependencies or packaging workflows changed in that documentation sync. The current-head [Chromium UI run 50288974834](https://github.com/blvxx/HookStorm/actions/runs/50288974834) passed; full CI [run 50288974886](https://github.com/blvxx/HookStorm/actions/runs/50288974886) was queued at the latest status check.
 
 The exact-main [CI run 50268403162](https://github.com/blvxx/HookStorm/actions/runs/50268403162) passed all seven jobs: Linux/Python 3.11–3.14, Windows/Python 3.12, macOS/Python 3.12 and MCP/Python 3.12. This workflow ran pytest, built wheel and source distribution, checked distribution metadata with Twine, and ran `scripts/smoke_wheel.py --all` against clean installed wheel and source-distribution environments. The separate exact-main [Chromium UI run 50268403409](https://github.com/blvxx/HookStorm/actions/runs/50268403409) also passed. These are CI-verified gates; they do not complete the manual Phase 2/3 acceptance or the desktop release checks.
 
