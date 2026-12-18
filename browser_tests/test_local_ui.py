@@ -232,7 +232,10 @@ def test_cancelled_native_report_save_does_not_fetch_report(page: Page, local_ui
             };
             const originalFetch = window.fetch.bind(window);
             window.fetch = (...args) => {
-                window.__hookStormDownloadEvents.push("fetch");
+                const url = String(args[0]);
+                if (url.includes("/api/runs/browser-save/report.json")) {
+                    window.__hookStormDownloadEvents.push("fetch");
+                }
                 return originalFetch(...args);
             };
         })();"""
@@ -271,7 +274,10 @@ def test_failed_native_report_write_is_aborted_and_redacted(page: Page, local_ui
             };
             const originalFetch = window.fetch.bind(window);
             window.fetch = (...args) => {
-                window.__hookStormDownloadEvents.push("fetch");
+                const url = String(args[0]);
+                if (url.includes("/api/runs/browser-save/report.json")) {
+                    window.__hookStormDownloadEvents.push("fetch");
+                }
                 return originalFetch(...args);
             };
         })();"""
