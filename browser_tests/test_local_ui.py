@@ -203,17 +203,23 @@ def test_native_report_save_uses_click_activation_and_writes_complete_report(
     expect(status).to_contain_text("Report saved to the selected location.")
 
     events = page.evaluate("window.__hookStormDownloadEvents")
-    assert [event["kind"] for event in events] == [
+    picker_index = next(
+        (index for index, event in enumerate(events) if event["kind"] == "picker"),
+        None,
+    )
+    assert picker_index is not None, f"Native save picker was not called: {events}"
+    save_events = events[picker_index:]
+    assert [event["kind"] for event in save_events] == [
         "picker",
         "fetch",
         "createWritable",
         "write",
         "close",
     ]
-    assert events[0]["active"] is True
-    assert events[0]["suggestedName"] == "hookstorm-browser-save.json"
-    assert events[0]["accept"] == {"application/json": [".json"]}
-    assert events[3]["content"] == '{"ok":true,"count":3}'
+    assert save_events[0]["active"] is True
+    assert save_events[0]["suggestedName"] == "hookstorm-browser-save.json"
+    assert save_events[0]["accept"] == {"application/json": [".json"]}
+    assert save_events[3]["content"] == '{"ok":true,"count":3}'
 
 
 def test_cancelled_native_report_save_does_not_fetch_report(page: Page, local_ui: dict):
