@@ -68,12 +68,21 @@ def test_history_empty_state_respects_dark_and_light_theme(page: Page, local_ui:
             theme,
         )
         colors = page.evaluate(
-            """() => ({
-                heading: getComputedStyle(document.querySelector("#history .history-state strong")).color,
-                description: getComputedStyle(document.querySelector("#history .history-state p")).color,
-                textToken: getComputedStyle(document.body).getPropertyValue("--app-text").trim(),
-                mutedToken: getComputedStyle(document.body).getPropertyValue("--app-muted").trim()
-            })"""
+            """() => {
+                const probe = document.createElement("span");
+                document.body.appendChild(probe);
+                probe.style.color = "var(--app-text)";
+                const textToken = getComputedStyle(probe).color;
+                probe.style.color = "var(--app-muted)";
+                const mutedToken = getComputedStyle(probe).color;
+                probe.remove();
+                return {
+                    heading: getComputedStyle(document.querySelector("#history .history-state strong")).color,
+                    description: getComputedStyle(document.querySelector("#history .history-state p")).color,
+                    textToken,
+                    mutedToken
+                };
+            }"""
         )
         assert colors["heading"] == colors["textToken"], (
             f"History empty-state heading does not use the {theme} text token: {colors}"
