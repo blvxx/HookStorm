@@ -62,34 +62,17 @@ def test_history_empty_state_respects_dark_and_light_theme(page: Page, local_ui:
     expect(heading).to_be_visible()
     expect(description).to_be_visible()
 
-    for theme in ("dark", "light"):
+    expected_colors = {
+        "dark": ("rgb(234, 240, 248)", "rgb(154, 168, 189)"),
+        "light": ("rgb(32, 42, 56)", "rgb(95, 107, 124)"),
+    }
+    for theme, (expected_heading, expected_description) in expected_colors.items():
         page.evaluate(
             "(theme) => { document.body.dataset.appearance = theme; }",
             theme,
         )
-        colors = page.evaluate(
-            """() => {
-                const probe = document.createElement("span");
-                document.body.appendChild(probe);
-                probe.style.color = "var(--app-text)";
-                const textToken = getComputedStyle(probe).color;
-                probe.style.color = "var(--app-muted)";
-                const mutedToken = getComputedStyle(probe).color;
-                probe.remove();
-                return {
-                    heading: getComputedStyle(document.querySelector("#history .history-state strong")).color,
-                    description: getComputedStyle(document.querySelector("#history .history-state p")).color,
-                    textToken,
-                    mutedToken
-                };
-            }"""
-        )
-        assert colors["heading"] == colors["textToken"], (
-            f"History empty-state heading does not use the {theme} text token: {colors}"
-        )
-        assert colors["description"] == colors["mutedToken"], (
-            f"History empty-state description does not use the {theme} muted token: {colors}"
-        )
+        expect(heading).to_have_css("color", expected_heading)
+        expect(description).to_have_css("color", expected_description)
 
 
 def test_scenario_template_preview_is_non_mutating_then_saves(page: Page, local_ui: dict):
