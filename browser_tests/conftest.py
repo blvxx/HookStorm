@@ -23,6 +23,7 @@ def chromium_browser() -> Iterator[Browser]:
 @pytest.fixture
 def page(chromium_browser: Browser) -> Iterator[Page]:
     context = chromium_browser.new_context(
+        accept_downloads=True,
         viewport={"width": 1280, "height": 900},
         reduced_motion="reduce",
     )
