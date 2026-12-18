@@ -37,7 +37,8 @@
 | PyPI | В README указано, что установка через PyPI пока не включена |
 | Лицензия Community | MIT; опубликованный код и уведомления сохраняют текущие условия |
 | Существующая ценность | CLI, локальный браузерный UI, сценарии, отчёты/история, интеграции, pytest/CI и необязательные MCP-инструменты уже находятся в публичном репозитории |
-| Desktop | Прототип/сборка для проверки, а не стабильный публичный desktop-релиз; последний проверенный final-main artifact — от 9 декабря на 47bd1d1, не на текущем 3274d08b |\n| Текущий main CI | 3274d08b: [7/7 matrix + MCP jobs прошли](https://github.com/blvxx/HookStorm/actions/runs/50268403162); сборка wheel/sdist и installed smoke прошли; [4 Chromium UI tests прошли](https://github.com/blvxx/HookStorm/actions/runs/50268403409) |
+| Desktop | Прототип/сборка для проверки, а не стабильный публичный desktop-релиз; последний проверенный final-main artifact — от 9 декабря на 47bd1d1, не на текущем 3274d08b |
+| Текущий main CI | 3274d08b: [7/7 matrix + MCP jobs прошли](https://github.com/blvxx/HookStorm/actions/runs/50268403162); сборка wheel/sdist и installed smoke прошли; [4 Chromium UI tests прошли](https://github.com/blvxx/HookStorm/actions/runs/50268403409) |
 | Независимый спрос | В плане валидации пока не подтверждён |
 | Pro / Enterprise | Только гипотезы; не выпущены |
 | Цена / выручка | Утверждённая цена и подтверждённая выручка не зафиксированы |
