@@ -105,3 +105,25 @@ def test_report_download_links_use_checked_local_download_flow() -> None:
         '"Не удалось скачать отчёт. Проверьте локальную историю и повторите попытку."'
     ) in html
     assert '"The report response was empty.": "Сервер вернул пустой отчёт."' in html
+
+
+def test_browser_report_download_uses_user_activated_save_picker_with_fallback(ui_server) -> None:
+    _, base_url = ui_server
+    with urlopen(base_url + "/", timeout=5) as response:
+        html = response.read().decode("utf-8")
+
+    picker = html.index("window.showSaveFilePicker")
+    fetch = html.index("const response = await fetch", picker)
+    assert picker < fetch, "The native save picker must be invoked before the first network await."
+    assert 'if (typeof window.showSaveFilePicker === "function" && reportType)' in html
+    assert "suggestedName: filename" in html
+    assert "await fileHandle.createWritable()" in html
+    assert "await writable.write(blob)" in html
+    assert "await writable.close()" in html
+    assert "await writable.abort()" in html
+    assert 'error.name === "AbortError"' in html
+    assert 'setDownloadStatus(statusNode, "Report download cancelled.", "info")' in html
+    assert 'setDownloadStatus(statusNode, "Report saved to the selected location.", "success")' in html
+    assert "downloadLink.click();" in html, "Browsers without the picker must retain the blob-download fallback."
+    assert '"Report download cancelled.": "Сохранение отчёта отменено."' in html
+    assert '"Report saved to the selected location.": "Отчёт сохранён в выбранное место."' in html
