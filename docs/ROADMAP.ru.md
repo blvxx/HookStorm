@@ -421,3 +421,11 @@ CLI, локальная Web UI, desktop shell, pytest-плагин, GitHub Actio
 - Русская дорожная карта синхронизирована в PR #259, merge commit [`bd458797`](https://github.com/blvxx/HookStorm/commit/bd45879746a26ac4006dd93155dd7c32cba858dc); английская запись provenance-evidence обновлена в PR #256, commit [`daf07e68`](https://github.com/blvxx/HookStorm/commit/daf07e689ed33e8baebdf460b812eccea75ab238).
 - Post-merge main CI для нового head `c7c6213` отслеживается в [run 48376232962](https://github.com/blvxx/HookStorm/actions/runs/48376232962). Не отмечать точный SHA main как полностью проверенный до успешного завершения всех 7 jobs, включая macOS.
 - Gate 1 остаётся **НЕ ПРОЙДЕН**. Автоматический синтетический тест не меняет счётчики независимых установок, hands-on сессий, проверки на пользовательском receiver или повторного использования; см. [issue #202](https://github.com/blvxx/HookStorm/issues/202).
+
+### 18 декабря 2026 года — актуальная CI-матрица и Chromium UI smoke на main
+
+- Точный main SHA [`3274d08bef581962241d6d7488d28a27d2d37345`](https://github.com/blvxx/HookStorm/commit/3274d08bef581962241d6d7488d28a27d2d37345) прошёл все 7 jobs в [run 50268403162](https://github.com/blvxx/HookStorm/actions/runs/50268403162): Linux/Python 3.11–3.14, Windows/Python 3.12, macOS/Python 3.12 и MCP/Python 3.12.
+- Основной CI запустил pytest, сборку wheel и source distribution, metadata validation через Twine и clean-install smoke tests обоих архивов. Это автоматизированная проверка дистрибутивов, а не публикация релиза и не независимая пользовательская установка.
+- Отдельный Chromium workflow [run 50268403409](https://github.com/blvxx/HookStorm/actions/runs/50268403409) прошёл: 4 real-browser UI tests на локальном loopback UI.
+- Phase 2 остаётся активной. Ручная приёмка screen reader, physical touch device, narrow-screen и реального сохранения/скачивания отчётов остаётся открытой. Phase 3 manual investigation/accessibility acceptance также не закрыта.
+- `0.1.0a5` остаётся версией исходников; последний опубликованный GitHub pre-release — `v0.1.0a4`. CI не закрывает Gate 0 или Gate 1.
