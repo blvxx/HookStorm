@@ -117,3 +117,205 @@ def test_local_console_has_no_page_level_horizontal_overflow_at_narrow_widths(
         assert dimensions["document"] <= dimensions["viewport"], (
             f"Page-level horizontal overflow at {width}px: {dimensions}"
         )
+
+
+
+def _attach_report_download_trigger(page: Page) -> None:
+    page.evaluate(
+        """() => {
+            const status = document.createElement("div");
+            status.id = "hookstorm-download-test-status";
+            status.hidden = true;
+            document.body.appendChild(status);
+
+            const button = document.createElement("button");
+            button.id = "hookstorm-download-test-trigger";
+            button.type = "button";
+            button.textContent = "Run browser report-save test";
+            button.addEventListener("click", () => {
+                downloadReport("browser-save", "json", "json", status);
+            });
+            document.body.appendChild(button);
+        }"""
+    )
+
+
+def test_native_report_save_uses_click_activation_and_writes_complete_report(
+    page: Page, local_ui: dict
+):
+    page.add_init_script(
+        """() => {
+            window.__hookStormDownloadEvents = [];
+            window.showSaveFilePicker = async (options) => {
+                const active = navigator.userActivation
+                    ? navigator.userActivation.isActive
+                    : false;
+                window.__hookStormDownloadEvents.push({
+                    kind: "picker",
+                    active,
+                    suggestedName: options.suggestedName,
+                    accept: options.types && options.types[0] && options.types[0].accept
+                });
+                return {
+                    createWritable: async () => {
+                        window.__hookStormDownloadEvents.push({kind: "createWritable"});
+                        return {
+                            write: async (blob) => {
+                                window.__hookStormDownloadEvents.push({
+                                    kind: "write",
+                                    content: await blob.text()
+                                });
+                            },
+                            close: async () => {
+                                window.__hookStormDownloadEvents.push({kind: "close"});
+                            },
+                            abort: async () => {
+                                window.__hookStormDownloadEvents.push({kind: "abort"});
+                            }
+                        };
+                    }
+                };
+            };
+            const originalFetch = window.fetch.bind(window);
+            window.fetch = (...args) => {
+                window.__hookStormDownloadEvents.push({
+                    kind: "fetch",
+                    url: String(args[0])
+                });
+                return originalFetch(...args);
+            };
+        }"""
+    )
+    page.route(
+        "**/api/runs/browser-save/report.json",
+        lambda route: route.fulfill(
+            status=200,
+            content_type="application/json",
+            body='{"ok":true,"count":3}',
+        ),
+    )
+    page.goto(str(local_ui["url"]), wait_until="domcontentloaded")
+    page.evaluate("window.__hookStormDownloadEvents = []")
+    _attach_report_download_trigger(page)
+
+    page.get_by_role("button", name="Run browser report-save test").click()
+    status = page.locator("#hookstorm-download-test-status")
+    expect(status).to_contain_text("Report saved to the selected location.")
+
+    events = page.evaluate("window.__hookStormDownloadEvents")
+    assert [event["kind"] for event in events] == [
+        "picker",
+        "fetch",
+        "createWritable",
+        "write",
+        "close",
+    ]
+    assert events[0]["active"] is True
+    assert events[0]["suggestedName"] == "hookstorm-browser-save.json"
+    assert events[0]["accept"] == {"application/json": [".json"]}
+    assert events[3]["content"] == '{"ok":true,"count":3}'
+
+
+def test_cancelled_native_report_save_does_not_fetch_report(page: Page, local_ui: dict):
+    page.add_init_script(
+        """() => {
+            window.__hookStormDownloadEvents = [];
+            window.showSaveFilePicker = async () => {
+                window.__hookStormDownloadEvents.push("picker");
+                throw new DOMException("User cancelled the save dialog.", "AbortError");
+            };
+            const originalFetch = window.fetch.bind(window);
+            window.fetch = (...args) => {
+                window.__hookStormDownloadEvents.push("fetch");
+                return originalFetch(...args);
+            };
+        }"""
+    )
+    page.goto(str(local_ui["url"]), wait_until="domcontentloaded")
+    page.evaluate("window.__hookStormDownloadEvents = []")
+    _attach_report_download_trigger(page)
+
+    page.get_by_role("button", name="Run browser report-save test").click()
+    status = page.locator("#hookstorm-download-test-status")
+    expect(status).to_contain_text("Report download cancelled.")
+    expect(status).to_have_class("status visible info")
+    assert page.evaluate("window.__hookStormDownloadEvents") == ["picker"]
+
+
+def test_failed_native_report_write_is_aborted_and_redacted(page: Page, local_ui: dict):
+    page.add_init_script(
+        """() => {
+            window.__hookStormDownloadEvents = [];
+            window.showSaveFilePicker = async () => {
+                window.__hookStormDownloadEvents.push("picker");
+                return {
+                    createWritable: async () => ({
+                        write: async () => {
+                            window.__hookStormDownloadEvents.push("write");
+                            throw new Error("/private/runner/secret-report.json");
+                        },
+                        close: async () => {
+                            window.__hookStormDownloadEvents.push("close");
+                        },
+                        abort: async () => {
+                            window.__hookStormDownloadEvents.push("abort");
+                        }
+                    })
+                };
+            };
+            const originalFetch = window.fetch.bind(window);
+            window.fetch = (...args) => {
+                window.__hookStormDownloadEvents.push("fetch");
+                return originalFetch(...args);
+            };
+        }"""
+    )
+    page.route(
+        "**/api/runs/browser-save/report.json",
+        lambda route: route.fulfill(
+            status=200,
+            content_type="application/json",
+            body='{"ok":true}',
+        ),
+    )
+    page.goto(str(local_ui["url"]), wait_until="domcontentloaded")
+    page.evaluate("window.__hookStormDownloadEvents = []")
+    _attach_report_download_trigger(page)
+
+    page.get_by_role("button", name="Run browser report-save test").click()
+    status = page.locator("#hookstorm-download-test-status")
+    expect(status).to_contain_text(
+        "The report could not be downloaded. Check local history and try again."
+    )
+    assert "/private/runner/" not in status.inner_text()
+    assert page.evaluate("window.__hookStormDownloadEvents") == [
+        "picker",
+        "fetch",
+        "write",
+        "abort",
+    ]
+
+
+def test_report_download_falls_back_when_native_picker_is_unavailable(
+    page: Page, local_ui: dict
+):
+    page.add_init_script("window.showSaveFilePicker = undefined;")
+    page.route(
+        "**/api/runs/browser-save/report.json",
+        lambda route: route.fulfill(
+            status=200,
+            content_type="application/json",
+            body='{"ok":true}',
+        ),
+    )
+    page.goto(str(local_ui["url"]), wait_until="domcontentloaded")
+    _attach_report_download_trigger(page)
+
+    with page.expect_download() as download_info:
+        page.get_by_role("button", name="Run browser report-save test").click()
+
+    download = download_info.value
+    assert download.suggested_filename == "hookstorm-browser-save.json"
+    expect(page.locator("#hookstorm-download-test-status")).to_contain_text(
+        "Report download started."
+    )
