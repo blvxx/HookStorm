@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from playwright.sync_api import Browser, sync_playwright
+from playwright.sync_api import Browser, Page, sync_playwright
 
 from hookstorm.ui import create_server
 
@@ -18,6 +18,19 @@ def chromium_browser() -> Iterator[Browser]:
             yield browser
         finally:
             browser.close()
+
+
+@pytest.fixture
+def page(chromium_browser: Browser) -> Iterator[Page]:
+    context = chromium_browser.new_context(
+        viewport={"width": 1280, "height": 900},
+        reduced_motion="reduce",
+    )
+    browser_page = context.new_page()
+    try:
+        yield browser_page
+    finally:
+        context.close()
 
 
 @pytest.fixture
