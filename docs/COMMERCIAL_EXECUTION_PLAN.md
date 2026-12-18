@@ -41,7 +41,7 @@ The following is the repository's verified state as checked on 18 December 2026:
 | Existing product value | CLI, local browser UI, scenario runner, reports/history, integrations, pytest/CI and optional MCP workflows are already in the public repository |
 | Desktop | Prototype/build for review, not a stable public desktop release; latest inspected final-main artifact remains from 9 Dec on 47bd1d1, not current 3274d08b |
 | Latest product-code CI snapshot | `3274d08b`: [7/7 matrix + MCP jobs passed](https://github.com/blvxx/HookStorm/actions/runs/50268403162); wheel/sdist build and installed smoke passed; [4 Chromium UI tests passed](https://github.com/blvxx/HookStorm/actions/runs/50268403409) |
-| Current main documentation head | `d484e1cc` is documentation-only after the verified code snapshot; [current-head Chromium run](https://github.com/blvxx/HookStorm/actions/runs/50288974834) passed; [full CI](https://github.com/blvxx/HookStorm/actions/runs/50288974886) is queued |
+| Documentation-only sync at status check | `d484e1cc` was a docs-only head after the verified code snapshot; its [Chromium run](https://github.com/blvxx/HookStorm/actions/runs/50288974834) passed and [full CI](https://github.com/blvxx/HookStorm/actions/runs/50288974886) was queued at that check. Further commits in this documentation update also changed docs only. |
 | Independent demand | Not yet demonstrated in the user-validation document |
 | Pro / Enterprise | Hypotheses only; not released |
 | Pricing / revenue | No approved price or revenue claim is recorded |
