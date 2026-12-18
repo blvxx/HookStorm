@@ -53,6 +53,36 @@ def test_command_palette_keyboard_navigation_and_language_toggle(page: Page, loc
     expect(page.locator("html")).to_have_attribute("lang", "en")
 
 
+def test_history_empty_state_respects_dark_and_light_theme(page: Page, local_ui: dict):
+    page.goto(str(local_ui["url"]), wait_until="domcontentloaded")
+    page.get_by_role("button", name="Runs", exact=True).click()
+
+    heading = page.locator("#history .history-state strong")
+    description = page.locator("#history .history-state p")
+    expect(heading).to_be_visible()
+    expect(description).to_be_visible()
+
+    for theme in ("dark", "light"):
+        page.evaluate(
+            "(theme) => { document.body.dataset.appearance = theme; }",
+            theme,
+        )
+        colors = page.evaluate(
+            """() => ({
+                heading: getComputedStyle(document.querySelector("#history .history-state strong")).color,
+                description: getComputedStyle(document.querySelector("#history .history-state p")).color,
+                textToken: getComputedStyle(document.body).getPropertyValue("--app-text").trim(),
+                mutedToken: getComputedStyle(document.body).getPropertyValue("--app-muted").trim()
+            })"""
+        )
+        assert colors["heading"] == colors["textToken"], (
+            f"History empty-state heading does not use the {theme} text token: {colors}"
+        )
+        assert colors["description"] == colors["mutedToken"], (
+            f"History empty-state description does not use the {theme} muted token: {colors}"
+        )
+
+
 def test_scenario_template_preview_is_non_mutating_then_saves(page: Page, local_ui: dict):
     scenario_dir = Path(str(local_ui["scenarios_dir"]))
     page.goto(str(local_ui["url"]), wait_until="domcontentloaded")
