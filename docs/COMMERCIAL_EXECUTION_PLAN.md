@@ -1,7 +1,7 @@
 # HookStorm Commercial Execution Plan
 
 **Status:** Validation-first operating plan; no commercial tier is released.  
-**Last checked:** 9 December 2026  
+**Last checked:** 18 December 2026  
 **Canonical engineering plan:** [ROADMAP.md](ROADMAP.md)
 
 > This is the shared execution runbook for the project owner and every AI coding agent. It turns the open-core strategy into ordered work and decision gates. It does not claim that customers, revenue, paid plans, or commercial infrastructure exist.
