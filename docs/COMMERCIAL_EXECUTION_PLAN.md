@@ -39,7 +39,7 @@ The following is the repository's verified state as checked on 18 December 2026:
 | PyPI | README says PyPI installation is not enabled |
 | Community license | MIT; keep existing published code and notices under their current terms |
 | Existing product value | CLI, local browser UI, scenario runner, reports/history, integrations, pytest/CI and optional MCP workflows are already in the public repository |
-| Desktop | Prototype/build for review, not a stable public desktop release |
+| Desktop | Prototype/build for review, not a stable public desktop release; latest inspected final-main artifact remains from 9 Dec on 47bd1d1, not current 3274d08b |\n| Current main CI | 3274d08b: [7/7 matrix + MCP jobs passed](https://github.com/blvxx/HookStorm/actions/runs/50268403162); wheel/sdist build and installed smoke passed; [4 Chromium UI tests passed](https://github.com/blvxx/HookStorm/actions/runs/50268403409) |
 | Independent demand | Not yet demonstrated in the user-validation document |
 | Pro / Enterprise | Hypotheses only; not released |
 | Pricing / revenue | No approved price or revenue claim is recorded |
