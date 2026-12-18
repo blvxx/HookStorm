@@ -272,7 +272,15 @@ Active GitHub trackers: [#201 — Windows Qt bundle and distribution audit](http
 - PR #227 adds a JSON manifest with file hashes and PE-image metadata to the Windows desktop artifact. The latest Windows Desktop Build workflow passed on the PR head; the general CI run is queued.
 - This is a build inventory and traceability improvement, not an SBOM, a complete transitive dependency map, or legal license clearance. Gate 0 remains open.
 
-## 10. References
+
+### 18 December 2026 — verified source and CI baseline
+
+- Current source snapshot: [`3274d08b`](https://github.com/blvxx/HookStorm/commit/3274d08bef581962241d6d7488d28a27d2d37345), package version `0.1.0a5`; latest published pre-release remains `v0.1.0a4`.
+- Full current-main CI [50268403162](https://github.com/blvxx/HookStorm/actions/runs/50268403162) passed all seven jobs, including the supported Linux/Windows/macOS Python matrix and MCP tests. It also built and checked wheel/sdist and ran isolated installed-distribution smoke tests. Current-main Chromium UI run [50268403409](https://github.com/blvxx/HookStorm/actions/runs/50268403409) passed four tests.
+- No new Windows desktop artifact was verified for this main SHA; the last inspected final-main artifact remains from 9 December on `47bd1d1`. The clean-machine install/upgrade/uninstall and component licensing checks remain open.
+- Commercial status is unchanged: Gate 0 OPEN; Gate 1 NOT PASSED; Gates 2–4 BLOCKED. CI does not count as independent product validation or legal clearance.
+
+## 11. References
 
 - [Paid product specification](PAID_PRODUCT_SPEC.md)
 - [Subscriptions architecture](SUBSCRIPTIONS_ARCHITECTURE.md)
