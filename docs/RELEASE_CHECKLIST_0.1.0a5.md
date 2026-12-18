@@ -39,7 +39,7 @@ The latest inspected final-main Windows Desktop Build remains [run 48331922519](
 - [x] Confirm `CHANGELOG.md` contains the consolidated a5 notes.
 - [ ] Capture the exact reviewed `main` SHA immediately before release execution and bind the release tag to that SHA.
 - [ ] Confirm the release tag does not already exist and points to the reviewed `main` commit.
-- [x] Verify the current main-branch CI baseline: all seven matrix/MCP jobs passed on exact main SHA `3274d08bef581962241d6d7488d28a27d2d37345` in [run 50268403162](https://github.com/blvxx/HookStorm/actions/runs/50268403162); the separate current-main Chromium browser workflow passed in [run 50268403409](https://github.com/blvxx/HookStorm/actions/runs/50268403409).
+- [x] Verify the latest full product-code CI baseline: all seven matrix/MCP jobs passed on SHA `3274d08bef581962241d6d7488d28a27d2d37345` in [run 50268403162](https://github.com/blvxx/HookStorm/actions/runs/50268403162). Subsequent current-main changes through `d484e1cc` are documentation-only; the current-head Chromium run [50288974834](https://github.com/blvxx/HookStorm/actions/runs/50288974834) passed and current-head full CI [50288974886](https://github.com/blvxx/HookStorm/actions/runs/50288974886) is queued.
 - [ ] Capture the exact reviewed `main` SHA immediately before release execution and repeat the full matrix on that frozen SHA: Python 3.11–3.14 on Linux, Python 3.12 on Windows/macOS, and MCP tests.
 - [ ] Run the release workflow against the draft release/tag; require lint, tests, wheel/sdist build, Twine metadata validation and installed-artifact smoke tests to pass.
 - [ ] Confirm the GitHub Release contains both the wheel and source archive and that their version matches the tag.
