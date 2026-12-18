@@ -1399,6 +1399,11 @@
       "Download JSON": "Скачать JSON",
       "Download Markdown": "Скачать Markdown",
       "Download JUnit XML": "Скачать JUnit XML",
+      "HTML report": "HTML-отчёт",
+      "JSON report": "JSON-отчёт",
+      "JUnit XML report": "JUnit XML-отчёт",
+      "Report download cancelled.": "Сохранение отчёта отменено.",
+      "Report saved to the selected location.": "Отчёт сохранён в выбранное место.",
       "delivery": "доставка",
       "Investigate this event": "Исследовать это событие",
       "Open report": "Открыть отчёт",
@@ -2132,6 +2137,34 @@
 
     async function downloadReport(runId, format, extension, statusNode) {
       const fallbackMessage = "The report could not be downloaded. Check local history and try again.";
+      const filename = "hookstorm-" + runId + "." + extension;
+      const reportTypes = {
+        html: {description: localizeText("HTML report"), accept: {"text/html": [".html"]}},
+        json: {description: localizeText("JSON report"), accept: {"application/json": [".json"]}},
+        junit: {description: localizeText("JUnit XML report"), accept: {"application/xml": [".xml"]}}
+      };
+      let fileHandle = null;
+
+      // Open the native picker before the first network await so browsers that
+      // require transient user activation can keep the Save dialog available.
+      const reportType = reportTypes[format];
+      if (typeof window.showSaveFilePicker === "function" && reportType) {
+        try {
+          fileHandle = await window.showSaveFilePicker({
+            suggestedName: filename,
+            types: [reportType],
+            excludeAcceptAllOption: false
+          });
+        } catch (error) {
+          if (error && error.name === "AbortError") {
+            setDownloadStatus(statusNode, "Report download cancelled.", "info");
+            return;
+          }
+          // Browsers may expose the API but reject it in the current context.
+          // Continue through the regular download path in that case.
+        }
+      }
+
       try {
         const response = await fetch(
           "/api/runs/" + encodeURIComponent(runId) + "/report." + format,
@@ -2153,10 +2186,25 @@
           return;
         }
 
+        if (fileHandle) {
+          const writable = await fileHandle.createWritable();
+          try {
+            await writable.write(blob);
+            await writable.close();
+          } catch (error) {
+            try {
+              await writable.abort();
+            } catch (_abortError) {}
+            throw error;
+          }
+          setDownloadStatus(statusNode, "Report saved to the selected location.", "success");
+          return;
+        }
+
         const objectUrl = URL.createObjectURL(blob);
         const downloadLink = document.createElement("a");
         downloadLink.href = objectUrl;
-        downloadLink.download = "hookstorm-" + runId + "." + extension;
+        downloadLink.download = filename;
         downloadLink.hidden = true;
         document.body.appendChild(downloadLink);
         downloadLink.click();
