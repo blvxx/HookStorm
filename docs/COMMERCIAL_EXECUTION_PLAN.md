@@ -28,7 +28,7 @@ If documents appear to conflict, ROADMAP.md controls engineering phase order; LI
 
 ## 2. Current verified baseline
 
-The following is the repository's documented state as checked on 8 December 2026:
+The following is the repository's verified state as checked on 18 December 2026:
 
 | Area | Verified position |
 |---|---|
