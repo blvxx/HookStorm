@@ -293,7 +293,15 @@ Gate 0 по-прежнему требует полного SBOM и third-party n
 - Полная CI-матрица на merge commit PR #243 успешно завершилась: все 7 jobs прошли в [run 48215168675](https://github.com/blvxx/HookStorm/actions/runs/48215168675), включая Windows и macOS.
 - Gate 0 остаётся открытым. Gate 1 не пройдены, Gates 2–4 заблокированы; последний опубликованный GitHub pre-release — `v0.1.0a4`, `v0.1.0a5` не опубликован.
 
-## 10. Ссылки
+
+### 18 декабря 2026 года — подтверждённая версия исходников и CI
+
+- Текущий snapshot исходников: [`3274d08b`](https://github.com/blvxx/HookStorm/commit/3274d08bef581962241d6d7488d28a27d2d37345), версия пакета `0.1.0a5`; последний опубликованный pre-release — `v0.1.0a4`.
+- Полная CI-проверка текущего main [50268403162](https://github.com/blvxx/HookStorm/actions/runs/50268403162) завершилась успешно: все семь jobs, включая Linux/Windows/macOS Python matrix и MCP tests. Также собраны и проверены wheel/sdist, выполнены изолированные smoke tests установленных дистрибутивов. Текущий Chromium UI run [50268403409](https://github.com/blvxx/HookStorm/actions/runs/50268403409) прошёл четыре теста.
+- Для этого main SHA новая Windows desktop artifact не проверялась; последний inspected final-main artifact относится к 9 декабря и commit `47bd1d1`. Clean-machine install/upgrade/uninstall и component licensing checks остаются открытыми.
+- Коммерческий статус не изменился: Gate 0 ОТКРЫТ; Gate 1 НЕ ПРОЙДЕНЫ; Gates 2–4 ЗАБЛОКИРОВАНЫ. CI не является независимой пользовательской валидацией или юридическим подтверждением.
+
+## 11. Ссылки
 
 - [Спецификация платного продукта](PAID_PRODUCT_SPEC.md)
 - [Архитектура подписок](SUBSCRIPTIONS_ARCHITECTURE.md)
