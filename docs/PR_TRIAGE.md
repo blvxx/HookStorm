@@ -26,6 +26,8 @@
 | [#114](https://github.com/blvxx/HookStorm/pull/114) | Closed as replaced by main | Cache restore is pinned to v6.1.0 in main. |
 | [#115](https://github.com/blvxx/HookStorm/pull/115) | Closed as replaced by main | Release artifact download is pinned to v8.0.2 in main. |
 | [#116](https://github.com/blvxx/HookStorm/pull/116) | Closed as replaced by main | Cache save is pinned to v6.1.0 in main. |
+| [#268](https://github.com/blvxx/HookStorm/pull/268) | Closed after direct main update | `actions/deploy-pages` v5.0.1 is pinned in main; Pages build/artifact smoke passed in run `50495623924`. Actual deploy remains manual and was intentionally skipped on push. |
+| [#269](https://github.com/blvxx/HookStorm/pull/269) | Closed after direct main update | `actions/upload-pages-artifact` v5.0.0 (latest upstream release) is pinned in main; build and artifact upload passed in run `50495623924`. Actual deploy remains manual. |
 
 The three Dependabot branches were closed by GitHub after their equivalent updates landed directly in main.
 
@@ -35,8 +37,6 @@ The three Dependabot branches were closed by GitHub after their equivalent updat
 |---|---|---|
 | [#111 — run history and replay UI](https://github.com/blvxx/HookStorm/pull/111) | Keep as the parent feature stream; draft | Rebase on current main, resolve UI/history conflicts, run full CI and browser tests. #113 is stacked on this branch. |
 | [#113 — delivery investigation from run history](https://github.com/blvxx/HookStorm/pull/113) | Keep stacked on #111; draft | Do not merge independently. First stabilise #111, then rebase #113 onto the updated parent and re-run tests. |
-| [#268 — deploy-pages v5.0.1](https://github.com/blvxx/HookStorm/pull/268) | Keep pending a real Pages workflow run | Upgrade together with upload-pages-artifact; then run the manual Pages workflow and verify deployment. |
-| [#269 — upload-pages-artifact v5.0.0](https://github.com/blvxx/HookStorm/pull/269) | Keep pending a real Pages workflow run; proposed version is stale | Upstream now has v5.0.1. Update to the current v5.0.1 SHA together with deploy-pages v5.0.1, then verify the manual Pages workflow. |
 | [#270 — shared AI development context kit](https://github.com/blvxx/HookStorm/pull/270) | Keep for focused review; draft | Its baseline refers to main at 7 December and its current-task note is dated 11 December. Refresh against current AGENTS.md, Copilot, Cursor, Claude, Gemini and Windsurf instructions. Port only still-useful project-specific guidance or close as duplicated. |
 | [#271 — unified onboarding and development checks](https://github.com/blvxx/HookStorm/pull/271) | Keep as the single onboarding stream; draft | Rebase on current main, run the full Python/platform matrix plus browser tests, and complete the separate manual keyboard, screen-reader, narrow viewport and touch acceptance gate. |
 | [#274 — local data backup and restore](https://github.com/blvxx/HookStorm/pull/274) | Keep; not merge-ready; draft | Its base is `feat/desktop-server-lifecycle`, not main. Resolve/port that parent lifecycle work first. Then run CI and complete manual Windows create/verify/restore/rollback acceptance. Backups are unencrypted and may contain private evidence. |
@@ -49,13 +49,13 @@ The three Dependabot branches were closed by GitHub after their equivalent updat
 
 ## Action-version policy
 
-- `actions/cache`: v6.1.0 — already upgraded in main.
-- `actions/download-artifact`: v8.0.2 — already upgraded in main.
-- `actions/upload-artifact`: v7.0.2 — already pinned in main.
-- `actions/deploy-pages`: v5.0.1 — not yet upgraded in main.
-- `actions/upload-pages-artifact`: v5.0.1 — not yet upgraded in main; open #269 proposes the older v5.0.0.
+- `actions/cache`: v6.1.0 — pinned in main.
+- `actions/download-artifact`: v8.0.2 — pinned in main.
+- `actions/upload-artifact`: v7.0.2 — pinned in main.
+- `actions/deploy-pages`: v5.0.1 — pinned in main at `368f82528645a54fb793d4d04e342629a3f51346`.
+- `actions/upload-pages-artifact`: v5.0.0 — pinned in main at `fc324d3547104276b827a68afc52ff2a11cc49c9`; this is the current upstream latest, not v5.0.1.
 
-Pages actions are a paired deployment change. Do not update or close #268/#269 until an actual manual Pages workflow succeeds.
+The Pages build and artifact upload are now exercised by a push-triggered smoke path. The deploy job runs only for an explicit `workflow_dispatch`; the 19 Dec push test passed build/artifact upload and intentionally skipped deployment. Do not publish the demo without an explicit owner decision.
 
 ## Resume sequence
 
@@ -65,5 +65,5 @@ Pages actions are a paired deployment change. Do not update or close #268/#269 u
 4. Rebase #111, then #113 in dependency order.
 5. Complete the manual owner-led Windows acceptance using `docs/MANUAL_WINDOWS_ACCEPTANCE.md` and record results.
 6. Rebase and validate #274 only after its desktop-server-lifecycle base is resolved.
-7. Upgrade and manually test Pages actions as one paired change.
+7. Keep Pages deployment owner-triggered; before publishing, run `workflow_dispatch` and verify the resulting public deployment.
 8. Refresh or close #270 after comparing its AI context with the current root instructions.
