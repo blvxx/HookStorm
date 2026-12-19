@@ -1,7 +1,7 @@
 # Open pull-request triage
 
 **Audit date:** 2026-12-19  
-**Baseline reviewed:** `main` at `ab7626ccaf8febda205110e324ea45cad8e93a7d`  
+**Baseline reviewed:** `main` at `9431ed9fc0a5ceaf656a7dbd5d12e75bdce5da92` (subsequent change only records the #267 supersession decision)  
 **Scope:** public pull requests in this repository only. This is a review and decision record, not permission to bypass required checks or manual acceptance.
 
 ## Operating rules
@@ -22,6 +22,7 @@
 | [#265](https://github.com/blvxx/HookStorm/pull/265) | Closed after porting its unique manual Windows acceptance checklist | Updated checklist now lives in `docs/MANUAL_WINDOWS_ACCEPTANCE.md` at `ab7626ccaf8febda205110e324ea45cad8e93a7d`, with refreshed 19 Dec build run `50464704907`, artifact ID `17300776372`, ZIP digest and installer SHA. Manual owner acceptance remains open. |
 | [#110](https://github.com/blvxx/HookStorm/pull/110) | Closed as superseded by #111 | #111 is 11 commits ahead of #110's head and has the same changed-file set for the scenario-library/editor stream. |
 | [#266](https://github.com/blvxx/HookStorm/pull/266) | Closed as superseded by #271 | #271 is the consolidated onboarding stream and explicitly carries #266's safe demo, beginner guide, and FAQ. |
+| [#267](https://github.com/blvxx/HookStorm/pull/267) | Closed as superseded by #271 after file comparison | #271 retains the safe-demo API, Run safe demo, Beginner guide, FAQ, Russian onboarding, and Windows typography; it adds consolidated English/Russian onboarding, responsive layout and additional tests. #267 was not merged independently. |
 | [#114](https://github.com/blvxx/HookStorm/pull/114) | Closed as replaced by main | Cache restore is pinned to v6.1.0 in main. |
 | [#115](https://github.com/blvxx/HookStorm/pull/115) | Closed as replaced by main | Release artifact download is pinned to v8.0.2 in main. |
 | [#116](https://github.com/blvxx/HookStorm/pull/116) | Closed as replaced by main | Cache save is pinned to v6.1.0 in main. |
@@ -34,7 +35,6 @@ The three Dependabot branches were closed by GitHub after their equivalent updat
 |---|---|---|
 | [#111 — run history and replay UI](https://github.com/blvxx/HookStorm/pull/111) | Keep as the parent feature stream; draft | Rebase on current main, resolve UI/history conflicts, run full CI and browser tests. #113 is stacked on this branch. |
 | [#113 — delivery investigation from run history](https://github.com/blvxx/HookStorm/pull/113) | Keep stacked on #111; draft | Do not merge independently. First stabilise #111, then rebase #113 onto the updated parent and re-run tests. |
-| [#267 — first-run onboarding and safe demo](https://github.com/blvxx/HookStorm/pull/267) | Keep temporarily pending consolidation review; draft | Compare its remaining unique changes with #271. Close only after confirming that #271 preserves all intended typography, responsive layout, Russian onboarding, and safe-demo behavior. |
 | [#268 — deploy-pages v5.0.1](https://github.com/blvxx/HookStorm/pull/268) | Keep pending a real Pages workflow run | Upgrade together with upload-pages-artifact; then run the manual Pages workflow and verify deployment. |
 | [#269 — upload-pages-artifact v5.0.0](https://github.com/blvxx/HookStorm/pull/269) | Keep pending a real Pages workflow run; proposed version is stale | Upstream now has v5.0.1. Update to the current v5.0.1 SHA together with deploy-pages v5.0.1, then verify the manual Pages workflow. |
 | [#270 — shared AI development context kit](https://github.com/blvxx/HookStorm/pull/270) | Keep for focused review; draft | Its baseline refers to main at 7 December and its current-task note is dated 11 December. Refresh against current AGENTS.md, Copilot, Cursor, Claude, Gemini and Windsurf instructions. Port only still-useful project-specific guidance or close as duplicated. |
