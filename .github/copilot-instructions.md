@@ -2,9 +2,9 @@
 
 Read these files before making changes:
 
-- [AGENTS.md](../AGENTS.md) — project-wide AI agent rules; authoritative.
-- [docs/ROADMAP.md](../docs/ROADMAP.md) — product direction, active phase, and acceptance criteria.
-- [docs/architecture.md](../docs/architecture.md) — architecture and security boundaries.
-- [CONTRIBUTING.md](../CONTRIBUTING.md) — test and contribution requirements.
+- AGENTS.md — mandatory project-wide engineering and safety rules.
+- docs/ROADMAP.md — authoritative product direction, active phase and acceptance criteria.
+- docs/architecture.md — current architecture and security boundaries.
+- CONTRIBUTING.md — contribution and verification workflow.
 
-Current phase: **Phase 1 — Core hardening**. Keep the Python core as the only execution engine. Do not weaken loopback defaults, explicit remote opt-ins, DNS pinning, replay safeguards, or privacy filtering. New behavior requires tests and compatibility analysis. Do not mark planned work as implemented or tested without evidence.
+Determine the current phase from the roadmap every time; never rely on a phase label copied into an assistant-specific instruction file. Keep the Python core as the only execution engine. Preserve loopback defaults, explicit remote opt-ins, DNS pinning, replay safeguards, privacy filtering and backwards compatibility. New behavior requires tests and compatibility analysis. Do not claim a task is complete without verification evidence.
