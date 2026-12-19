@@ -1908,7 +1908,7 @@ def test_local_ui_yaml_import_rejects_oversized_source(ui_server) -> None:
     origin = f"http://127.0.0.1:{server.server_port}"
     request = Request(
         base_url + "/api/scenarios/import/preview",
-        data=b"{}",
+        method="POST",
         headers={
             "Origin": origin,
             "Content-Type": "application/json",
