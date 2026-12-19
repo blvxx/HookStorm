@@ -199,7 +199,7 @@ def test_published_release_attaches_validated_distributions_with_limited_permiss
     assert attach["permissions"] == {"contents": "write"}
 
     download = next(step for step in attach["steps"] if step.get("name") == "Download validated distributions")
-    assert download["uses"] == "actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131"
+    assert download["uses"] == "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333"
     assert download["with"] == {"name": "python-distributions", "path": "dist/"}
 
     upload = next(step for step in attach["steps"] if step.get("name") == "Attach wheel and source archive")
