@@ -33,6 +33,15 @@ class _DemoHandler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             pass
 
+    def do_GET(self) -> None:  # noqa: N802 - stdlib handler API
+        if self.path != "/__hookstorm/state":
+            self._reply(404, {"accepted": False, "error": "not found"})
+            return
+        run_id = self.headers.get("X-HookStorm-Run", "")
+        with self.server.state_lock:
+            processed = len(self.server.processed_events.get(run_id, set()))
+        self._reply(200, {"processed_events": processed})
+
     def do_POST(self) -> None:  # noqa: N802 - stdlib handler API
         if self.path != "/webhook":
             self._reply(404, {"accepted": False, "error": "not found"})
@@ -44,13 +53,33 @@ class _DemoHandler(BaseHTTPRequestHandler):
                 return
             json.loads(self.rfile.read(length))
             attempt = int(self.headers.get("X-HookStorm-Attempt", "1"))
+            run_id = self.headers.get("X-HookStorm-Run", "manual")
+            event_id = self.headers.get("X-Event-ID", "missing-id")
         except ValueError:
             self._reply(400, {"accepted": False, "error": "invalid request"})
             return
-        if attempt == 1:
+        if self.server.retry_first_attempt and attempt == 1:
             self._reply(503, {"accepted": False, "retry": True})
             return
-        self._reply(200, {"accepted": True})
+        with self.server.state_lock:
+            self.server.processed_events.setdefault(run_id, set()).add(event_id)
+        self._reply(200, {"accepted": True, "event_id": event_id})
+
+
+def create_demo_receiver_server(
+    port: int = 0, *, retry_first_attempt: bool = True
+) -> ThreadingHTTPServer:
+    """Create a small demo receiver bound exclusively to IPv4 loopback."""
+    if isinstance(port, bool) or not isinstance(port, int) or not 0 <= port <= 65535:
+        raise ValueError("Demo receiver port must be between 0 and 65535")
+    if not isinstance(retry_first_attempt, bool):
+        raise ValueError("retry_first_attempt must be a boolean")
+    server = ThreadingHTTPServer(("127.0.0.1", port), _DemoHandler)
+    server.daemon_threads = True
+    server.retry_first_attempt = retry_first_attempt
+    server.state_lock = threading.Lock()
+    server.processed_events = {}
+    return server
 
 
 def run_demo(
@@ -88,8 +117,7 @@ events:
         scenario_path.write_text(scenario_text, encoding="utf-8")
         scenario = load_scenario(scenario_path)
 
-        server = ThreadingHTTPServer(("127.0.0.1", 0), _DemoHandler)
-        server.daemon_threads = True
+        server = create_demo_receiver_server(retry_first_attempt=True)
         thread = threading.Thread(target=server.serve_forever, name="hookstorm-demo", daemon=True)
         thread.start()
         try:

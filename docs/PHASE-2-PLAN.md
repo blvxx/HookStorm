@@ -389,3 +389,12 @@ Record each execution in the work log using: date; OS/version; browser/version; 
 - Added deterministic Chromium interaction coverage for transient user activation, picker-before-fetch ordering, filename/MIME filters, complete report bytes, cancellation without fetch, failed-write abort/redaction, and the actual browser download fallback.
 - The browser suite uses a test double for the File System Access API. It does not open a real operating-system Save dialog and does not close manual acceptance for real downloads, embedded Windows Desktop behavior, keyboard-only use, screen readers, physical touch devices or cross-OS acceptance.
 - CI validation for this increment is pending on the updated main branch.
+
+
+### 19 December 2026 — managed local demo receiver (integrated on main)
+
+- Added a one-click built-in demo receiver that binds only to IPv4 loopback on an ephemeral port and handles synthetic webhook requests.
+- Added status/start/stop local UI endpoints guarded by the existing Host/Origin/request-token checks. The receiver exposes only a read-only count of processed synthetic event IDs.
+- Stopping the receiver is serialized with run admission, and closing the local UI also stops the receiver. Tests cover start → preflight → run → state → stop, UI shutdown cleanup and the stop/new-run race.
+- Scenario Builder now creates a numbered copy when a generated name already exists rather than failing with a conflict; the source scenario is never overwritten.
+- This improves the first-run local demo, but does not close keyboard/screen-reader, physical touch, narrow-screen or manual browser/desktop acceptance.
