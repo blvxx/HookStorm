@@ -24,5 +24,15 @@ jobs:
         run: python -m pip install -e '.[browser-test]'
       - name: Install Chromium and system dependencies
         run: python -m playwright install --with-deps chromium
+      - name: Prepare machine-readable test report
+        run: mkdir -p test-results
       - name: Run real-browser UI tests
-        run: pytest browser_tests -q
+        run: pytest browser_tests -q --junitxml=test-results/ui-browser-junit.xml
+      - name: Upload UI browser test report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: hookstorm-ui-browser-junit
+          path: test-results/ui-browser-junit.xml
+          if-no-files-found: warn
+          retention-days: 14
