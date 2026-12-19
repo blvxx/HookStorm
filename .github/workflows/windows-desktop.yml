@@ -123,11 +123,24 @@ jobs:
         run: |
           python -c "from importlib.metadata import distributions; names = {d.metadata['Name'].lower().replace('_', '-') for d in distributions()}; required = {'pyside6-essentials', 'pyside6-webengine'}; missing = required - names; assert not missing, f'Missing required Qt distributions: {sorted(missing)}'; assert 'pyside6-pdf' not in names, 'Unused PySide6_Pdf distribution must not be installed'; assert 'pyside6' not in names, 'The broad PySide6 meta-package must not be installed'"
 
+      - name: Prepare machine-readable test report
+        run: New-Item -ItemType Directory -Force -Path test-results | Out-Null
+        shell: pwsh
+
       - name: Run desktop lifecycle and package smoke tests
         run: |
-          python -m pytest tests/test_desktop.py tests/test_desktop_bundle.py tests/test_build_manifest.py tests/test_windows_tls_bundle.py tests/test_ui.py tests/test_ui_downloads.py tests/test_windows_sbom.py tests/test_windows_qt_component_map.py -q
+          python -m pytest tests/test_desktop.py tests/test_desktop_bundle.py tests/test_build_manifest.py tests/test_windows_tls_bundle.py tests/test_ui.py tests/test_ui_downloads.py tests/test_windows_sbom.py tests/test_windows_qt_component_map.py -q --junitxml=test-results/windows-desktop-junit.xml
           hookstorm-desktop --version
           hookstorm-desktop --smoke-test
+
+      - name: Upload Windows desktop test report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: hookstorm-windows-desktop-junit
+          path: test-results/windows-desktop-junit.xml
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Build self-contained desktop application
         run: python -m PyInstaller --noconfirm --clean --windowed --onedir --name HookStorm --additional-hooks-dir packaging/pyinstaller-hooks --collect-all hookstorm packaging/desktop_entry.py
