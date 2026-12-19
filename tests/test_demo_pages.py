@@ -10,10 +10,18 @@ def test_demo_pages_workflow_uses_minimal_permissions_and_pinned_actions() -> No
     root = Path(__file__).resolve().parents[1]
     path = root / ".github/workflows/demo-pages.yml"
     workflow = yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
-    assert set(workflow["on"]) == {"workflow_dispatch"}
+    assert set(workflow["on"]) == {"push", "workflow_dispatch"}
+    assert workflow["on"]["push"]["branches"] == ["main"]
+    assert {
+        ".github/workflows/demo-pages.yml",
+        "docs/demo-site/**",
+        "src/**",
+        "pyproject.toml",
+    } == set(workflow["on"]["push"]["paths"])
     assert workflow["permissions"] == {"contents": "read"}
     assert workflow["jobs"]["build"]["permissions"] == {"contents": "read"}
     assert workflow["jobs"]["deploy"]["permissions"] == {"pages": "write", "id-token": "write"}
+    assert workflow["jobs"]["deploy"]["if"] == "github.event_name == 'workflow_dispatch'"
     for job in workflow["jobs"].values():
         for step in job["steps"]:
             action = step.get("uses")
