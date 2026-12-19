@@ -35,6 +35,14 @@ Open the HTML report, then review the generated YAML and replace the sample even
 
 On Windows, use .\.venv\Scripts\hookstorm.exe in the commands below. On macOS/Linux, the virtual environment is already active. If you prefer the short hookstorm command on Windows, activate it with .\.venv\Scripts\Activate.ps1.
 
+## Guided browser demo for first-time users
+
+On the HookStorm start page, click **Run safe demo**. The console starts a temporary receiver on `127.0.0.1` with an automatically selected local port, runs a synthetic retry/duplicate scenario, and stores the result in local history. No external endpoint or provider account is used. Open Runs, select the demo, and inspect its attempts and reports.
+
+This demonstrates HookStorm itself; it does not test your application. To test your own integration, follow the steps below and use only a local receiver or a staging receiver you are authorized to test.
+
+Open **Help → Beginner guide** for a five-step walkthrough, FAQ, and plain-language term explanations. The guide links directly to Tests, Runs, and Debug.
+
 ## Optional: test a local receiver
 
 Start the demo receiver in a second terminal:
