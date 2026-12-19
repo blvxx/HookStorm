@@ -88,6 +88,7 @@ The example receiver returns HTTP 503 once and accepts the retry. The report is 
 - [End-to-end demo](docs/demo-walkthrough.md) — local idempotency demo plus the optional MCP investigation flow.
 - [GitHub Action](docs/github-action.md), [pytest integration](docs/pytest-integration.md), and [GitHub Pages demo](docs/demo-pages.md).
 - [Product roadmap](docs/ROADMAP.md) — Phase 2, Guided local workflow, is active.
+- [Project audit](docs/PROJECT_AUDIT.md) and [development plan](docs/DEVELOPMENT_PLAN.md) — current evidence, gaps and next engineering checks.
 
 For the optional investigation panel, install the MCP extra with python -m pip install 'hookstorm[mcp]'; see [MCP source configuration](docs/mcp-server.md). A Windows desktop prototype and unsigned per-user installer are built in CI for review and demos. Clean-machine install, upgrade, and uninstall checks are still open, so this is not a public desktop release; see the [desktop app roadmap](docs/desktop-app-roadmap.md).
 

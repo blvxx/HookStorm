@@ -5,15 +5,17 @@ This file is the repository-level operating guide for every AI coding agent and 
 ## Required first reads
 
 1. `docs/ROADMAP.md` — the authoritative product vision, phase order, scope, acceptance criteria, non-goals, and execution log.
-2. `docs/COMMERCIAL_STRATEGY.md` — the proposed open-core direction, target segments, commercial boundaries, and product hypotheses.
-3. `docs/COMMERCIAL_EXECUTION_PLAN.md` — the ordered commercial gates, current gate status, evidence rules, and instructions for all AI agents. Use `docs/COMMERCIAL_EXECUTION_PLAN.ru.md` as the Russian companion.
-4. `docs/PAID_PRODUCT_SPEC.md`, `docs/SUBSCRIPTIONS_ARCHITECTURE.md` and `docs/TEAM_WORKSPACE_ARCHITECTURE.md` — proposed paid scope and the local-only subscription/workspace prototype boundaries.
-5. `docs/WORKSPACE_ANALYTICS_UX_SPEC.md` and `docs/ACCOUNT_IDENTITY_ARCHITECTURE.md` — design-only UX and tenant-security proposals; they do not authorize implementation or change commercial gate status.
-6. `docs/LICENSING.md` — current MIT position, contributor-rights limits, and rules for any future proprietary work.
-7. `docs/LICENSING_AUDIT.md` — dated preliminary repository audit, its evidence, desktop licensing concerns, and unresolved checks.
-8. `docs/architecture.md` — current architecture and security boundaries.
-9. The relevant module documentation and tests before changing behavior.
-10. `CONTRIBUTING.md` for repository conventions.
+2. `docs/PROJECT_AUDIT.md` — latest repository-level findings, verification evidence and known gaps.
+3. `docs/DEVELOPMENT_PLAN.md` — execution checklist derived from the roadmap; do not treat it as a replacement for the roadmap.
+4. `docs/COMMERCIAL_STRATEGY.md` — the proposed open-core direction, target segments, commercial boundaries, and product hypotheses.
+5. `docs/COMMERCIAL_EXECUTION_PLAN.md` — the ordered commercial gates, current gate status, evidence rules, and instructions for all AI agents. Use `docs/COMMERCIAL_EXECUTION_PLAN.ru.md` as the Russian companion.
+6. `docs/PAID_PRODUCT_SPEC.md`, `docs/SUBSCRIPTIONS_ARCHITECTURE.md` and `docs/TEAM_WORKSPACE_ARCHITECTURE.md` — proposed paid scope and the local-only subscription/workspace prototype boundaries.
+7. `docs/WORKSPACE_ANALYTICS_UX_SPEC.md` and `docs/ACCOUNT_IDENTITY_ARCHITECTURE.md` — design-only UX and tenant-security proposals; they do not authorize implementation or change commercial gate status.
+8. `docs/LICENSING.md` — current MIT position, contributor-rights limits, and rules for any future proprietary work.
+9. `docs/LICENSING_AUDIT.md` — dated preliminary repository audit, its evidence, desktop licensing concerns, and unresolved checks.
+10. `docs/architecture.md` — current architecture and security boundaries.
+11. The relevant module documentation and tests before changing behavior.
+12. `CONTRIBUTING.md` for repository conventions.
 
 The roadmap is the single source of truth for engineering priorities and phase order. Commercial strategy does not authorize skipping roadmap gates or starting a hosted service. The licensing document does not itself grant ownership or relicense any code.
 
