@@ -1,7 +1,7 @@
 # Open pull-request triage
 
 **Audit date:** 2026-12-20  
-**Baseline reviewed:** `main` at `7b6f9751bd56ecac9450af9cecebe78679ff7668` (20 December 2026; PR heads and their CI were rechecked separately).  
+**Baseline reviewed:** `main` at `4ea968c8f16ec8c3e1ef5a849c4e1083527b58d4` (20 December 2026; code and workflow status rechecked).  
 **Scope:** public pull requests in this repository only. This is a review and decision record, not permission to bypass required checks or manual acceptance.
 
 ## Operating rules
@@ -28,6 +28,8 @@
 | [#116](https://github.com/blvxx/HookStorm/pull/116) | Closed as replaced by main | Cache save is pinned to v6.1.0 in main. |
 | [#268](https://github.com/blvxx/HookStorm/pull/268) | Closed after direct main update | `actions/deploy-pages` v5.0.1 is pinned in main; Pages build/artifact smoke passed in run `50495623924`. Actual deploy remains manual and was intentionally skipped on push. |
 | [#269](https://github.com/blvxx/HookStorm/pull/269) | Closed after direct main update | `actions/upload-pages-artifact` v5.0.0 (latest upstream release) is pinned in main; build and artifact upload passed in run `50495623924`. Actual deploy remains manual. |
+| [#272](https://github.com/blvxx/HookStorm/pull/272) | Closed without merging the feature branch | The desktop lifecycle change was reviewed and ported to main in commit [`3b8df13`](https://github.com/blvxx/HookStorm/commit/3b8df1374f1abd259cd5223bb1e196b1a8b2c7b8). The branch itself was not merged. |
+| [#276](https://github.com/blvxx/HookStorm/pull/276) | Closed without merging the feature branch | The unique managed loopback receiver implementation was ported to main in commit [`48cad19`](https://github.com/blvxx/HookStorm/commit/48cad19a925d06511a592f33da543e0029162073); lifecycle regression coverage was extended in [`3d59b57`](https://github.com/blvxx/HookStorm/commit/3d59b5797716246251a1693e4a4091c920e2387c). The branch itself was not merged. |
 
 The three Dependabot branches were closed by GitHub after their equivalent updates landed directly in main.
 
@@ -43,11 +45,17 @@ The three Dependabot branches were closed by GitHub after their equivalent updat
 
 ## 20 December current-head verification
 
-The five open PRs above were rechecked against their actual head SHAs and base branches on 20 December. A green check on a PR head does not establish that it is mergeable against current main. In particular, #111 and #271 remain dirty, #113 is a dependent branch with a failing CI run, and #274 targets another feature branch. #270 is clean against main but is still draft and has not been approved for merge.
+The five open PRs above were rechecked against their actual head SHAs and base branches on 20 December. A green check on a PR head does not establish that it is mergeable against current main. In particular, #111 and #271 remain dirty, #113 is a dependent branch with a failing CI run, #274 still targets a feature branch, and #270 is clean but remains a draft. PRs #272 and #276 are closed without merging; their unique accepted implementation deltas are present in main as recorded in the closed/superseded table.
 
 The stale-PR health check uses the latest head commit rather than trusting a recently touched `updated_at` field. #111's current head commit is from 2 December; #113's is from 3 December. The Engineering Board label sync changed PR metadata on 20 December but did not add code commits. No PR was merged, closed, retargeted or rebased during this review.
 
 ## Recent main changes associated with triage
+
+- `48cad19a925d06511a592f33da543e0029162073` ported the managed loopback demo receiver implementation from the closed #276 branch.
+- `3b8df1374f1abd259cd5223bb1e196b1a8b2c7b8` ported desktop server lifecycle supervision from the closed #272 branch.
+- `3d59b5797716246251a1693e4a4091c920e2387c` added receiver idempotency, startup-failure cleanup and unexpected-worker-exit recovery tests.
+- `4ea968c8f16ec8c3e1ef5a849c4e1083527b58d4` corrected the lint issue in that test addition.
+- Full CI for `4ea968c` is tracked in [run 50630832885](https://github.com/blvxx/HookStorm/actions/runs/50630832885); the browser workflow passed 9/9 tests in [run 50630832827](https://github.com/blvxx/HookStorm/actions/runs/50630832827), and the Windows Desktop Build remains tracked in [run 50630832867](https://github.com/blvxx/HookStorm/actions/runs/50630832867).
 
 - `8d05c73d8f2e380bbbb6666798712b904dfef979` upgraded cache and download-artifact actions and added an artifact upload/download smoke test.
 - `c3325f6bb2753c8d8647d3f1d7472f490877efef` added a regression test that verifies missing SQLite history tables are recreated without losing prior runs.

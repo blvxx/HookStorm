@@ -224,6 +224,14 @@ A task is done only when the applicable items are satisfied:
 
 ## 8. Execution log
 
+### 20 December 2026 — managed receiver lifecycle hardening
+
+- The managed demo receiver implementation and desktop process lifecycle supervision are on main: [`48cad19`](https://github.com/blvxx/HookStorm/commit/48cad19a925d06511a592f33da543e0029162073) and [`3b8df13`](https://github.com/blvxx/HookStorm/commit/3b8df1374f1abd259cd5223bb1e196b1a8b2c7b8). Their old feature PRs #276 and #272 were closed without merging the source branches.
+- Added tests for idempotent receiver start/stop, worker startup failure cleanup and recovery after unexpected worker exit; test commit [`3d59b57`](https://github.com/blvxx/HookStorm/commit/3d59b5797716246251a1693e4a4091c920e2387c), lint correction [`4ea968c`](https://github.com/blvxx/HookStorm/commit/4ea968c8f16ec8c3e1ef5a849c4e1083527b58d4).
+- Chromium run [50630832827](https://github.com/blvxx/HookStorm/actions/runs/50630832827) passed 9/9 tests. Full CI [50630832885](https://github.com/blvxx/HookStorm/actions/runs/50630832885) and Windows Desktop Build [50630832867](https://github.com/blvxx/HookStorm/actions/runs/50630832867) were still finishing package/build steps when this entry was recorded.
+- Phase 2 manual first-run, screen-reader, physical-touch and real browser/desktop report-save acceptance remains open. This increment does not close the Phase 2 gate.
+
+
 ### 6 December 2026 — roadmap recorded
 
 - A six-phase product roadmap was added.

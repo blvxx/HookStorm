@@ -398,3 +398,12 @@ Record each execution in the work log using: date; OS/version; browser/version; 
 - Stopping the receiver is serialized with run admission, and closing the local UI also stops the receiver. Tests cover start → preflight → run → state → stop, UI shutdown cleanup and the stop/new-run race.
 - Scenario Builder now creates a numbered copy when a generated name already exists rather than failing with a conflict; the source scenario is never overwritten.
 - This improves the first-run local demo, but does not close keyboard/screen-reader, physical touch, narrow-screen or manual browser/desktop acceptance.
+
+### 20 December 2026 — managed receiver lifecycle regression coverage
+
+- Added regression coverage for idempotent receiver start/stop, cleanup when the receiver worker thread cannot start, and recovery after the serving thread exits unexpectedly.
+- The tests use the temporary loopback UI fixture and never contact external webhook targets. The receiver continues to bind only to IPv4 loopback on an ephemeral port and expose only synthetic aggregate state.
+- Code/test commits: [`3d59b57`](https://github.com/blvxx/HookStorm/commit/3d59b5797716246251a1693e4a4091c920e2387c) and lint correction [`4ea968c`](https://github.com/blvxx/HookStorm/commit/4ea968c8f16ec8c3e1ef5a849c4e1083527b58d4).
+- Chromium UI workflow [50630832827](https://github.com/blvxx/HookStorm/actions/runs/50630832827) passed all 9 tests. At the time of this note, the full CI [50630832885](https://github.com/blvxx/HookStorm/actions/runs/50630832885) was completing the macOS wheel/sdist smoke test after all platform pytest suites and MCP tests had passed. Windows Desktop Build [50630832867](https://github.com/blvxx/HookStorm/actions/runs/50630832867) had passed its desktop lifecycle/package smoke tests and was building the self-contained application.
+- Manual first-run, screen-reader, physical-touch and actual report-save acceptance remain open. A CI artifact is not a public release or clean-machine acceptance.
+

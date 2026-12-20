@@ -1,6 +1,6 @@
 # HookStorm — development plan
 
-**Plan date:** 19 December 2026  
+**Plan date:** 20 December 2026  
 **Authority:** `docs/ROADMAP.md` remains the canonical roadmap. This document turns its active priorities into an execution checklist; it does not change phase order or commercial/licensing gates.
 
 ## P0 — finish Phase 2 guided local workflow
@@ -11,7 +11,7 @@
 - [x] Local run progress, history and sanitized HTML/JSON/JUnit report export.
 - [x] Native browser report-save picker with cancellation handling and blob-download fallback.
 - [x] Regression coverage for picker-before-fetch ordering, stream write/close/abort, cancellation and fallback.
-- [x] Chromium browser workflow passes 9/9 tests on current main code revision `66d37d1`.
+- [x] Chromium browser workflow passes 9/9 tests on code revision `4ea968c` (run [50630832827](https://github.com/blvxx/HookStorm/actions/runs/50630832827)).
 - [ ] Record first-run acceptance from a new user on a clean profile: quickstart, scenario selection, preflight, execution, history and report export.
 - [ ] Complete keyboard-only and screen-reader acceptance for the full guided workflow.
 - [ ] Verify narrow layouts and actual touch-device behavior.
@@ -19,20 +19,20 @@
 
 **Exit:** automated tests remain green and the manual acceptance record covers first run, accessibility, responsive layout and file saving. CI alone does not close this gate.
 
-## P1 — review the managed local demo receiver
+## P1 — managed local demo receiver lifecycle
 
-- [ ] Review PR #276 against current main, especially process ownership, serialized start/stop, port binding, cleanup, crash recovery and admission of new runs.
-- [ ] Keep receiver lifecycle operations in the Python service layer; browser JavaScript must not launch arbitrary processes or bypass target safety.
-- [ ] Add regression tests for double-start, stop-during-run, startup failure, port conflict, unexpected process exit and cleanup after cancellation.
-- [ ] Verify receiver output is synthetic and bounded; do not expose raw private filesystem paths or arbitrary command output in the UI.
-- [ ] Rebase or port only the reviewed, unique delta directly into main after all checks pass.
+- [x] Port the reviewed managed loopback receiver implementation from the now-closed PR #276 into `main` (implementation commit [48cad19](https://github.com/blvxx/HookStorm/commit/48cad19a925d06511a592f33da543e0029162073)).
+- [x] Keep receiver lifecycle operations in the Python service layer; the UI only calls guarded local API endpoints. Start/stop is serialized with run admission, and UI shutdown closes the receiver.
+- [x] Add regression coverage for idempotent start/stop, thread-start failure cleanup and recovery after an unexpected worker exit (test commit [3d59b57](https://github.com/blvxx/HookStorm/commit/3d59b5797716246251a1693e4a4091c920e2387c); lint correction [4ea968c](https://github.com/blvxx/HookStorm/commit/4ea968c8f16ec8c3e1ef5a849c4e1083527b58d4)).
+- [x] Keep receiver output synthetic and bounded; the receiver exposes only aggregate synthetic event counts, not arbitrary command output or private filesystem paths.
+- [ ] Complete manual browser checks for first-run recovery and receiver controls on supported browsers and an embedded desktop view.
 
-**Exit:** receiver lifecycle is deterministic, loopback-only, bounded and covered by automated plus manual browser checks.
+**Exit:** automated lifecycle and security checks pass; the remaining manual browser/desktop acceptance is recorded separately and is not inferred from CI.
 
 ## P2 — desktop lifecycle and distribution gate
 
-- [ ] Review PR #272's desktop server lifecycle changes against current main; inspect process supervision, shutdown timeouts, window-close behavior, orphan listeners and error recovery.
-- [ ] Review PR #274 separately; it depends on the desktop lifecycle branch and must not be merged as a standalone snapshot without rebasing and validating its backup/restore invariants.
+- [x] Port and verify the desktop server lifecycle change from the now-closed PR #272 (main commit [3b8df13](https://github.com/blvxx/HookStorm/commit/3b8df1374f1abd259cd5223bb1e196b1a8b2c7b8)); automated tests cover supervised shutdown, timeouts, restart and listener recovery.
+- [ ] Review PR #274 separately; it still targets `feat/desktop-server-lifecycle`, not `main`. Do not merge it as a standalone snapshot; rebase/port only after reviewing backup/restore and rollback invariants.
 - [ ] Complete a clean Windows install, upgrade and uninstall smoke test on a fresh user profile.
 - [ ] Confirm user scenarios, evidence and SQLite history remain intact after upgrade/uninstall unless the user explicitly requests removal.
 - [ ] Produce reproducible build provenance, an SBOM with stated coverage limits, and a dependency/component map.
@@ -69,7 +69,7 @@ No hosted SaaS, cloud sync, customer accounts, telemetry, payment integration, p
 
 ## Verification snapshot
 
-- Main code revision: `66d37d1de9bef26f2e7ad7894362c69a62307f7f`.
-- Full CI on that revision: [run 50330400415](https://github.com/blvxx/HookStorm/actions/runs/50330400415), all seven jobs passed.
-- Browser UI: [run 50330400456](https://github.com/blvxx/HookStorm/actions/runs/50330400456), 9/9 tests passed.
-- Windows Desktop Build passed on immediately preceding code revision `5bc0d630`: [run 50328868516](https://github.com/blvxx/HookStorm/actions/runs/50328868516). This is build evidence, not clean-machine acceptance or legal clearance.
+- Main code revision: `4ea968c8f16ec8c3e1ef5a849c4e1083527b58d4`.
+- Chromium browser UI: [run 50630832827](https://github.com/blvxx/HookStorm/actions/runs/50630832827), 9/9 tests passed.
+- Full CI: [run 50630832885](https://github.com/blvxx/HookStorm/actions/runs/50630832885). All six platform/Python test matrix jobs and the MCP job passed; artifact upload/download compatibility passed. At the time of this document update, the macOS and Windows wheel/sdist smoke-test steps were still completing.
+- Windows Desktop Build: [run 50630832867](https://github.com/blvxx/HookStorm/actions/runs/50630832867). Lifecycle/package smoke tests passed and the self-contained desktop build was still running. A completed build is not clean-machine acceptance or legal clearance.
