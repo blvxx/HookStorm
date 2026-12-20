@@ -1,7 +1,7 @@
 # Open pull-request triage
 
-**Audit date:** 2026-12-19  
-**Baseline reviewed:** `main` at `9431ed9fc0a5ceaf656a7dbd5d12e75bdce5da92` (subsequent change only records the #267 supersession decision)  
+**Audit date:** 2026-12-20  
+**Baseline reviewed:** `main` at `7b6f9751bd56ecac9450af9cecebe78679ff7668` (20 December 2026; PR heads and their CI were rechecked separately).  
 **Scope:** public pull requests in this repository only. This is a review and decision record, not permission to bypass required checks or manual acceptance.
 
 ## Operating rules
@@ -35,11 +35,17 @@ The three Dependabot branches were closed by GitHub after their equivalent updat
 
 | PR | Current decision | Required next step |
 |---|---|---|
-| [#111 — run history and replay UI](https://github.com/blvxx/HookStorm/pull/111) | Keep as the parent feature stream; draft | Rebase on current main, resolve UI/history conflicts, run full CI and browser tests. #113 is stacked on this branch. |
-| [#113 — delivery investigation from run history](https://github.com/blvxx/HookStorm/pull/113) | Keep stacked on #111; draft | Do not merge independently. First stabilise #111, then rebase #113 onto the updated parent and re-run tests. |
-| [#270 — shared AI development context kit](https://github.com/blvxx/HookStorm/pull/270) | Keep for focused review; draft | Its baseline refers to main at 7 December and its current-task note is dated 11 December. Refresh against current AGENTS.md, Copilot, Cursor, Claude, Gemini and Windsurf instructions. Port only still-useful project-specific guidance or close as duplicated. |
-| [#271 — unified onboarding and development checks](https://github.com/blvxx/HookStorm/pull/271) | Keep as the single onboarding stream; draft | Rebase on current main, run the full Python/platform matrix plus browser tests, and complete the separate manual keyboard, screen-reader, narrow viewport and touch acceptance gate. |
-| [#274 — local data backup and restore](https://github.com/blvxx/HookStorm/pull/274) | Keep; not merge-ready; draft | Its base is `feat/desktop-server-lifecycle`, not main. Resolve/port that parent lifecycle work first. Then run CI and complete manual Windows create/verify/restore/rollback acceptance. Backups are unencrypted and may contain private evidence. |
+| [#111 — run history and replay UI](https://github.com/blvxx/HookStorm/pull/111) | Keep as the parent feature stream; draft; 29 commits; base `main`; merge state `dirty`. Head `230a9c8` was last committed **2 Dec 18:34 UTC**. | PR-head CI, Windows Desktop Build and Webhook scenarios passed (`46941855081`, `46941855198`, `46941855297`), but GitHub still reports conflicts with current `main`. Rebase and resolve the reviewed delta before any merge. #113 remains stacked on this branch. |
+| [#113 — delivery investigation from run history](https://github.com/blvxx/HookStorm/pull/113) | Keep stacked on #111; draft; 20 commits; base `feature/stage-4-runs`; merge state `unstable`. Head `193f07c` was last committed **3 Dec 16:57 UTC**. | Latest PR-head CI failed (`47156743473`). Do not merge independently. Stabilise #111 first, then rebase #113 onto the updated parent and rerun tests. |
+| [#270 — shared AI development context kit](https://github.com/blvxx/HookStorm/pull/270) | Keep for focused review; draft; 1 commit; base `main`; merge state `clean`. Head `25adb16` is unchanged since 11 Dec. | PR-head CI passed (`48689030884`). Compare every proposed instruction change with current `AGENTS.md`, Copilot, Cursor, Claude, Gemini and Windsurf guidance. Port only still-useful project-specific guidance; do not merge merely because the branch is clean. |
+| [#271 — unified onboarding and development checks](https://github.com/blvxx/HookStorm/pull/271) | Keep as the single onboarding stream; draft; 23 commits; base `main`; merge state `dirty`. Head `de1f4ee` is unchanged since 11 Dec. | CI, Windows Desktop Build and Webhook scenarios passed (`48691516346`, `48691516345`, `48691516395`), but the branch still conflicts with `main`. Rebase first, then rerun the full matrix and complete manual keyboard, screen-reader, narrow viewport and touch acceptance. |
+| [#274 — local data backup and restore](https://github.com/blvxx/HookStorm/pull/274) | Keep; not merge-ready; draft; 8 commits; base `feat/desktop-server-lifecycle`; clean only relative to that base. Head `a787c14` is unchanged since 11 Dec. | PR-head CI passed (`48699759534`), but this is not a main-ready branch. Resolve/review the desktop lifecycle parent before any port or rebase. Then rerun CI and complete manual Windows create/verify/restore/rollback acceptance. Backups are unencrypted and may contain private evidence. |
+
+## 20 December current-head verification
+
+The five open PRs above were rechecked against their actual head SHAs and base branches on 20 December. A green check on a PR head does not establish that it is mergeable against current main. In particular, #111 and #271 remain dirty, #113 is a dependent branch with a failing CI run, and #274 targets another feature branch. #270 is clean against main but is still draft and has not been approved for merge.
+
+The stale-PR health check uses the latest head commit rather than trusting a recently touched `updated_at` field. #111's current head commit is from 2 December; #113's is from 3 December. The Engineering Board label sync changed PR metadata on 20 December but did not add code commits. No PR was merged, closed, retargeted or rebased during this review.
 
 ## Recent main changes associated with triage
 
