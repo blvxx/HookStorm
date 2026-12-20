@@ -2469,7 +2469,7 @@ def test_managed_demo_receiver_recovers_after_unexpected_worker_exit(ui_server) 
     server, _ = ui_server
     receiver = server.demo_receiver
 
-    first = receiver.start()
+    receiver.start()
     first_server = receiver._server
     first_thread = receiver._thread
     assert first_server is not None
