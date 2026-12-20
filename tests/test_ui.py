@@ -2412,3 +2412,85 @@ def test_managed_demo_receiver_stop_cannot_overlap_a_new_run(
     assert outcomes["/api/runs"][0] == 201
     assert run_started.is_set()
     assert run_started_after_stop == [True]
+
+
+def test_managed_demo_receiver_start_and_stop_are_idempotent(ui_server) -> None:
+    server, _ = ui_server
+    receiver = server.demo_receiver
+
+    started = receiver.start()
+    repeated_start = receiver.start()
+
+    assert started["running"] is True
+    assert repeated_start == started
+    assert receiver.status() == started
+
+    assert receiver.stop() == {"running": False}
+    assert receiver.stop() == {"running": False}
+    with pytest.raises(OSError):
+        socket.create_connection(
+            ("127.0.0.1", started["port"]),
+            timeout=0.25,
+        )
+
+
+def test_managed_demo_receiver_closes_socket_when_worker_start_fails(
+    ui_server, monkeypatch
+) -> None:
+    import hookstorm.ui as ui
+
+    server, _ = ui_server
+    created_servers = []
+    create_receiver = ui.create_demo_receiver_server
+    original_thread_start = threading.Thread.start
+
+    def track_server(*args, **kwargs):
+        managed_server = create_receiver(*args, **kwargs)
+        created_servers.append(managed_server)
+        return managed_server
+
+    def fail_managed_start(thread) -> None:
+        if thread.name == "hookstorm-managed-demo-receiver":
+            raise RuntimeError("simulated worker startup failure")
+        original_thread_start(thread)
+
+    monkeypatch.setattr(ui, "create_demo_receiver_server", track_server)
+    monkeypatch.setattr(threading.Thread, "start", fail_managed_start)
+
+    with pytest.raises(RuntimeError, match="simulated worker startup failure"):
+        server.demo_receiver.start()
+
+    assert len(created_servers) == 1
+    assert created_servers[0].socket.fileno() == -1
+    assert server.demo_receiver.status() == {"running": False}
+
+
+def test_managed_demo_receiver_recovers_after_unexpected_worker_exit(ui_server) -> None:
+    server, _ = ui_server
+    receiver = server.demo_receiver
+
+    first = receiver.start()
+    first_server = receiver._server
+    first_thread = receiver._thread
+    assert first_server is not None
+    assert first_thread is not None
+
+    # Simulate the serving thread returning unexpectedly while the UI remains alive.
+    first_server.shutdown()
+    first_thread.join(timeout=3)
+
+    assert not first_thread.is_alive()
+    assert receiver.status() == {"running": False}
+
+    restarted = receiver.start()
+    assert restarted["running"] is True
+    assert restarted["port"] > 0
+    assert receiver._server is not first_server
+
+    assert receiver.stop() == {"running": False}
+    with pytest.raises(OSError):
+        socket.create_connection(
+            ("127.0.0.1", restarted["port"]),
+            timeout=0.25,
+        )
+
