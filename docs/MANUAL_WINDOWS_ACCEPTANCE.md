@@ -5,17 +5,16 @@
 ## Build under test
 
 - Version: `0.1.0a5`.
-- GitHub Actions run: [Windows Desktop Build #50464704907](https://github.com/blvxx/HookStorm/actions/runs/50464704907).
-- Artifact: [HookStorm-Windows-Desktop — ID 17300776372](https://github.com/blvxx/HookStorm/actions/runs/50464704907/artifacts/17300776372).
-- ZIP size: `331652889` bytes.
-- ZIP SHA-256 (GitHub artifact digest): `6db9d8777d343b3247e9ea5fe31c538ee5f73df775decd86e51df552e36d4681`.
-- Manifest: `HookStorm-build-manifest.json`.
-- Manifest source: `refs/heads/main`, commit `3b8df1374f1abd259cd5223bb1e196b1a8b2c7b8`, workflow run `50464704907`.
+- Latest successful GitHub Actions run: [Windows Desktop Build #50630832867](https://github.com/blvxx/HookStorm/actions/runs/50630832867).
+- Artifact: [HookStorm-Windows-Desktop — ID 17367703418](https://github.com/blvxx/HookStorm/actions/runs/50630832867/artifacts/17367703418).
+- ZIP size: `331656658` bytes.
+- ZIP SHA-256 (GitHub artifact digest): `317fc72f8721db41e8bfde78c7aa163e75e681ac73dfc1e4b5672b27d907f1dd`.
+- Test report artifact: [hookstorm-windows-desktop-junit — ID 17367044805](https://github.com/blvxx/HookStorm/actions/runs/50630832867/artifacts/17367044805).
+- Manifest: `HookStorm-build-manifest.json`; use its checksums for the exact installer and packaged executable inside this artifact.
 - Installer inside ZIP: `installer/HookStorm-Setup-0.1.0a5.exe`.
-- Installer size: `135300094` bytes.
-- Installer SHA-256: `9d392f7f431d4bcd177c7679582172ae8bef31cc964fe2e0a8b4b05820fa47db`.
-- Packaged app executable: `HookStorm/HookStorm.exe`; SHA-256 `97fef4b2af529cae55e552f6fb7983269bb0078a8dba883b384478f36c78062a`.
-- Provenance note: the manifest identifies the exact source SHA above. A subsequent comparison from that SHA to the reviewed main baseline found only workflow, documentation, and test changes; application source and packaging paths were unchanged. This is a main-branch review artifact, not a public release or signed installer.
+- Manifest source: `refs/heads/main`, commit `4ea968c8f16ec8c3e1ef5a849c4e1083527b58d4`, workflow run `50630832867`.
+- Provenance note: current main is `57bd5c1c38c9fe113c0dbb232edb73064889d160`. A compare from the build SHA to current main found only README and documentation changes; no application source, tests, packaging or Windows workflow files changed. The artifact therefore remains the latest applicable Windows build for the current runtime sources. It is a review artifact, not a public release or signed installer.
+- Hosted-runner install, upgrade, uninstall, packaged executable, TLS backend and desktop smoke checks all passed in run `50630832867`. Owner-led manual acceptance below remains **Pending**.
 
 ## Safety and preparation
 
