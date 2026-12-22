@@ -1,7 +1,7 @@
 # Open pull-request triage
 
-**Audit date:** 2026-12-20  
-**Baseline reviewed:** `main` at `4ea968c8f16ec8c3e1ef5a849c4e1083527b58d4` (20 December 2026; code and workflow status rechecked).  
+**Audit date:** 2026-12-22  
+**Baseline reviewed:** `main` at `57bd5c1c38c9fe113c0dbb232edb73064889d160` (22 December 2026; open PRs, branch refs, comparisons and current-main CI rechecked).  
 **Scope:** public pull requests in this repository only. This is a review and decision record, not permission to bypass required checks or manual acceptance.
 
 ## Operating rules
@@ -35,19 +35,36 @@ The three Dependabot branches were closed by GitHub after their equivalent updat
 
 ## Still open
 
-| PR | Current decision | Required next step |
+All five open PRs remain drafts. No PR was merged, closed, retargeted or rebased during this review.
+
+| PR | Current decision | Evidence on 22 Dec 2026 | Required next step |
+|---|---|---|---|
+| [#111 — run history and replay UI](https://github.com/blvxx/HookStorm/pull/111) | Keep as the parent feature stream; do not merge yet. | Head `230a9c8`, base `main`; 29 commits ahead and 212 behind current main (diverged). PR CI, Windows Desktop Build and Webhook scenarios passed (`46941855081`, `46941855198`, `46941855297`). Changed files include a large `src/hookstorm/ui.py` delta (996 lines changed). | Rebase/port the smallest reviewed UI and test delta onto current main. Resolve conflicts, run the full current-main matrix and browser tests, then review the complete diff. #113 remains dependent on this stream. |
+| [#113 — delivery investigation from run history](https://github.com/blvxx/HookStorm/pull/113) | Keep stacked on #111; not independently mergeable. | Head `193f07c`, base `feature/stage-4-runs` at #111 head `230a9c8`; 20 commits ahead, 0 behind its base. Latest PR-head CI failed (`47156743473`). | First stabilize #111. Then rebase #113 onto the updated parent, inspect its timeline/evidence diff and rerun the full PR checks. |
+| [#270 — shared AI development context kit](https://github.com/blvxx/HookStorm/pull/270) | Keep for focused documentation review; no runtime changes. | Head `25adb16`, base `main`; 1 commit ahead and 65 behind current main. PR CI passed (`48689030884`). Nine files change/add across Cursor, Copilot, Claude, Gemini, Windsurf and `docs/ai/`. | Compare each instruction with current `AGENTS.md` and active roadmap. Refresh references to superseded PRs #266/#267 before porting or rebasing. Merge only the still-useful guidance. |
+| [#271 — unified onboarding and development checks](https://github.com/blvxx/HookStorm/pull/271) | Keep as the single onboarding implementation stream. | Head `de1f4ee`, base `main`; 23 commits ahead and 65 behind current main. CI, Windows Desktop Build and Webhook scenarios passed (`48691516346`, `48691516345`, `48691516395`). It consolidates the intent of closed PRs #266 and #267. | Rebase onto current main, check that safe demo and onboarding work is still unique, rerun the full matrix, then complete keyboard-only, screen-reader, narrow viewport and touch acceptance. |
+| [#274 — local data backup and restore](https://github.com/blvxx/HookStorm/pull/274) | Keep, but do not merge against its current feature-branch base. | Head `a787c14`, base `feat/desktop-server-lifecycle`; 8 commits ahead of that base, CI passed (`48699759534`). Its current diff adds the backup/restore module, tests and desktop actions. The base branch is from closed PR #272 and is itself 5 commits ahead / 65 behind current main. The lifecycle `desktop.py` and `tests/test_desktop.py` files on that base are byte-for-byte identical to current main, but #274's head adds further desktop changes. | Port/rebase the backup delta onto current main and review the combined desktop diff; do not simply change the PR base to main. Run full CI and perform manual Windows create/verify/restore/rollback acceptance. Backups remain unencrypted and may contain private evidence. |
+
+## HookStorm duplicate branch refs
+
+The 275-branch inventory was paged in full on 22 December. Four pairs have identical tip SHAs; in each pair keep the first branch and consider only the second for deletion:
+
+| Keep | Deletion candidate | Shared tip SHA |
 |---|---|---|
-| [#111 — run history and replay UI](https://github.com/blvxx/HookStorm/pull/111) | Keep as the parent feature stream; draft; 29 commits; base `main`; merge state `dirty`. Head `230a9c8` was last committed **2 Dec 18:34 UTC**. | PR-head CI, Windows Desktop Build and Webhook scenarios passed (`46941855081`, `46941855198`, `46941855297`), but GitHub still reports conflicts with current `main`. Rebase and resolve the reviewed delta before any merge. #113 remains stacked on this branch. |
-| [#113 — delivery investigation from run history](https://github.com/blvxx/HookStorm/pull/113) | Keep stacked on #111; draft; 20 commits; base `feature/stage-4-runs`; merge state `unstable`. Head `193f07c` was last committed **3 Dec 16:57 UTC**. | Latest PR-head CI failed (`47156743473`). Do not merge independently. Stabilise #111 first, then rebase #113 onto the updated parent and rerun tests. |
-| [#270 — shared AI development context kit](https://github.com/blvxx/HookStorm/pull/270) | Keep for focused review; draft; 1 commit; base `main`; merge state `clean`. Head `25adb16` is unchanged since 11 Dec. | PR-head CI passed (`48689030884`). Compare every proposed instruction change with current `AGENTS.md`, Copilot, Cursor, Claude, Gemini and Windsurf guidance. Port only still-useful project-specific guidance; do not merge merely because the branch is clean. |
-| [#271 — unified onboarding and development checks](https://github.com/blvxx/HookStorm/pull/271) | Keep as the single onboarding stream; draft; 23 commits; base `main`; merge state `dirty`. Head `de1f4ee` is unchanged since 11 Dec. | CI, Windows Desktop Build and Webhook scenarios passed (`48691516346`, `48691516345`, `48691516395`), but the branch still conflicts with `main`. Rebase first, then rerun the full matrix and complete manual keyboard, screen-reader, narrow viewport and touch acceptance. |
-| [#274 — local data backup and restore](https://github.com/blvxx/HookStorm/pull/274) | Keep; not merge-ready; draft; 8 commits; base `feat/desktop-server-lifecycle`; clean only relative to that base. Head `a787c14` is unchanged since 11 Dec. | PR-head CI passed (`48699759534`), but this is not a main-ready branch. Resolve/review the desktop lifecycle parent before any port or rebase. Then rerun CI and complete manual Windows create/verify/restore/rollback acceptance. Backups are unencrypted and may contain private evidence. |
+| `feat/baseline-config-fingerprints` | `feat/baseline-config-fingerprints-after-pr19` | `cfa244fd4ef31a990ba26fbfe55d7effa5de9ce6` |
+| `feat/first-public-alpha-release` | `feat/first-public-alpha-release-after-pr20` | `7bdf6ca9389606177f32713e1db74adb0a137f57` |
+| `feat/secure-remote-transport-and-response-caps` | `feat/secure-remote-transport-after-alpha` | `07e1a7cc1b1fc2f898dc20eab19c844260aaca0b` |
+| `phase-3/evidence-correlation-graph-final` | `phase-3/evidence-correlation-graph-ci` | `b22375cbbdae928f268bd3143c2091988683fa33` |
 
-## 20 December current-head verification
+None of the four deletion candidates is a head or base branch of the five open PRs. All five PR head/base refs are explicitly preserved. Identical tips make these four duplicate refs redundant, but the deletion operation has **not** been executed: the connected browser automation wallet was negative at the time of this audit and the GitHub connector exposes no delete-ref action. Do not substitute a forced ref update or delete any other branch as part of this cleanup.
 
-The five open PRs above were rechecked against their actual head SHAs and base branches on 20 December. A green check on a PR head does not establish that it is mergeable against current main. In particular, #111 and #271 remain dirty, #113 is a dependent branch with a failing CI run, #274 still targets a feature branch, and #270 is clean but remains a draft. PRs #272 and #276 are closed without merging; their unique accepted implementation deltas are present in main as recorded in the closed/superseded table.
+The remaining non-main branches are not classified as garbage by name or age. Many contain unique commits, and some are used as feature bases. Do not mass-delete them; compare each with current main and the full open-PR head/base set first.
 
-The stale-PR health check uses the latest head commit rather than trusting a recently touched `updated_at` field. #111's current head commit is from 2 December; #113's is from 3 December. The Engineering Board label sync changed PR metadata on 20 December but did not add code commits. No PR was merged, closed, retargeted or rebased during this review.
+## 22 December current-head verification
+
+The five open PRs above were rechecked against their actual head SHAs and base branches on 22 December. A green check on a PR head does not establish that it is mergeable against current main. Current main is `57bd5c1c38c9fe113c0dbb232edb73064889d160`. In particular, #111 and #271 remain dirty, #113 is a dependent branch with a failing CI run, #274 still targets a feature branch, and #270 is clean but remains a draft. PRs #272 and #276 are closed without merging; their unique accepted implementation deltas are present in main as recorded in the closed/superseded table.
+
+The stale-PR health check uses the latest head commit rather than trusting a recently touched `updated_at` field. The PR heads have not advanced since the earlier review. #111's current head commit is from 2 December; #113's is from 3 December. The Engineering Board label sync changed PR metadata on 20 December but did not add code commits. No PR was merged, closed, retargeted or rebased during this review.
 
 ## Recent main changes associated with triage
 
@@ -73,11 +90,12 @@ The Pages build and artifact upload are now exercised by a push-triggered smoke 
 
 ## Resume sequence
 
-1. Confirm full CI and browser tests pass on the newest main SHA after the action-pin test update.
-2. Close or update #114–#116 only after confirming their equivalent changes remain present in main.
-3. Rebase #271 first; decide whether #267 has any unique work after comparison.
-4. Rebase #111, then #113 in dependency order.
-5. Complete the manual owner-led Windows acceptance using `docs/MANUAL_WINDOWS_ACCEPTANCE.md` and record results.
-6. Rebase and validate #274 only after its desktop-server-lifecycle base is resolved.
-7. Keep Pages deployment owner-triggered; before publishing, run `workflow_dispatch` and verify the resulting public deployment.
-8. Refresh or close #270 after comparing its AI context with the current root instructions.
+1. Rebase #271 onto current main and validate the consolidated onboarding workflow.
+2. Review/port #270's instruction files; remove stale references to PRs #266/#267.
+3. Rebase #111 onto current main; preserve the feature stream's unique run-history UI work.
+4. Only after #111 is stable, rebase #113 onto the refreshed #111 head and fix its failed CI.
+5. Port #274's backup/restore delta onto current main; do not merge its closed-PR base.
+6. Complete manual owner-led Windows and accessibility acceptance; record exact build hashes and results.
+7. Delete only the four duplicate refs listed above, after browser write access is available; preserve all other branches.
+8. Keep Pages deployment owner-triggered; do not publish as part of routine CI.
+
