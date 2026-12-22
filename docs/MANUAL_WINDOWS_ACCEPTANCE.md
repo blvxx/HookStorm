@@ -13,7 +13,7 @@
 - Manifest: `HookStorm-build-manifest.json`; use its checksums for the exact installer and packaged executable inside this artifact.
 - Installer inside ZIP: `installer/HookStorm-Setup-0.1.0a5.exe`.
 - Manifest source: `refs/heads/main`, commit `4ea968c8f16ec8c3e1ef5a849c4e1083527b58d4`, workflow run `50630832867`.
-- Provenance note: current main is `57bd5c1c38c9fe113c0dbb232edb73064889d160`. A compare from the build SHA to current main found only README and documentation changes; no application source, tests, packaging or Windows workflow files changed. The artifact therefore remains the latest applicable Windows build for the current runtime sources. It is a review artifact, not a public release or signed installer.
+- Provenance note: runtime-source baseline is `57bd5c1c38c9fe113c0dbb232edb73064889d160`. The subsequent main commits update documentation only; no application source, tests, packaging or Windows workflow files changed. The artifact therefore remains the latest applicable Windows build for current runtime sources. It is a review artifact, not a public release or signed installer.
 - Hosted-runner install, upgrade, uninstall, packaged executable, TLS backend and desktop smoke checks all passed in run `50630832867`. Owner-led manual acceptance below remains **Pending**.
 
 ## Safety and preparation
