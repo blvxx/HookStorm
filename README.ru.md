@@ -8,10 +8,6 @@ HookStorm — локальная CLI-утилита для проверки об
 
 Смотрите [инженерный разбор HookStorm](https://blvxx.github.io/portfolio/case-studies.html#hookstorm): архитектура, ключевые модули, CI и ограничения проекта.
 
-<!-- PROFILE_CARD_START -->
-<!-- Approved original 400x400 visual card. Add at assets/profile-card.webp without cropping or resizing. -->
-<!-- PROFILE_CARD_END -->
-
 [![CI](https://github.com/blvxx/HookStorm/actions/workflows/ci.yml/badge.svg)](https://github.com/blvxx/HookStorm/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB)](https://www.python.org/)
 [![Лицензия: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
