@@ -6,10 +6,6 @@
 
 HookStorm is a local-first CLI for testing webhook receivers under controlled failure conditions. It sends real HTTP requests to an endpoint you choose, exercises retries and delivery edge cases, and checks the receiver's responses and (optionally) its resulting business state. Read the [HookStorm engineering case study](https://blvxx.github.io/portfolio/case-studies.html#hookstorm) for architecture, implementation links, CI evidence and explicit boundaries.
 
-<!-- PROFILE_CARD_START -->
-<!-- Approved original 400x400 visual card. Add at assets/profile-card.webp without cropping or resizing. -->
-<!-- PROFILE_CARD_END -->
-
 [![CI](https://github.com/blvxx/HookStorm/actions/workflows/ci.yml/badge.svg)](https://github.com/blvxx/HookStorm/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
