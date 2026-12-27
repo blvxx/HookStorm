@@ -230,6 +230,10 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         assert '<details class="advanced-section">' in html
         assert "Minimal, airy light interface" in html
         assert "function revealInvestigationPanel()" in html
+        assert 'id="scenario-edit-content"' in html
+        assert 'id="scenario-duplicate-save"' in html
+        assert "async function saveScenarioEditor()" in html
+        assert "async function duplicateSelectedScenario()" in html
         assert 'node("div", "run-timeline")' in html
         assert "attempt.elapsed_ms" in html
         assert "attempt.retry_delay_ms" in html
