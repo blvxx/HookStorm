@@ -55,7 +55,7 @@ def _write_scenario_atomically(path: Path, content: str) -> None:
     temporary_path: Path | None = None
     try:
         with tempfile.NamedTemporaryFile(
-            mode="w", encoding="utf-8", newline="\\n",
+            mode="w", encoding="utf-8", newline="\n",
             dir=path.parent, prefix=f".{path.stem}.", suffix=".tmp", delete=False,
         ) as stream:
             temporary_path = Path(stream.name)
@@ -827,7 +827,7 @@ def create_server(
                     if candidate.exists() or candidate.is_symlink():
                         self._json(409, {"error": "A scenario with that filename already exists. Choose another name; no file was created."})
                         return
-                    with candidate.open("x", encoding="utf-8", newline="\\n") as stream:
+                    with candidate.open("x", encoding="utf-8", newline="\n") as stream:
                         stream.write(serialized)
                     saved = load_scenario(candidate)
                 except (TypeError, ValueError, yaml.YAMLError, RecursionError) as exc:
