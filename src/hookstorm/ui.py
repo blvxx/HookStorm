@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import tempfile
 import ipaddress
 import json
 import logging
@@ -21,6 +23,7 @@ from hookstorm import __version__
 from hookstorm.config import (
     _UniqueKeySafeLoader,
     load_scenario,
+    parse_scenario_text,
     scenario_fingerprint,
     validate_scenario,
 )
@@ -46,6 +49,26 @@ from hookstorm.ui_models import _investigation_view
 
 _MAX_REQUEST_BYTES = 16 * 1024
 _MAX_SCENARIO_IMPORT_BYTES = 256 * 1024
+_MAX_SCENARIO_EDITOR_BYTES = 256 * 1024
+def _write_scenario_atomically(path: Path, content: str) -> None:
+    """Atomically replace a validated scenario file."""
+    temporary_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", newline="\\n",
+            dir=path.parent, prefix=f".{path.stem}.", suffix=".tmp", delete=False,
+        ) as stream:
+            temporary_path = Path(stream.name)
+            stream.write(content)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary_path, path)
+    except OSError:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+        raise
+
+
 _RUN_ID_PATTERN = re.compile(r"[A-Za-z0-9_-]{1,128}\Z")
 _SCENARIO_SUFFIXES = {".yaml", ".yml"}
 _RUN_HISTORY_UNAVAILABLE = (
@@ -324,7 +347,20 @@ def create_server(
                 except (OSError, UnicodeDecodeError, ValueError) as exc:
                     self._json(404, {"error": str(exc)[:400] or "Scenario file is not available."})
                     return
-                self._json(200, {"file": scenario_file.name, "yaml": source})
+                try:
+                    parsed = parse_scenario_text(source, source_label=scenario_file.name)
+                    validation_error = None
+                    scenario_summary = {"name": parsed["name"], "events": len(parsed["events"]), "valid": True}
+                except (TypeError, ValueError) as exc:
+                    validation_error = str(exc)[:400]
+                    scenario_summary = {"name": scenario_file.name, "events": 0, "valid": False}
+                self._json(200, {
+                    "file": scenario_file.name,
+                    "yaml": source,
+                    "sha256": hashlib.sha256(source.encode("utf-8")).hexdigest(),
+                    "scenario": scenario_summary,
+                    "validation_error": validation_error,
+                })
                 return
             if path == "/api/scenarios":
                 items = []
@@ -648,6 +684,8 @@ def create_server(
                 "/api/scenarios/preview",
                 "/api/scenarios/import/preview",
                 "/api/scenarios/import",
+                "/api/scenarios/update",
+                "/api/scenarios/duplicate",
                 "/api/investigations",
                 "/api/investigations/compare",
                 "/api/preflight",
@@ -665,7 +703,13 @@ def create_server(
             except ValueError:
                 self._json(400, {"error": "A valid Content-Length header is required."})
                 return
-            max_request_bytes = _MAX_SCENARIO_IMPORT_BYTES if request_path in {"/api/scenarios/import/preview", "/api/scenarios/import"} else _MAX_REQUEST_BYTES
+            max_request_bytes = (
+                _MAX_SCENARIO_EDITOR_BYTES * 6 + 16 * 1024
+                if request_path in {"/api/scenarios/update", "/api/scenarios/duplicate"}
+                else _MAX_SCENARIO_IMPORT_BYTES
+                if request_path in {"/api/scenarios/import/preview", "/api/scenarios/import"}
+                else _MAX_REQUEST_BYTES
+            )
             if length <= 0 or length > max_request_bytes:
                 self._json(413, {"error": "Scenario YAML requests are limited to 256 KiB." if max_request_bytes == _MAX_SCENARIO_IMPORT_BYTES else "Request body must be between 1 byte and 16 KiB."})
                 return
@@ -711,6 +755,93 @@ def create_server(
                             503,
                             {"error": "Could not stop the built-in demo receiver safely."},
                         )
+                return
+
+            if request_path == "/api/scenarios/update":
+                selected = payload.get("scenario")
+                source = payload.get("yaml")
+                expected_sha256 = payload.get("expected_sha256")
+                if not isinstance(source, str) or not source.strip():
+                    self._json(400, {"error": "Provide YAML scenario text."})
+                    return
+                try:
+                    encoded = source.encode("utf-8")
+                except UnicodeEncodeError:
+                    self._json(400, {"error": "Scenario text must be valid UTF-8."})
+                    return
+                if len(encoded) > _MAX_SCENARIO_EDITOR_BYTES:
+                    self._json(413, {"error": "Scenario YAML is limited to 256 KiB."})
+                    return
+                if not isinstance(expected_sha256, str) or re.fullmatch(r"[a-f0-9]{64}", expected_sha256) is None:
+                    self._json(400, {"error": "A valid scenario version token is required."})
+                    return
+                try:
+                    scenario_file = self._scenario_path(selected)
+                    current_source = scenario_file.read_text(encoding="utf-8")
+                    current_sha256 = hashlib.sha256(current_source.encode("utf-8")).hexdigest()
+                    if current_sha256 != expected_sha256:
+                        self._json(409, {"error": "The scenario changed on disk. Reload it before saving."})
+                        return
+                    validated = parse_scenario_text(source, source_label=scenario_file.name)
+                    if validated.get("verify"):
+                        verify_host = urlsplit(validated["verify"]["url"]).hostname
+                        try:
+                            verify_loopback = bool(verify_host) and ipaddress.ip_address(verify_host).is_loopback
+                        except ValueError:
+                            verify_loopback = verify_host is not None and verify_host.lower() == "localhost"
+                        if not verify_loopback:
+                            raise ValueError("The local UI accepts verification URLs on localhost or loopback IP addresses only.")
+                    serialized = yaml.safe_dump(validated, allow_unicode=True, sort_keys=False, default_flow_style=False)
+                    _write_scenario_atomically(scenario_file, serialized)
+                    saved_source = scenario_file.read_text(encoding="utf-8")
+                    saved = load_scenario(scenario_file)
+                except (TypeError, ValueError, yaml.YAMLError, RecursionError) as exc:
+                    self._json(400, {"error": str(exc)[:400]})
+                    return
+                except OSError:
+                    self._json(500, {"error": "HookStorm could not safely save the scenario."})
+                    return
+                self._json(200, {
+                    "scenario": {"file": scenario_file.name, "name": saved["name"], "events": len(saved["events"]), "valid": True},
+                    "sha256": hashlib.sha256(saved_source.encode("utf-8")).hexdigest(),
+                })
+                return
+
+            if request_path == "/api/scenarios/duplicate":
+                selected = payload.get("scenario")
+                name = payload.get("name")
+                if not isinstance(name, str) or not name.strip() or len(name.strip()) > 120:
+                    self._json(400, {"error": "Provide a scenario name between 1 and 120 characters."})
+                    return
+                try:
+                    source_file = self._scenario_path(selected)
+                    original = load_scenario(source_file)
+                    duplicate = dict(original)
+                    duplicate["name"] = name.strip()
+                    validated = validate_scenario(duplicate)
+                    serialized = yaml.safe_dump(validated, allow_unicode=True, sort_keys=False, default_flow_style=False)
+                    slug = re.sub(r"[^a-z0-9]+", "-", name.strip().lower()).strip("-")[:48].strip("-")
+                    if not slug:
+                        slug = "scenario-" + hashlib.sha256(name.strip().encode("utf-8")).hexdigest()[:8]
+                    candidate = scenario_root / f"{slug}.yaml"
+                    if candidate.exists() or candidate.is_symlink():
+                        self._json(409, {"error": "A scenario with that filename already exists. Choose another name; no file was created."})
+                        return
+                    with candidate.open("x", encoding="utf-8", newline="\\n") as stream:
+                        stream.write(serialized)
+                    saved = load_scenario(candidate)
+                except (TypeError, ValueError, yaml.YAMLError, RecursionError) as exc:
+                    self._json(400, {"error": str(exc)[:400]})
+                    return
+                except FileExistsError:
+                    self._json(409, {"error": "A scenario with that filename already exists. Choose another name; no file was created."})
+                    return
+                except OSError:
+                    if "candidate" in locals():
+                        candidate.unlink(missing_ok=True)
+                    self._json(500, {"error": "HookStorm could not create the scenario copy."})
+                    return
+                self._json(201, {"scenario": {"file": candidate.name, "name": saved["name"], "events": len(saved["events"]), "valid": True}})
                 return
 
             if request_path in {"/api/scenarios/import/preview", "/api/scenarios/import"}:
