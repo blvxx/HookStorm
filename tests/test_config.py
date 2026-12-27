@@ -795,3 +795,30 @@ def test_retry_after_budget_is_included_in_worst_case_duration() -> None:
     }
     with pytest.raises(ScenarioError, match="worst-case request-time budget"):
         validate_scenario(data)
+
+def test_parse_scenario_text_matches_file_loading_and_rejects_duplicate_keys(tmp_path) -> None:
+    from hookstorm.config import parse_scenario_text
+
+    source = """version: 1
+name: text-loaded
+events:
+  - id: ping
+    event_id: evt_text_001
+    payload:
+      ok: true
+"""
+    parsed = parse_scenario_text(source, source_label="editor input")
+    scenario_file = tmp_path / "scenario.yaml"
+    scenario_file.write_text(source, encoding="utf-8")
+    assert parsed == load_scenario(scenario_file)
+
+    duplicate = """version: 1
+name: first
+name: second
+events:
+  - id: ping
+    event_id: evt_duplicate_001
+"""
+    with pytest.raises(ScenarioError, match="Duplicate YAML key"):
+        parse_scenario_text(duplicate, source_label="editor input")
+
