@@ -2240,6 +2240,28 @@
       heading.appendChild(node("strong", "", (run.scenario || "Run") + " · " + (summary.success ? "PASS" : "FAIL")));
       heading.appendChild(node("span", "result-tag " + (summary.success ? "pass" : "fail"), summary.success ? "PASS" : "FAIL"));
       detailBox.appendChild(heading);
+      const matchingScenario = scenarioItems.find((item) =>
+        item.valid &&
+        typeof run.scenario_fingerprint === "string" &&
+        item.fingerprint === run.scenario_fingerprint
+      );
+      const rerun = node("button", "secondary", "Run again");
+      rerun.type = "button";
+      rerun.disabled = !matchingScenario || typeof run.target !== "string" || !run.target.trim();
+      rerun.title = rerun.disabled
+        ? "The original scenario version is not available; select it again before rerunning."
+        : "Start a new run using the unchanged scenario and original local target.";
+      rerun.addEventListener("click", () => {
+        if (!matchingScenario || rerun.disabled) return;
+        scenarioSelect.value = matchingScenario.file;
+        targetInput.value = run.target;
+        updateRunButton();
+        navigateToPage("tests");
+        runButton.click();
+      });
+      const runActions = node("div", "download-links");
+      runActions.appendChild(rerun);
+      detailBox.appendChild(runActions);
       detailBox.appendChild(node("div", "detail-meta", "Run ID: " + run.run_id + " · " + run.started_at));
       detailBox.appendChild(node("div", "detail-meta", "Deliveries: " + summary.passed + "/" + summary.total_deliveries + " · HTTP attempts: " + summary.attempts + " · Duration: " + Number(run.duration_ms || 0).toFixed(0) + " ms"));
       const downloads = node("div", "download-links");
