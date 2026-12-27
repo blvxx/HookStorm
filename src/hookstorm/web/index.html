@@ -703,6 +703,31 @@
         <select id="scenario"><option value="">Loading scenarios…</option></select>
         <div class="help" id="scenario-help">Choose a scenario from the configured directory.</div>
         <div class="scenario-empty" id="scenario-empty" role="status" hidden></div>
+        <details class="advanced-section" id="scenario-maintenance">
+          <summary>Manage scenarios</summary>
+          <div class="advanced-body">
+            <p class="help">Edit the selected YAML file with validation and a disk-version check, or create a separate copy. Invalid YAML is never saved over the original.</p>
+            <div class="button-row" style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="secondary" id="scenario-edit-open" type="button" disabled>Edit selected YAML</button>
+              <button class="secondary" id="scenario-duplicate-open" type="button" disabled>Duplicate selected scenario</button>
+            </div>
+            <div id="scenario-edit-panel" hidden>
+              <label for="scenario-edit-content">Scenario YAML</label>
+              <textarea id="scenario-edit-content" rows="18" maxlength="262144" spellcheck="false" style="width:100%;font:12px/1.5 ui-monospace,monospace"></textarea>
+              <div class="button-row" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+                <button class="primary" id="scenario-edit-save" type="button">Validate and save</button>
+                <button class="secondary" id="scenario-edit-reload" type="button">Reload from disk</button>
+              </div>
+              <div class="status" id="scenario-edit-status" role="status" aria-live="polite"></div>
+            </div>
+            <div id="scenario-duplicate-panel" hidden>
+              <label for="scenario-duplicate-name">Name for the new copy</label>
+              <input id="scenario-duplicate-name" type="text" maxlength="120" placeholder="Copy of payment retry">
+              <button class="primary" id="scenario-duplicate-save" type="button">Create separate copy</button>
+              <div class="status" id="scenario-duplicate-status" role="status" aria-live="polite"></div>
+            </div>
+          </div>
+        </details>
         <details class="scenario-builder" id="scenario-builder">
           <summary>Create a scenario with a simple form</summary>
           <form id="scenario-create-form">
@@ -2431,6 +2456,102 @@
       historyBox.appendChild(state);
     }
 
+    let scenarioEditSha256 = null;
+    let scenarioEditFile = null;
+
+    function scenarioManageStatus(id, message, kind) {
+      const box = $(id);
+      setLocalizedText(box, message);
+      box.className = "status visible " + kind;
+      box.setAttribute("role", kind === "error" ? "alert" : "status");
+    }
+
+    function updateScenarioManageButtons() {
+      const selected = !!scenarioSelect.value;
+      $("scenario-edit-open").disabled = !selected;
+      $("scenario-duplicate-open").disabled = !selected;
+    }
+
+    async function openScenarioEditor() {
+      const selected = scenarioSelect.value;
+      if (!selected) return;
+      try {
+        const data = await api("/api/scenarios/" + encodeURIComponent(selected));
+        scenarioEditFile = data.file;
+        scenarioEditSha256 = data.sha256;
+        $("scenario-edit-content").value = data.yaml;
+        $("scenario-edit-panel").hidden = false;
+        $("scenario-duplicate-panel").hidden = true;
+        $("scenario-maintenance").open = true;
+        scenarioManageStatus("scenario-edit-status", "Loaded " + data.file + ". Saving requires the file to remain unchanged on disk.", "info");
+      } catch (error) {
+        scenarioManageStatus("scenario-edit-status", error.message, "error");
+      }
+    }
+
+    async function saveScenarioEditor() {
+      if (!scenarioEditFile || !scenarioEditSha256) return;
+      const button = $("scenario-edit-save");
+      button.disabled = true;
+      try {
+        const result = await api("/api/scenarios/update", {
+          method: "POST",
+          headers: {"Content-Type": "application/json", "X-HookStorm-Request": "1"},
+          body: JSON.stringify({
+            scenario: scenarioEditFile,
+            expected_sha256: scenarioEditSha256,
+            yaml: $("scenario-edit-content").value
+          })
+        });
+        scenarioEditSha256 = result.sha256;
+        await api("/api/scenarios").then((data) => renderScenarios(data.scenarios));
+        scenarioManageStatus("scenario-edit-status", "Scenario validated and saved.", "success");
+      } catch (error) {
+        scenarioManageStatus("scenario-edit-status", error.message, "error");
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    async function duplicateSelectedScenario() {
+      const selected = scenarioSelect.value;
+      const name = $("scenario-duplicate-name").value.trim();
+      if (!selected || !name) {
+        scenarioManageStatus("scenario-duplicate-status", "Choose a scenario and enter a name for the copy.", "error");
+        return;
+      }
+      const button = $("scenario-duplicate-save");
+      button.disabled = true;
+      try {
+        const result = await api("/api/scenarios/duplicate", {
+          method: "POST",
+          headers: {"Content-Type": "application/json", "X-HookStorm-Request": "1"},
+          body: JSON.stringify({scenario: selected, name})
+        });
+        await api("/api/scenarios").then((data) => renderScenarios(data.scenarios));
+        scenarioSelect.value = result.scenario.file;
+        updateRunButton();
+        updateScenarioManageButtons();
+        scenarioManageStatus("scenario-duplicate-status", "Created " + result.scenario.file + ". The original was not changed.", "success");
+      } catch (error) {
+        scenarioManageStatus("scenario-duplicate-status", error.message, "error");
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    $("scenario-edit-open").addEventListener("click", openScenarioEditor);
+    $("scenario-edit-save").addEventListener("click", saveScenarioEditor);
+    $("scenario-edit-reload").addEventListener("click", openScenarioEditor);
+    $("scenario-duplicate-open").addEventListener("click", () => {
+      $("scenario-duplicate-panel").hidden = false;
+      $("scenario-edit-panel").hidden = true;
+      $("scenario-maintenance").open = true;
+      $("scenario-duplicate-name").value = "Copy of " + (scenarioSelect.options[scenarioSelect.selectedIndex]?.dataset.name || scenarioSelect.value);
+      $("scenario-duplicate-name").focus();
+    });
+    $("scenario-duplicate-save").addEventListener("click", duplicateSelectedScenario);
+
     async function loadRuns() {
       try {
         const data = await api("/api/runs");
@@ -3755,6 +3876,7 @@
       runButton.click();
     });
     scenarioSelect.addEventListener("change", () => {
+      updateScenarioManageButtons();
       lastSetupPreflight = null;
       lastSetupRunSuccess = null;
       renderSetupPreflight(null);
