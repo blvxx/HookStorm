@@ -250,6 +250,9 @@ def test_local_ui_serves_dashboard_and_lists_valid_scenarios(ui_server, tmp_path
         assert 'retry.addEventListener("click", () => {' in html
         assert 'state.setAttribute("role", "alert")' in html
         assert "No runs yet" in html
+        assert 'node("button", "secondary", "Run again")' in html
+        assert "item.fingerprint === run.scenario_fingerprint" in html
+        assert "Start a new run using the unchanged scenario" in html
         assert "Try again" in html
         assert "Create scenario" in html
         assert 'id="language-toggle"' in html
